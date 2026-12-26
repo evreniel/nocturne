@@ -20,11 +20,18 @@ jobs:
       options: --user root
     steps:
       - uses: actions/checkout@v7
-      - name: Install niri
-        run: pacman -Sy --noconfirm --needed git niri python
+      - name: Install tools
+        run: pacman -Sy --noconfirm --needed git niri python stow shellcheck shadow
+      - name: Check shell scripts
+        run: |
+          bash -n install.sh lib/*.sh tests/installer_test.sh
+          shellcheck -x install.sh lib/*.sh tests/installer_test.sh
       - name: Validate niri config
         run: niri validate -c niri/.config/niri/config.kdl
       - name: Validate noctalia config
         run: python -c "import tomllib; tomllib.load(open('noctalia/.config/noctalia/config.toml', 'rb'))"
-      - name: Check install script syntax
-        run: bash -n install.sh
+      - name: Run installer tests
+        run: |
+          useradd -m tester
+          chown -R tester .
+          su tester -s /bin/bash -c "cd '$PWD' && bash tests/installer_test.sh"
