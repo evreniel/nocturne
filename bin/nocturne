@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Nocturne CLI wrapper. Symlinked into ~/.local/bin by the installer.
+set -euo pipefail
+
+script=$(readlink -f -- "${BASH_SOURCE[0]}")
+root=$(cd "$(dirname -- "$script")/.." && pwd)
+exec "$root/install.sh" "$@"

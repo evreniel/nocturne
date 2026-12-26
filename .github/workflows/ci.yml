@@ -21,11 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: pacman -Sy --noconfirm --needed git niri python stow shellcheck shadow
+        run: pacman -Sy --noconfirm --needed git niri python stow shellcheck shadow fish zsh
       - name: Check shell scripts
         run: |
-          bash -n install.sh lib/*.sh tests/installer_test.sh
-          shellcheck -x install.sh lib/*.sh tests/installer_test.sh
+          bash -n install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
+          shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
+          fish -n completions/nocturne.fish
+          zsh -n completions/_nocturne
       - name: Validate niri config
         run: niri validate -c niri/.config/niri/config.kdl
       - name: Validate noctalia config

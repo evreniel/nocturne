@@ -46,31 +46,38 @@ Nocturne has four layers:
 - **The theme system** keeps Noctalia, the Niri focus ring, and Alacritty in
   sync from one set of color tokens, with dark, light, and auto modes.
 - **The installer** checks packages, installs what is missing, backs up
-  conflicting files, and links the managed config trees with GNU Stow.
+  conflicting files, links the managed config trees with GNU Stow, and
+  installs the `nocturne` CLI wrapper and shell completions.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
 different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started and
-sudo is not invoked.
+sudo is not invoked. On a TTY it opens an interactive wizard for package and
+component selection; core packages are always checked and optional packages
+start unselected. A catalog of 21 groups and 135 packages includes 11 AUR
+entries, installed with `paru` by default or `yay` when selected.
 
 The dotfile layer uses `stow --no-folding`: `~/.config/niri`,
 `~/.config/noctalia`, and `~/.config/alacritty` stay real directories, and only
 managed files are symlinks. Real files and foreign symlinks are backed up
 before linking, and any stow or validation failure rolls the previous configs
 back. Theme switching writes generated color files under
-`~/.local/state/nocturne/theme/`, so the repository stays untouched.
+`~/.local/state/nocturne/theme/`, so the repository stays untouched. Setup also
+adds a managed `~/.local/bin` PATH block to your shell and links the `nocturne`
+wrapper plus bash, zsh, and fish completions.
 
 ## Tech Stack
 
 - Niri 26.04 - scrollable-tiling Wayland compositor, KDL config
 - Noctalia 5.x - native Wayland shell, TOML config
 - GNU Stow - dotfile symlink manager
-- Bash - installer and manager, strict mode, shellcheck clean
+- Bash - installer, manager, and CLI wrapper, strict mode, shellcheck clean
 - Alacritty - default terminal (`Mod+T`), colors imported from the generated theme
 - Nocturne Crimson - default theme with dark, light, and auto modes
 - Swaylock - default screen lock (`Super+Alt+L`)
 - PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
+- paru or yay - AUR helper for optional catalog entries, `paru` by default
 
 ## Quick Start
 
@@ -83,19 +90,29 @@ cd ~/nocturne
 ./install.sh
 ```
 
-`./install.sh` installs the missing packages from the list below, links the
-configs, validates them, and generates the default theme files. If any package
-is missing it runs one `sudo pacman -Syu --needed --noconfirm` transaction,
-which upgrades the full system as Arch requires. On an already provisioned
-machine the package step is skipped.
+On a TTY, `./install.sh` opens the interactive wizard for package groups,
+individual packages, dotfile components, and the AUR helper. Core packages are
+always checked and optional packages start unselected. Use `--no-wizard` for
+the core defaults, or pass selection flags or a saved profile. `./install.sh`
+installs the missing official packages from the core list below, links the
+configs, validates them, installs the CLI wrapper and PATH blocks, and
+generates the default theme files. If any package is missing it runs one
+`sudo pacman -Syu --needed --noconfirm` transaction, which upgrades the full
+system as Arch requires. On an already provisioned machine the package step is
+skipped.
 
-Packages managed by the installer:
+Core packages managed by the installer:
 
 - `niri`, `noctalia`, `stow`, `uwsm`
 - `alacritty`, `swaylock`, `xwayland-satellite`
 - `xdg-desktop-portal`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`
 - `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`
 - `noto-fonts`, only when no fonts are installed
+
+Optional packages are listed in `./install.sh catalog`: 21 groups, 135
+packages, and 11 AUR entries marked `[AUR]`. Select them in the wizard or with
+`--packages`, `--groups`, and `--aur-helper`. Profiles saved with
+`--save-profile` or the wizard live in `~/.config/nocturne/install.conf`.
 
 Start the session after setup:
 
@@ -107,24 +124,38 @@ uwsm start niri-session
 Installer commands:
 
 ```bash
-./install.sh                  # install packages, link configs, generate theme
-./install.sh doctor           # read-only status report
+./install.sh                  # interactive setup on a TTY, headless otherwise
+./install.sh doctor           # read-only package, config, service, and backup report
 ./install.sh --dry-run        # show the plan without changing anything
-./install.sh --skip-packages  # dotfiles and theme only
+./install.sh --skip-packages  # dotfiles, CLI, and theme only
+./install.sh catalog          # list package groups and packages
+./install.sh catalog browser  # search the catalog by name or description
+./install.sh --wizard         # force the interactive wizard
+./install.sh --packages kitty,starship --components core
+./install.sh --profile workstation
+./install.sh --save-profile workstation
+./install.sh profile list     # list saved profiles
+./install.sh profile show workstation
+./install.sh profile delete workstation
+./install.sh update           # git pull --ff-only and reapply configs
+./install.sh prune 10         # rotate backups, keeping the latest 10
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a specific snapshot
-./install.sh uninstall        # remove Nocturne symlinks only
+./install.sh uninstall        # remove Nocturne symlinks and PATH blocks
 ./install.sh theme list       # list theme profiles and modes
 ./install.sh theme preview nocturne-crimson dark
 ./install.sh theme set nocturne-crimson light
 ./install.sh theme set nocturne-monochrome auto
 ./install.sh theme mode dark
+nocturne doctor               # wrapper available at ~/.local/bin/nocturne
 ```
 
 Existing conflicting configs are backed up under
-`~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`. The
-installer stops before changing anything if a target is not writable, if
-`XDG_CONFIG_HOME` is not the default `~/.config`, or if it runs as root.
+`~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`. Backup
+rotation keeps the latest 10 snapshots by default and protects the active
+snapshot and pre-restore snapshots. The installer stops before changing
+anything if a target is not writable, if `XDG_CONFIG_HOME` is not the default
+`~/.config`, or if it runs as root.
 
 ## Manual Setup
 
@@ -151,11 +182,23 @@ automatically. Install the tools with your package manager, then run
 ├── README.md
 ├── LICENSE
 ├── install.sh
+├── bin/
+│   └── nocturne
 ├── lib/
-│   ├── common.sh
-│   ├── packages.sh
-│   ├── theme.sh
-│   └── dotfiles.sh
+│   ├── common.sh, catalog*.sh, selection*.sh, profiles*.sh
+│   ├── packages*.sh, aur.sh, backup.sh, prune.sh
+│   ├── dotfiles*.sh, conflicts.sh, managed.sh, path-block*.sh
+│   ├── restore*.sh, theme-*.sh, wizard*.sh
+│   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
+│   └── components.sh
+├── catalog/
+│   ├── groups.tsv
+│   ├── packages.tsv
+│   └── components.tsv
+├── completions/
+│   ├── nocturne.bash
+│   ├── _nocturne
+│   └── nocturne.fish
 ├── themes/
 │   ├── nocturne-crimson/
 │   │   ├── dark.theme
@@ -205,8 +248,10 @@ noctalia config validate ./noctalia/.config/noctalia/config.toml
 python3 tests/theme_assets_test.py
 
 # Check and test the installer
-bash -n install.sh lib/*.sh tests/installer_test.sh
-shellcheck -x install.sh lib/*.sh tests/installer_test.sh
+bash -n install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
+shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
+fish -n completions/nocturne.fish
+zsh -n completions/_nocturne
 bash tests/installer_test.sh
 
 # Preview, switch, or inspect the theme
@@ -249,6 +294,10 @@ over the full history on every push.
 | Package still missing after install | Check the pacman output and repository mirror, then rerun |
 | Stow or permission error | Run `./install.sh doctor`; fix root-owned files, then rerun as your user |
 | Want old configs back | Run `./install.sh restore` or pick a snapshot from the backup list |
+| Too many backup snapshots | Run `./install.sh prune 10` or set `--backup-retention` |
+| `nocturne` command not found | Open a new shell or source your rc file so `~/.local/bin` is on `PATH` |
+| AUR helper install fails | Install `base-devel` and `git`, or choose `--aur-helper yay` |
+| Saved profile should be reused | Run `./install.sh --profile <name>` or name it `default` so `update` loads it |
 | Noctalia bar missing | Confirm `spawn-at-startup "noctalia"` is active in `config.kdl` |
 | Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |
 | Screen sharing broken | Install `xdg-desktop-portal-gnome` and restart the session |

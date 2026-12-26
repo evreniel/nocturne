@@ -1,0 +1,21 @@
+niri	core	Niri	niri	-	-
+noctalia	core	Noctalia	noctalia	-	-
+alacritty	core	Alacritty	alacritty	-	-
+kitty	terminals	Kitty	kitty	kitty	kitty
+ghostty	terminals	Ghostty	ghostty	ghostty	ghostty
+foot	terminals	Foot	foot	foot	foot
+wezterm	terminals	WezTerm	wezterm	wezterm	wezterm
+bash	shells	Bash	bash	-	bash
+zsh	shells	Zsh	zsh	zsh	zsh
+fish	shells	Fish	fish	fish	fish
+starship	cli-tools	Starship	starship	starship	starship
+btop	cli-tools	btop	btop	btop	btop
+fastfetch	cli-tools	fastfetch	fastfetch	fastfetch	fastfetch
+zed	editors	Zed	zed	zed	zed
+code	editors	Visual Studio Code	code	code	code
+vscodium	editors	VSCodium	vscodium	vscodium-bin	vscodium
+neovim	editors	Neovim	neovim	neovim	neovim
+helix	editors	Helix	helix	helix	helix
+vim	editors	Vim	vim	vim	vim
+emacs	editors	Emacs	emacs	emacs	emacs
+sublime-text	editors	Sublime Text 4	sublime-text	sublime-text-4	subl
