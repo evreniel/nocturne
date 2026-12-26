@@ -269,15 +269,17 @@ def main() -> int:
 
     validate_configs(errors)
 
-    for path in (ROOT / "themes", ROOT / "noctalia", ROOT / "alacritty"):
-        for file in sorted(path.rglob("*")):
-            if not file.is_file():
-                continue
-            text = file.read_text(encoding="utf-8")
-            if "\u2014" in text:
-                errors.append(f"{file.relative_to(ROOT)}: contains an em dash")
-            if any(ord(char) > 0x1F000 for char in text):
-                errors.append(f"{file.relative_to(ROOT)}: contains an emoji")
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or ".git" in path.parts:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if "\u2014" in text:
+            errors.append(f"{path.relative_to(ROOT)}: contains an em dash")
+        if any(ord(char) > 0x1F000 for char in text):
+            errors.append(f"{path.relative_to(ROOT)}: contains an emoji")
 
     if errors:
         for error in errors:

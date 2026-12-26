@@ -8,6 +8,7 @@ NOCTURNE_COMMON_LOADED=1
 
 NOCTURNE_ROOT=${NOCTURNE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nocturne"
+NOCTURNE_WARNINGS=0
 # shellcheck disable=SC2034 # BACKUP_ROOT is used by lib/dotfiles.sh
 BACKUP_ROOT="$STATE_DIR/backups"
 
@@ -38,6 +39,7 @@ ok() {
 }
 
 warn() {
+    NOCTURNE_WARNINGS=$((NOCTURNE_WARNINGS + 1))
     printf '  %swarning:%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2
 }
 

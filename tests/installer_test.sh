@@ -17,6 +17,7 @@ mkdir -p "$SANDBOX_BIN"
 BLOCKED_COMMANDS=(
     pacman sudo doas stow niri noctalia alacritty swaylock uwsm
     xwayland-satellite playerctl wpctl pipewire pipewire-pulse systemctl fc-list
+    paru yay
 )
 
 for file in /usr/bin/*; do
@@ -53,6 +54,10 @@ assert_contains() {
 
 assert_file() {
     [[ -f $1 ]] || fail "expected file: $1"
+}
+
+assert_dir() {
+    [[ -d $1 ]] || fail "expected directory: $1"
 }
 
 assert_absent() {
@@ -192,6 +197,10 @@ case "${1:-}" in
         done
         exit "$rc"
         ;;
+    -Qq)
+        cat "$state/installed" 2>/dev/null || true
+        exit 0
+        ;;
     -Syu)
         for arg in "$@"; do
             case "$arg" in
@@ -208,6 +217,25 @@ case "${1:-}" in
 esac
 EOF
     chmod +x "$T_STUB/pacman"
+
+    cat >"$T_STUB/git" <<'EOF'
+#!/usr/bin/env bash
+state=${TEST_PACMAN_STATE:?}
+printf '%s\n' "$*" >> "$state/git.log"
+case " $* " in
+    *" pull --ff-only "*)
+        if [[ ${TEST_GIT_PULL_FAIL:-0} == 1 ]]; then
+            printf 'fatal: simulated pull failure\n' >&2
+            exit 1
+        fi
+        ;;
+    *" rev-parse --is-inside-work-tree "*)
+        printf 'true\n'
+        ;;
+esac
+exit 0
+EOF
+    chmod +x "$T_STUB/git"
 
     cat >"$T_TEMPLATES/niri" <<'EOF'
 #!/usr/bin/env bash
@@ -315,6 +343,9 @@ run_installer() {
         "TEST_NOCTALIA_SET_FAIL=${TEST_NOCTALIA_SET_FAIL:-0}"
         "TEST_NOCTALIA_PALETTE=${TEST_NOCTALIA_PALETTE:-NocturneCrimson}"
         "TEST_NOCTALIA_RESOLVED=${TEST_NOCTALIA_RESOLVED:-dark}"
+        "TEST_GIT_PULL_FAIL=${TEST_GIT_PULL_FAIL:-0}"
+        "SHELL=${TEST_SHELL:-}"
+        "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
         "LC_ALL=C"
     )
     if [[ ${TEST_KEEP_COLOR:-0} == 1 ]]; then
@@ -787,6 +818,364 @@ test_theme_dry_run_and_set_failure() {
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "state saved despite IPC failure"
 }
 
+test_catalog_parsing_and_cli() {
+    local counts aur_count dup_root="$T_HOME/catalog-dup"
+    counts=$(
+        export NOCTURNE_ROOT="$REPO_ROOT"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/common.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+        printf '%s %s\n' "${#CATALOG_GROUP_IDS[@]}" "${#CATALOG_PACKAGE_NAMES[@]}"
+    )
+    assert_eq "$counts" "21 135" "catalog group and package counts"
+    aur_count=$(
+        export NOCTURNE_ROOT="$REPO_ROOT"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/common.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog-query.sh"
+        catalog_load
+        catalog_aur_packages | wc -l | tr -d ' '
+    )
+    assert_eq "$aur_count" "11" "AUR package count"
+
+    mkdir -p "$dup_root/catalog"
+    printf 'g\tGroup\tDescription\ng\tOther\tDuplicate\n' >"$dup_root/catalog/groups.tsv"
+    printf 'pkg\tofficial\tg\tPackage\n' >"$dup_root/catalog/packages.tsv"
+    if (
+        export NOCTURNE_ROOT="$dup_root"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/common.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ) >"$T_PACMAN/catalog_dup_group.log" 2>&1; then
+        fail "duplicate group should fail catalog load"
+    fi
+    assert_contains "$(cat "$T_PACMAN/catalog_dup_group.log")" "Duplicate catalog group: g"
+
+    printf 'g\tGroup\tDescription\n' >"$dup_root/catalog/groups.tsv"
+    printf 'pkg\tofficial\tg\tFirst\npkg\tofficial\tg\tSecond\n' >"$dup_root/catalog/packages.tsv"
+    if (
+        export NOCTURNE_ROOT="$dup_root"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/common.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ) >"$T_PACMAN/catalog_dup_package.log" 2>&1; then
+        fail "duplicate package should fail catalog load"
+    fi
+    assert_contains "$(cat "$T_PACMAN/catalog_dup_package.log")" "Duplicate catalog package: pkg"
+
+    printf 'pkg\tunknown\tg\tBad source\n' >"$dup_root/catalog/packages.tsv"
+    if (
+        export NOCTURNE_ROOT="$dup_root"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/common.sh"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ) >"$T_PACMAN/catalog_bad_source.log" 2>&1; then
+        fail "unknown package source should fail catalog load"
+    fi
+    assert_contains "$(cat "$T_PACMAN/catalog_bad_source.log")" "Unknown source for catalog package pkg: unknown"
+
+    run_installer catalog
+    assert_eq "$LAST_RC" 0 "catalog exit code"
+    assert_contains "$LAST_OUT" "Package Catalog"
+    assert_contains "$LAST_OUT" "Security recon"
+
+    run_installer catalog brave
+    assert_eq "$LAST_RC" 0 "catalog search exit code"
+    assert_contains "$LAST_OUT" "brave-bin"
+    assert_contains "$LAST_OUT" "[AUR]"
+
+    run_installer catalog no-such-package
+    assert_eq "$LAST_RC" 0 "catalog empty search exit code"
+    assert_contains "$LAST_OUT" "No packages match: no-such-package"
+}
+
+test_scripted_wizard_component_picker() {
+    printf '%s\n' '' '+kitty' 'done' 'core,kitty' '' 'y' >"$T_PACMAN/wizard.in"
+    run_installer --wizard --skip-packages --dry-run <"$T_PACMAN/wizard.in"
+    assert_eq "$LAST_RC" 0 "wizard exit code"
+    assert_contains "$LAST_OUT" "Nocturne Installer Wizard"
+    assert_contains "$LAST_OUT" "Optional official packages: kitty"
+    assert_contains "$LAST_OUT" "Skipping component kitty: config files are not shipped yet"
+    assert_contains "$LAST_OUT" "Dotfile components: niri,noctalia,alacritty"
+    assert_contains "$LAST_OUT" "Dry run: no packages, files, or profiles will be changed."
+    assert_absent "$T_HOME/.config"
+}
+
+test_aur_wizard_selection() {
+    export TEST_FONTS=1
+    preinstall stow
+    printf '%s\n' '' 'search brave' '1' 'done' 'core' 'yay' 'n' '' 'y' >"$T_PACMAN/aur-wizard.in"
+    run_installer --wizard --skip-packages <"$T_PACMAN/aur-wizard.in"
+    assert_eq "$LAST_RC" 0 "AUR wizard exit code"
+    assert_contains "$LAST_OUT" 'Matches for "brave":'
+    assert_contains "$LAST_OUT" "brave-bin"
+    assert_contains "$LAST_OUT" "[AUR]"
+    assert_contains "$LAST_OUT" "AUR helper yay is not installed."
+    assert_contains "$LAST_OUT" "AUR packages will be skipped because yay is not installed."
+    assert_contains "$LAST_OUT" "Optional AUR packages: brave-bin"
+    assert_file "$T_HOME/.local/bin/nocturne"
+}
+
+test_aur_default_paru_bootstrap_dry_run() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --packages brave-bin --dry-run
+    assert_eq "$LAST_RC" 0 "AUR dry-run exit code"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-bin"
+    assert_contains "$LAST_OUT" "https://aur.archlinux.org/paru.git"
+    assert_contains "$LAST_OUT" "makepkg -si --noconfirm"
+    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-bin"
+    assert_absent "$T_HOME/.local/bin/nocturne"
+}
+
+test_aur_install_with_selected_helper() {
+    export TEST_FONTS=1
+    preinstall_all
+    cat >"$T_STUB/yay" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/yay.log"
+for arg in "$@"; do
+    case "$arg" in
+        -*) ;;
+        *) grep -qxF -- "$arg" "$TEST_PACMAN_STATE/installed" || printf '%s\n' "$arg" >> "$TEST_PACMAN_STATE/installed" ;;
+    esac
+done
+exit 0
+EOF
+    chmod +x "$T_STUB/yay"
+    run_installer --packages brave-bin --aur-helper yay
+    assert_eq "$LAST_RC" 0 "AUR install exit code"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-bin"
+    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-bin"
+    assert_contains "$LAST_OUT" "AUR packages ready."
+    assert_file "$T_PACMAN/yay.log"
+    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-bin"
+    assert_link_to "$T_HOME/.config/niri/config.kdl" "$REPO_ROOT/niri/.config/niri/config.kdl"
+}
+
+test_profiles_save_load_delete() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --packages kitty,starship --components core \
+        --aur-helper yay --backup-retention 5 --save-profile workstation
+    assert_eq "$LAST_RC" 0 "profile save setup exit code"
+    local profile_file="$T_HOME/.config/nocturne/install.conf"
+    assert_file "$profile_file"
+    local content
+    content=$(cat "$profile_file")
+    assert_contains "$content" "[profile workstation]"
+    assert_contains "$content" "packages=kitty,starship"
+    assert_contains "$content" "components=niri,noctalia,alacritty"
+    assert_contains "$content" "aur_helper=yay"
+    assert_contains "$content" "backup_retention=5"
+
+    run_installer profile list
+    assert_eq "$LAST_RC" 0 "profile list exit code"
+    assert_contains "$LAST_OUT" "workstation"
+
+    run_installer profile show workstation
+    assert_eq "$LAST_RC" 0 "profile show exit code"
+    assert_contains "$LAST_OUT" "Packages: kitty,starship"
+    assert_contains "$LAST_OUT" "Components: niri,noctalia,alacritty"
+    assert_contains "$LAST_OUT" "AUR helper: yay"
+    assert_contains "$LAST_OUT" "Backup retention: 5"
+
+    run_installer --skip-packages --profile workstation --dry-run
+    assert_eq "$LAST_RC" 0 "profile load exit code"
+    assert_contains "$LAST_OUT" "Selected official packages: kitty,starship"
+    assert_contains "$LAST_OUT" "Selected components: niri,noctalia,alacritty"
+    assert_contains "$LAST_OUT" "Backup retention: 5 snapshot(s)"
+
+    run_installer profile delete workstation
+    assert_eq "$LAST_RC" 0 "profile delete exit code"
+    assert_contains "$LAST_OUT" "Deleted install profile: workstation"
+    run_installer profile list
+    assert_contains "$LAST_OUT" "No install profiles saved"
+}
+
+test_doctor_optional_packages() {
+    export TEST_FONTS=1
+    preinstall_all
+    cat >"$T_STUB/yay" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+    chmod +x "$T_STUB/yay"
+    printf 'brave-bin\n' >>"$T_PACMAN/installed"
+    run_installer doctor
+    assert_eq "$LAST_RC" 0 "doctor exit code"
+    assert_contains "$LAST_OUT" "AUR helper: yay"
+    assert_contains "$LAST_OUT" "AUR helper: paru not installed"
+    assert_contains "$LAST_OUT" "No optional packages selected for this check."
+    assert_contains "$LAST_OUT" "Catalog packages installed: 1 of 135"
+}
+
+test_update_reapplies_profile() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --packages kitty --components core --save-profile default
+    assert_eq "$LAST_RC" 0 "default profile setup exit code"
+    : >"$T_PACMAN/git.log"
+
+    run_installer update
+    assert_eq "$LAST_RC" 0 "update exit code"
+    assert_contains "$LAST_OUT" "Repository updated."
+    assert_contains "$LAST_OUT" "Selected official packages: kitty"
+    assert_contains "$LAST_OUT" "Dotfiles installed."
+    assert_contains "$(cat "$T_PACMAN/git.log")" "pull --ff-only"
+
+    TEST_GIT_PULL_FAIL=1 run_installer update
+    [[ $LAST_RC -ne 0 ]] || fail "update should fail when pull fails"
+    assert_contains "$LAST_OUT" "git pull --ff-only failed. Nothing was reapplied."
+}
+
+test_non_tty_fallback_and_wizard_eof() {
+    run_installer --dry-run </dev/null
+    assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
+    [[ $LAST_OUT != *"Nocturne Installer Wizard"* ]] || fail "non-TTY setup should not open the wizard"
+    assert_contains "$LAST_OUT" "Selected components: niri,noctalia,alacritty"
+    assert_contains "$LAST_OUT" "Next steps:"
+    assert_absent "$T_HOME/.config"
+
+    run_installer --wizard --skip-packages </dev/null
+    assert_eq "$LAST_RC" 0 "wizard EOF exit code"
+    assert_contains "$LAST_OUT" "Aborted. No changes made."
+    assert_absent "$T_HOME/.config"
+}
+
+test_path_blocks_and_uninstall_ownership() {
+    export TEST_FONTS=1
+    preinstall stow
+    printf "alias ll='ls -l'\n" >"$T_HOME/.bashrc"
+    run_installer --skip-packages --components core
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    local bashrc="$T_HOME/.bashrc"
+    local state_dir="$T_HOME/.local/state/nocturne"
+    assert_contains "$(cat "$bashrc")" "alias ll='ls -l'"
+    assert_contains "$(cat "$bashrc")" "# >>> nocturne path >>>"
+    # shellcheck disable=SC2016 # Assert the literal snippet written to the rc file.
+    assert_contains "$(cat "$bashrc")" 'export PATH="$HOME/.local/bin:$PATH"'
+    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/bin/nocturne"
+    assert_link_to "$T_HOME/.local/share/bash-completion/completions/nocturne" \
+        "$REPO_ROOT/completions/nocturne.bash"
+    assert_link_to "$T_HOME/.local/share/zsh/site-functions/_nocturne" \
+        "$REPO_ROOT/completions/_nocturne"
+    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" \
+        "$REPO_ROOT/completions/nocturne.fish"
+    assert_file "$state_dir/path-blocks.tsv"
+    assert_file "$state_dir/shell-backups/.bashrc.bak"
+    assert_contains "$(cat "$state_dir/shell-backups/.bashrc.bak")" "alias ll='ls -l'"
+
+    run_installer --skip-packages --components core
+    assert_eq "$LAST_RC" 0 "idempotent setup exit code"
+    local block_count
+    block_count=$(grep -cFx -- '# >>> nocturne path >>>' "$bashrc")
+    assert_eq "$block_count" 1 "bash PATH block count"
+
+    TEST_SHELL=/usr/bin/fish run_installer --skip-packages --components core
+    assert_eq "$LAST_RC" 0 "fish PATH setup exit code"
+    local fish_file="$T_HOME/.config/fish/conf.d/nocturne-path.fish"
+    assert_file "$fish_file"
+    # shellcheck disable=SC2016 # Assert the literal snippet written to the fish file.
+    assert_contains "$(cat "$fish_file")" 'fish_add_path --global $HOME/.local/bin'
+    local state_lines
+    state_lines=$(wc -l <"$state_dir/path-blocks.tsv")
+    assert_eq "$state_lines" 2 "PATH block state records"
+
+    rm -- "$T_HOME/.local/bin/nocturne"
+    printf 'user wrapper\n' >"$T_HOME/.local/bin/nocturne"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall exit code"
+    assert_contains "$(cat "$bashrc")" "alias ll='ls -l'"
+    [[ $(cat "$bashrc") != *"# >>> nocturne path >>>"* ]] || fail "uninstall should remove the bash PATH block"
+    assert_absent "$fish_file"
+    assert_absent "$state_dir/path-blocks.tsv"
+    assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
+    assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
+    assert_absent "$T_HOME/.local/share/fish/completions/nocturne.fish"
+    assert_file "$T_HOME/.local/bin/nocturne"
+    assert_contains "$(cat "$T_HOME/.local/bin/nocturne")" "user wrapper"
+}
+
+test_prune_rotation() {
+    local backup_root="$T_HOME/.local/state/nocturne/backups"
+    local name
+    for name in 20260101-000001 20260102-000001 20260103-000001 20260103-000002-pre-restore; do
+        mkdir -p "$backup_root/$name/.config/niri"
+        printf 'file\t.config/niri/config.kdl\t-\n' >"$backup_root/$name/manifest.tsv"
+        printf '%s\n' "$name" >"$backup_root/$name/.config/niri/config.kdl"
+    done
+    mkdir -p "$backup_root/not-a-snapshot"
+
+    run_installer prune 2
+    assert_eq "$LAST_RC" 0 "prune exit code"
+    assert_absent "$backup_root/20260101-000001"
+    assert_absent "$backup_root/20260102-000001"
+    assert_file "$backup_root/20260103-000001/manifest.tsv"
+    assert_file "$backup_root/20260103-000002-pre-restore/manifest.tsv"
+    assert_dir "$backup_root/not-a-snapshot"
+
+    run_installer --dry-run prune 1
+    assert_eq "$LAST_RC" 0 "prune dry-run exit code"
+    assert_contains "$LAST_OUT" "[dry-run] prune backup snapshot $backup_root/20260103-000001"
+    assert_file "$backup_root/20260103-000001/manifest.tsv"
+
+    run_installer prune 1
+    assert_eq "$LAST_RC" 0 "prune final exit code"
+    assert_absent "$backup_root/20260103-000001"
+    assert_file "$backup_root/20260103-000002-pre-restore/manifest.tsv"
+    assert_dir "$backup_root/not-a-snapshot"
+
+    run_installer prune 0
+    [[ $LAST_RC -ne 0 ]] || fail "prune 0 should fail"
+    assert_contains "$LAST_OUT" "Backup retention must be a positive integer: 0"
+}
+
+test_restore_retention_and_ownership() {
+    export TEST_FONTS=1
+    preinstall stow
+    mkdir -p "$T_HOME/.config/niri" "$T_HOME/.config/alacritty"
+    printf 'old niri\n' >"$T_HOME/.config/niri/config.kdl"
+    run_installer --skip-packages --components core --backup-retention 1
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    local backup_root="$T_HOME/.local/state/nocturne/backups"
+    local snap
+    snap=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    [[ -n $snap ]] || fail "expected setup backup snapshot"
+
+    rm -- "$T_HOME/.config/niri/config.kdl"
+    printf 'current niri\n' >"$T_HOME/.config/niri/config.kdl"
+    rm -- "$T_HOME/.config/alacritty/alacritty.toml"
+    ln -s /tmp/foreign-alacritty "$T_HOME/.config/alacritty/alacritty.toml"
+
+    NOCTURNE_BACKUP_RETENTION=1 run_installer restore
+    assert_eq "$LAST_RC" 0 "restore exit code"
+    assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "old niri"
+    [[ ! -L $T_HOME/.config/niri/config.kdl ]] || fail "restored niri config must not be a symlink"
+    local pre_snap
+    pre_snap=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '*-pre-restore' | head -n 1)
+    [[ -n $pre_snap ]] || fail "expected a pre-restore snapshot"
+    assert_contains "$(cat "$pre_snap/.config/niri/config.kdl")" "current niri"
+    [[ -L $T_HOME/.config/alacritty/alacritty.toml ]] || fail "foreign symlink should remain"
+    assert_eq "$(readlink "$T_HOME/.config/alacritty/alacritty.toml")" "/tmp/foreign-alacritty" "foreign symlink target"
+    local count
+    count=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    assert_eq "$count" 2 "restore keeps source and pre-restore snapshots"
+    assert_file "$snap/manifest.tsv"
+}
+
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
@@ -807,6 +1196,18 @@ run_test "theme preview, list, help, and validation" test_theme_preview_list_hel
 run_test "theme argument errors" test_theme_argument_errors
 run_test "theme rollback and invalid state" test_theme_rollback_and_invalid_state
 run_test "theme dry-run and Noctalia failure" test_theme_dry_run_and_set_failure
+run_test "catalog parsing and CLI" test_catalog_parsing_and_cli
+run_test "scripted wizard component picker" test_scripted_wizard_component_picker
+run_test "AUR wizard selection" test_aur_wizard_selection
+run_test "AUR default paru bootstrap dry-run" test_aur_default_paru_bootstrap_dry_run
+run_test "AUR install with selected helper" test_aur_install_with_selected_helper
+run_test "profiles save, load, delete" test_profiles_save_load_delete
+run_test "doctor reports optional packages" test_doctor_optional_packages
+run_test "update reapplies profile" test_update_reapplies_profile
+run_test "non-TTY fallback and wizard EOF" test_non_tty_fallback_and_wizard_eof
+run_test "PATH blocks and uninstall ownership" test_path_blocks_and_uninstall_ownership
+run_test "prune rotation safety" test_prune_rotation
+run_test "restore retention and ownership" test_restore_retention_and_ownership
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"
 if ((FAILED > 0)); then
