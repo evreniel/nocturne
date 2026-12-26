@@ -30,8 +30,27 @@ jobs:
         run: niri validate -c niri/.config/niri/config.kdl
       - name: Validate noctalia config
         run: python -c "import tomllib; tomllib.load(open('noctalia/.config/noctalia/config.toml', 'rb'))"
+      - name: Validate theme assets
+        run: python tests/theme_assets_test.py
       - name: Run installer tests
         run: |
           useradd -m tester
           chown -R tester .
           su tester -s /bin/bash -c "cd '$PWD' && bash tests/installer_test.sh"
+      - name: Validate generated theme files
+        run: |
+          su tester -s /bin/bash -c "export HOME=/home/tester; cd '$PWD' && ./install.sh theme set nocturne-crimson light && ./install.sh theme set nocturne-monochrome dark && ./install.sh theme set nocturne-crimson auto && niri validate -c niri/.config/niri/config.kdl"
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          theme_dir = Path("/home/tester/.local/state/nocturne/theme")
+          state = (theme_dir / "state").read_text(encoding="utf-8")
+          assert "profile=nocturne-crimson" in state, state
+          assert "mode=auto" in state, state
+          with (theme_dir / "alacritty.toml").open("rb") as handle:
+              colors = tomllib.load(handle)["colors"]
+          expected = ["bright", "cursor", "normal", "primary", "selection", "vi_mode_cursor"]
+          assert sorted(colors) == expected, sorted(colors)
+          print("generated theme files valid")
+          PY

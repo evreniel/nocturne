@@ -1,13 +1,14 @@
 <div align="center">
 
-# Nocturne - Monochrome Niri and Noctalia Dotfiles
+# Nocturne - Crimson Niri and Noctalia Dotfiles
 
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Niri](https://img.shields.io/badge/niri-26.04-lightgrey)
 ![Noctalia](https://img.shields.io/badge/noctalia-5.x-lightgrey)
 
 A clean, keyboard driven Wayland desktop built on the Niri scrollable-tiling
-compositor and the Noctalia shell, tuned down to black, white, and grey.
+compositor and the Noctalia shell, styled in ink, ivory, cool grey, crimson,
+and subtle shark teal. An optional monochrome profile is included.
 
 </div>
 
@@ -24,6 +25,7 @@ compositor and the Noctalia shell, tuned down to black, white, and grey.
 - [Git Workflow](#git-workflow)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
+- [Credits](#credits)
 - [License](#license)
 - [Contact](#contact)
 
@@ -31,18 +33,20 @@ compositor and the Noctalia shell, tuned down to black, white, and grey.
 
 - [Setup](docs/setup.md) - packages, install, backup, restore, and first session
 - [Keybinds](docs/keybinds.md) - full shortcut reference
-- [Theming](docs/theming.md) - monochrome palette and blur notes
+- [Theming](docs/theming.md) - Nocturne Crimson, monochrome profile, and theme switching
 - [History](docs/history.md) - where this repository came from
 
 ## Architecture Overview
 
-Nocturne has three layers:
+Nocturne has four layers:
 
 - **Niri** manages windows in scrollable columns and owns the keybinds.
 - **Noctalia** renders the shell layer: bar, launcher, control center,
   notifications, lock screen, wallpaper, and OSD.
+- **The theme system** keeps Noctalia, the Niri focus ring, and Alacritty in
+  sync from one set of color tokens, with dark, light, and auto modes.
 - **The installer** checks packages, installs what is missing, backs up
-  conflicting files, and links both config trees with GNU Stow.
+  conflicting files, and links the managed config trees with GNU Stow.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
@@ -50,10 +54,12 @@ different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started and
 sudo is not invoked.
 
-The dotfile layer uses `stow --no-folding`: `~/.config/niri` and
-`~/.config/noctalia` stay real directories, and only managed files are
-symlinks. Real files and foreign symlinks are backed up before linking, and any
-stow or validation failure rolls the previous configs back.
+The dotfile layer uses `stow --no-folding`: `~/.config/niri`,
+`~/.config/noctalia`, and `~/.config/alacritty` stay real directories, and only
+managed files are symlinks. Real files and foreign symlinks are backed up
+before linking, and any stow or validation failure rolls the previous configs
+back. Theme switching writes generated color files under
+`~/.local/state/nocturne/theme/`, so the repository stays untouched.
 
 ## Tech Stack
 
@@ -61,7 +67,8 @@ stow or validation failure rolls the previous configs back.
 - Noctalia 5.x - native Wayland shell, TOML config
 - GNU Stow - dotfile symlink manager
 - Bash - installer and manager, strict mode, shellcheck clean
-- Alacritty - default terminal (`Mod+T`)
+- Alacritty - default terminal (`Mod+T`), colors imported from the generated theme
+- Nocturne Crimson - default theme with dark, light, and auto modes
 - Swaylock - default screen lock (`Super+Alt+L`)
 - PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
 
@@ -77,10 +84,10 @@ cd ~/nocturne
 ```
 
 `./install.sh` installs the missing packages from the list below, links the
-configs, and validates them. If any package is missing it runs one
-`sudo pacman -Syu --needed --noconfirm` transaction, which upgrades the full
-system as Arch requires. On an already provisioned machine the package step is
-skipped.
+configs, validates them, and generates the default theme files. If any package
+is missing it runs one `sudo pacman -Syu --needed --noconfirm` transaction,
+which upgrades the full system as Arch requires. On an already provisioned
+machine the package step is skipped.
 
 Packages managed by the installer:
 
@@ -100,13 +107,18 @@ uwsm start niri-session
 Installer commands:
 
 ```bash
-./install.sh                  # install packages, link configs, validate
+./install.sh                  # install packages, link configs, generate theme
 ./install.sh doctor           # read-only status report
 ./install.sh --dry-run        # show the plan without changing anything
-./install.sh --skip-packages  # dotfiles only
+./install.sh --skip-packages  # dotfiles and theme only
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a specific snapshot
 ./install.sh uninstall        # remove Nocturne symlinks only
+./install.sh theme list       # list theme profiles and modes
+./install.sh theme preview nocturne-crimson dark
+./install.sh theme set nocturne-crimson light
+./install.sh theme set nocturne-monochrome auto
+./install.sh theme mode dark
 ```
 
 Existing conflicting configs are backed up under
@@ -116,16 +128,17 @@ installer stops before changing anything if a target is not writable, if
 
 ## Manual Setup
 
-Without the installer, install the packages with pacman and link the two
-trees by hand:
+Without the installer, install the packages with pacman, link the three trees
+by hand, and generate the theme files:
 
 ```bash
 mkdir -p ~/.config
-stow --no-folding -t "$HOME" -R niri noctalia
+stow --no-folding -t "$HOME" -R niri noctalia alacritty
+./install.sh theme set nocturne-crimson dark
 ```
 
 Back up any existing config first. Stow will refuse to replace real files.
-Remove the links with `stow -t "$HOME" -D niri noctalia`.
+Remove the links with `stow -t "$HOME" -D niri noctalia alacritty`.
 
 On a non-Arch distribution the installer skips package installation
 automatically. Install the tools with your package manager, then run
@@ -141,9 +154,18 @@ automatically. Install the tools with your package manager, then run
 ├── lib/
 │   ├── common.sh
 │   ├── packages.sh
+│   ├── theme.sh
 │   └── dotfiles.sh
+├── themes/
+│   ├── nocturne-crimson/
+│   │   ├── dark.theme
+│   │   └── light.theme
+│   └── nocturne-monochrome/
+│       ├── dark.theme
+│       └── light.theme
 ├── tests/
-│   └── installer_test.sh
+│   ├── installer_test.sh
+│   └── theme_assets_test.py
 ├── docs/
 │   ├── setup.md
 │   ├── keybinds.md
@@ -152,7 +174,13 @@ automatically. Install the tools with your package manager, then run
 ├── niri/
 │   └── .config/niri/config.kdl
 ├── noctalia/
-│   └── .config/noctalia/config.toml
+│   └── .config/noctalia/
+│       ├── config.toml
+│       └── palettes/
+│           ├── NocturneCrimson.json
+│           └── NocturneMonochrome.json
+├── alacritty/
+│   └── .config/alacritty/alacritty.toml
 └── .github/
     ├── CODEOWNERS
     ├── CODE_OF_CONDUCT.md
@@ -174,13 +202,16 @@ automatically. Install the tools with your package manager, then run
 # Validate configs from the repository
 niri validate -c niri/.config/niri/config.kdl
 noctalia config validate ./noctalia/.config/noctalia/config.toml
+python3 tests/theme_assets_test.py
 
 # Check and test the installer
 bash -n install.sh lib/*.sh tests/installer_test.sh
 shellcheck -x install.sh lib/*.sh tests/installer_test.sh
 bash tests/installer_test.sh
 
-# Inspect state, preview, or repair
+# Preview, switch, or inspect the theme
+./install.sh theme preview nocturne-crimson dark
+./install.sh theme set nocturne-crimson light
 ./install.sh doctor
 ./install.sh --dry-run
 ./install.sh
@@ -223,6 +254,13 @@ over the full history on every push.
 | Screen sharing broken | Install `xdg-desktop-portal-gnome` and restart the session |
 | X11 apps do not start | Install `xwayland-satellite`, Niri launches it automatically |
 | No audio or OSD volume | Enable `pipewire.socket`, `pipewire-pulse.socket`, and `wireplumber.service` as user units |
+| Theme colors do not change | Run `./install.sh theme set <profile> <mode>` inside the session, then save `config.kdl` or restart Niri |
+| Noctalia did not switch palette | Check `./install.sh theme` for Noctalia runtime status and rerun `./install.sh theme set` while Noctalia is running |
+
+## Credits
+
+Nocturne Crimson is inspired by Ellen Joe from Zenless Zone Zero, a favorite
+character of the repository owner, Evren (`evreniel`).
 
 ## License
 

@@ -221,9 +221,37 @@ EOF
 
     cat >"$T_TEMPLATES/noctalia" <<'EOF'
 #!/usr/bin/env bash
+set -euo pipefail
 if [[ ${1:-} == config && ${2:-} == validate && ${TEST_NOCTALIA_FAIL:-0} == 1 ]]; then
     printf 'noctalia: simulated validation error\n' >&2
     exit 1
+fi
+if [[ ${1:-} == msg ]]; then
+    state=${TEST_PACMAN_STATE:?}
+    shift
+    printf '%s\n' "$*" >>"$state/noctalia.log"
+    if [[ ${TEST_NOCTALIA_IPC_FAIL:-0} == 1 ]]; then
+        printf 'error: simulated IPC failure\n' >&2
+        exit 1
+    fi
+    if [[ ${TEST_NOCTALIA_RUNNING:-0} != 1 ]]; then
+        exit 1
+    fi
+    if [[ ${TEST_NOCTALIA_SET_FAIL:-0} == 1 && ( ${1:-} == color-scheme-set || ${1:-} == theme-mode-set ) ]]; then
+        printf 'error: simulated IPC failure\n' >&2
+        exit 1
+    fi
+    case "${1:-}" in
+        color-scheme-get)
+            printf 'custom %s\n' "${TEST_NOCTALIA_PALETTE:-NocturneCrimson}"
+            ;;
+        theme-mode-get)
+            printf '%s\n' "${TEST_NOCTALIA_RESOLVED:-dark}"
+            ;;
+        *)
+            exit 0
+            ;;
+    esac
 fi
 exit 0
 EOF
@@ -283,9 +311,17 @@ run_installer() {
         "TEST_FONTS=${TEST_FONTS:-1}"
         "TEST_NIRI_FAIL=${TEST_NIRI_FAIL:-0}"
         "TEST_NOCTALIA_FAIL=${TEST_NOCTALIA_FAIL:-0}"
-        "NO_COLOR=1"
+        "TEST_NOCTALIA_RUNNING=${TEST_NOCTALIA_RUNNING:-0}"
+        "TEST_NOCTALIA_SET_FAIL=${TEST_NOCTALIA_SET_FAIL:-0}"
+        "TEST_NOCTALIA_PALETTE=${TEST_NOCTALIA_PALETTE:-NocturneCrimson}"
+        "TEST_NOCTALIA_RESOLVED=${TEST_NOCTALIA_RESOLVED:-dark}"
         "LC_ALL=C"
     )
+    if [[ ${TEST_KEEP_COLOR:-0} == 1 ]]; then
+        env_args+=("TERM=xterm-256color")
+    else
+        env_args+=("NO_COLOR=1")
+    fi
     if [[ -n ${TEST_XDG_CONFIG_HOME:-} ]]; then
         env_args+=("XDG_CONFIG_HOME=$TEST_XDG_CONFIG_HOME")
     fi
@@ -337,8 +373,14 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "noto-fonts"
     assert_link_to "$T_HOME/.config/niri/config.kdl" "$REPO_ROOT/niri/.config/niri/config.kdl"
     assert_link_to "$T_HOME/.config/noctalia/config.toml" "$REPO_ROOT/noctalia/.config/noctalia/config.toml"
+    assert_link_to "$T_HOME/.config/alacritty/alacritty.toml" "$REPO_ROOT/alacritty/.config/alacritty/alacritty.toml"
     assert_file "$T_PACMAN/systemctl.log"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
+    assert_file "$T_HOME/.local/state/nocturne/theme/state"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/state")" "profile=nocturne-crimson"
+    assert_file "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl"
+    assert_file "$T_HOME/.local/state/nocturne/theme/alacritty.toml"
+    assert_link_to "$T_HOME/.config/noctalia/palettes/NocturneCrimson.json" "$REPO_ROOT/noctalia/.config/noctalia/palettes/NocturneCrimson.json"
 }
 
 test_all_installed_skips_pacman() {
@@ -355,9 +397,10 @@ test_all_installed_skips_pacman() {
 test_backup_idempotent_uninstall_restore() {
     export TEST_FONTS=1
     preinstall_all
-    mkdir -p "$T_HOME/.config/niri" "$T_HOME/.config/noctalia"
+    mkdir -p "$T_HOME/.config/niri" "$T_HOME/.config/noctalia" "$T_HOME/.config/alacritty"
     printf 'old niri\n' >"$T_HOME/.config/niri/config.kdl"
     printf 'old noctalia\n' >"$T_HOME/.config/noctalia/config.toml"
+    printf 'old alacritty\n' >"$T_HOME/.config/alacritty/alacritty.toml"
     printf 'keep\n' >"$T_HOME/.config/niri/extra.conf"
 
     run_installer
@@ -368,8 +411,11 @@ test_backup_idempotent_uninstall_restore() {
     assert_file "$snap/manifest.tsv"
     assert_file "$snap/.config/niri/config.kdl"
     assert_file "$snap/.config/noctalia/config.toml"
+    assert_file "$snap/.config/alacritty/alacritty.toml"
     assert_contains "$(cat "$snap/.config/niri/config.kdl")" "old niri"
+    assert_contains "$(cat "$snap/.config/alacritty/alacritty.toml")" "old alacritty"
     assert_link_to "$T_HOME/.config/niri/config.kdl" "$REPO_ROOT/niri/.config/niri/config.kdl"
+    assert_link_to "$T_HOME/.config/alacritty/alacritty.toml" "$REPO_ROOT/alacritty/.config/alacritty/alacritty.toml"
     assert_file "$T_HOME/.config/niri/extra.conf"
 
     run_installer
@@ -382,6 +428,7 @@ test_backup_idempotent_uninstall_restore() {
     assert_eq "$LAST_RC" 0 "uninstall exit code"
     assert_absent "$T_HOME/.config/niri/config.kdl"
     assert_absent "$T_HOME/.config/noctalia"
+    assert_absent "$T_HOME/.config/alacritty/alacritty.toml"
     assert_file "$T_HOME/.config/niri/extra.conf"
 
     run_installer restore
@@ -390,6 +437,7 @@ test_backup_idempotent_uninstall_restore() {
     [[ ! -L $T_HOME/.config/niri/config.kdl ]] || fail "restored niri config should not be a symlink"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "old niri"
     assert_contains "$(cat "$T_HOME/.config/noctalia/config.toml")" "old noctalia"
+    assert_contains "$(cat "$T_HOME/.config/alacritty/alacritty.toml")" "old alacritty"
     assert_file "$T_HOME/.config/niri/extra.conf"
 }
 
@@ -467,6 +515,7 @@ test_dry_run_makes_no_changes() {
     assert_no_install_call
     assert_absent "$T_PACMAN/sudo.log"
     assert_absent "$T_HOME/.config"
+    assert_absent "$T_HOME/.local/state/nocturne/theme"
     [[ ! -e $T_STUB/niri ]] || fail "dry-run should not install package commands"
     [[ ! -e $T_STUB/stow ]] || fail "dry-run should not install stow"
 }
@@ -533,11 +582,209 @@ test_doctor_is_read_only() {
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "Packages"
     assert_contains "$LAST_OUT" "Dotfiles"
+    assert_contains "$LAST_OUT" "Theme"
     assert_contains "$LAST_OUT" "not installed"
     [[ ! -L $T_HOME/.config/niri/config.kdl ]] || fail "doctor should not link configs"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "existing"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
     assert_absent "$T_PACMAN/systemctl.log"
+}
+
+test_theme_set_syncs_noctalia() {
+    export TEST_FONTS=1
+    preinstall_all
+    TEST_NOCTALIA_RUNNING=1 run_installer
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    assert_file "$T_PACMAN/noctalia.log"
+    local log
+    log=$(cat "$T_PACMAN/noctalia.log")
+    assert_contains "$log" "color-scheme-set custom NocturneCrimson"
+    assert_contains "$log" "theme-mode-set dark"
+    assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneCrimson, mode dark."
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
+
+    : >"$T_PACMAN/noctalia.log"
+    TEST_NOCTALIA_RUNNING=1 run_installer theme set nocturne-monochrome light
+    assert_eq "$LAST_RC" 0 "theme set exit code"
+    assert_contains "$LAST_OUT" "Theme set to nocturne-monochrome (light, resolved light)."
+    assert_contains "$LAST_OUT" "Noctalia palette updated: NocturneMonochrome, mode light."
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "theme state"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#F2F1EE"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'foreground = "#15171A"'
+    log=$(cat "$T_PACMAN/noctalia.log")
+    assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
+    assert_contains "$log" "theme-mode-set light"
+
+    : >"$T_PACMAN/noctalia.log"
+    TEST_NOCTALIA_RUNNING=1 run_installer
+    assert_eq "$LAST_RC" 0 "second setup exit code"
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "state preserved after setup rerun"
+    log=$(cat "$T_PACMAN/noctalia.log")
+    assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
+    assert_contains "$log" "theme-mode-set light"
+    assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneMonochrome, mode light."
+}
+
+test_theme_auto_mode() {
+    export TEST_FONTS=1
+    preinstall_all
+    TEST_NOCTALIA_RUNNING=1 TEST_NOCTALIA_RESOLVED=light run_installer theme set nocturne-crimson auto
+    assert_eq "$LAST_RC" 0 "theme auto exit code"
+    assert_contains "$LAST_OUT" "Theme set to nocturne-crimson (auto, resolved light)."
+    assert_contains "$LAST_OUT" "Noctalia palette updated: NocturneCrimson, mode auto."
+    assert_contains "$LAST_OUT" "Auto mode: Noctalia follows its day/night schedule."
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=auto\nresolved=light' "auto state"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#F4EFE8"'
+    local log
+    log=$(cat "$T_PACMAN/noctalia.log")
+    assert_contains "$log" "color-scheme-set custom NocturneCrimson"
+    assert_contains "$log" "theme-mode-set auto"
+    assert_contains "$log" "theme-mode-get"
+
+    run_installer theme preview
+    assert_eq "$LAST_RC" 0 "preview auto exit code"
+    assert_contains "$LAST_OUT" "resolved light"
+    assert_contains "$LAST_OUT" "#F4EFE8"
+
+    cat >"$T_STUB/date" <<'EOF'
+#!/usr/bin/env bash
+if [[ ${1:-} == +%H ]]; then
+    printf '21\n'
+else
+    exec /bin/date "$@"
+fi
+EOF
+    chmod +x "$T_STUB/date"
+    run_installer theme mode auto
+    assert_eq "$LAST_RC" 0 "auto fallback exit code"
+    assert_contains "$LAST_OUT" "Noctalia is not running; auto uses the local fallback (dark)"
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=auto\nresolved=dark' "auto fallback state"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
+}
+
+test_theme_preview_list_help() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer theme list
+    assert_eq "$LAST_RC" 0 "list exit code"
+    assert_contains "$LAST_OUT" "nocturne-crimson"
+    assert_contains "$LAST_OUT" "nocturne-monochrome"
+    assert_contains "$LAST_OUT" "Modes: dark, light, auto"
+
+    run_installer theme preview nocturne-crimson dark
+    assert_eq "$LAST_RC" 0 "preview exit code"
+    assert_contains "$LAST_OUT" "Nocturne Crimson (nocturne-crimson, resolved dark)"
+    assert_contains "$LAST_OUT" "#EA5367"
+    assert_contains "$LAST_OUT" "#0B0E13"
+    [[ $LAST_OUT != *$'\033[48;2;'* ]] || fail "preview should respect NO_COLOR"
+
+    TEST_KEEP_COLOR=1 run_installer theme preview nocturne-monochrome light
+    assert_eq "$LAST_RC" 0 "color preview exit code"
+    assert_contains "$LAST_OUT" $'\033[48;2;43;48;56m'
+    assert_contains "$LAST_OUT" "#2B3038"
+
+    run_installer theme help
+    assert_eq "$LAST_RC" 0 "theme help exit code"
+    assert_contains "$LAST_OUT" "Usage: ./install.sh theme"
+
+    run_installer theme preview bogus dark
+    [[ $LAST_RC -ne 0 ]] || fail "unknown profile should fail"
+    assert_contains "$LAST_OUT" "Unknown theme profile: bogus"
+
+    run_installer theme preview nocturne-crimson solar
+    [[ $LAST_RC -ne 0 ]] || fail "unknown mode should fail"
+    assert_contains "$LAST_OUT" "Unknown theme mode: solar"
+
+    run_installer theme
+    assert_eq "$LAST_RC" 0 "theme show default exit code"
+    assert_contains "$LAST_OUT" "No saved theme state"
+    assert_contains "$LAST_OUT" "Profile: nocturne-crimson (Nocturne Crimson)"
+}
+
+test_theme_argument_errors() {
+    preinstall_all
+    run_installer --skip-packages theme list
+    [[ $LAST_RC -ne 0 ]] || fail "--skip-packages should not apply to theme"
+    assert_contains "$LAST_OUT" "--skip-packages only applies to setup"
+
+    run_installer theme set
+    [[ $LAST_RC -ne 0 ]] || fail "theme set without profile should fail"
+    assert_contains "$LAST_OUT" "Usage: ./install.sh theme set"
+
+    run_installer theme mode
+    [[ $LAST_RC -ne 0 ]] || fail "theme mode without argument should fail"
+    assert_contains "$LAST_OUT" "Usage: ./install.sh theme mode"
+
+    run_installer theme show extra
+    [[ $LAST_RC -ne 0 ]] || fail "theme show extra should fail"
+    assert_contains "$LAST_OUT" "theme show takes no arguments"
+
+    run_installer theme bogus
+    [[ $LAST_RC -ne 0 ]] || fail "unknown theme subcommand should fail"
+    assert_contains "$LAST_OUT" "Unknown theme command: bogus"
+
+    run_installer theme set nocturne-crimson solar
+    [[ $LAST_RC -ne 0 ]] || fail "theme set unknown mode should fail"
+    assert_contains "$LAST_OUT" "Unknown theme mode: solar"
+}
+
+test_theme_rollback_and_invalid_state() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer theme set nocturne-crimson dark
+    assert_eq "$LAST_RC" 0 "initial theme set"
+    local theme_dir="$T_HOME/.local/state/nocturne/theme"
+    local before_state before_niri before_alacritty
+    before_state=$(cat "$theme_dir/state")
+    before_niri=$(cat "$theme_dir/niri-colors.kdl")
+    before_alacritty=$(cat "$theme_dir/alacritty.toml")
+
+    TEST_NIRI_FAIL=1 run_installer theme set nocturne-monochrome light
+    [[ $LAST_RC -ne 0 ]] || fail "theme set should fail when niri validation fails"
+    assert_contains "$LAST_OUT" "Generated Niri colors failed validation"
+    assert_eq "$(cat "$theme_dir/state")" "$before_state" "state unchanged after failed validation"
+    assert_eq "$(cat "$theme_dir/niri-colors.kdl")" "$before_niri" "niri colors unchanged after failed validation"
+    assert_eq "$(cat "$theme_dir/alacritty.toml")" "$before_alacritty" "alacritty colors unchanged after failed validation"
+    local leftovers
+    leftovers=$(find "$theme_dir" -maxdepth 1 -name '.render.*' | wc -l)
+    assert_eq "$leftovers" 0 "no temporary render directories left behind"
+
+    run_installer theme mode light
+    assert_eq "$LAST_RC" 0 "theme mode light"
+    assert_contains "$LAST_OUT" "Noctalia is not running; only generated Niri and Alacritty colors were updated"
+    assert_contains "$(cat "$theme_dir/state")" "mode=light"
+    assert_contains "$(cat "$theme_dir/state")" "resolved=light"
+    assert_contains "$(cat "$theme_dir/alacritty.toml")" 'background = "#F4EFE8"'
+
+    printf 'profile=nocturne-crimson\nmode=wrong\nresolved=light\n' >"$theme_dir/state"
+    run_installer theme show
+    assert_eq "$LAST_RC" 0 "show with invalid state"
+    assert_contains "$LAST_OUT" "Theme state is invalid"
+    assert_contains "$LAST_OUT" "Profile: nocturne-crimson (Nocturne Crimson)"
+
+    run_installer theme mode dark
+    assert_eq "$LAST_RC" 0 "mode after invalid state falls back to default profile"
+    assert_contains "$LAST_OUT" "Ignoring invalid theme state; using default profile nocturne-crimson."
+    assert_eq "$(cat "$theme_dir/state")" $'profile=nocturne-crimson\nmode=dark\nresolved=dark' "state repaired"
+}
+
+test_theme_dry_run_and_set_failure() {
+    export TEST_FONTS=1
+    preinstall_all
+    TEST_NOCTALIA_RUNNING=1 run_installer --dry-run theme set nocturne-monochrome light
+    assert_eq "$LAST_RC" 0 "theme dry-run exit code"
+    assert_contains "$LAST_OUT" "[dry-run] write"
+    assert_contains "$LAST_OUT" "theme would be set to nocturne-monochrome (light, resolved light)"
+    assert_absent "$T_HOME/.local/state/nocturne/theme"
+    assert_absent "$T_PACMAN/noctalia.log"
+
+    TEST_NOCTALIA_RUNNING=1 TEST_NOCTALIA_SET_FAIL=1 run_installer theme set nocturne-monochrome light
+    assert_eq "$LAST_RC" 0 "theme set should succeed when Noctalia set fails"
+    assert_contains "$LAST_OUT" "Could not update the Noctalia runtime palette."
+    assert_contains "$LAST_OUT" "Noctalia runtime was not updated; generated Niri and Alacritty colors are ready."
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "state saved despite IPC failure"
 }
 
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
@@ -554,6 +801,12 @@ run_test "non-Arch fallback fails without core commands" test_non_arch_missing_c
 run_test "skip-packages installs dotfiles only" test_skip_packages_installs_dotfiles
 run_test "skip-packages requires stow" test_skip_packages_requires_stow
 run_test "doctor is read-only" test_doctor_is_read_only
+run_test "theme set syncs Noctalia and preserves state" test_theme_set_syncs_noctalia
+run_test "theme auto mode uses Noctalia and local fallback" test_theme_auto_mode
+run_test "theme preview, list, help, and validation" test_theme_preview_list_help
+run_test "theme argument errors" test_theme_argument_errors
+run_test "theme rollback and invalid state" test_theme_rollback_and_invalid_state
+run_test "theme dry-run and Noctalia failure" test_theme_dry_run_and_set_failure
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"
 if ((FAILED > 0)); then
