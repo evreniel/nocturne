@@ -95,7 +95,7 @@ theme_write_state_files() {
         return 0
     fi
 
-    local tokens="$NOCTURNE_ROOT/themes/$profile/$resolved.theme"
+    local tokens="$NOCTURNE_ROOT/data/themes/$profile/$resolved.theme"
     theme_load_tokens "$tokens" || return 1
 
     mkdir -p -- "$THEME_STATE_DIR" || return 1

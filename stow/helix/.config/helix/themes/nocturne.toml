@@ -1,5 +1,5 @@
 # Nocturne Crimson dark theme for Helix.
-# Static palette matches themes/nocturne-crimson/dark.theme.
+# Static palette matches data/themes/nocturne-crimson/dark.theme.
 
 "ui.background" = { bg = "surface" }
 "ui.background.separator" = "outline_variant"

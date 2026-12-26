@@ -3,5 +3,5 @@
 set -euo pipefail
 
 script=$(readlink -f -- "${BASH_SOURCE[0]}")
-root=$(cd "$(dirname -- "$script")/.." && pwd)
+root=$(cd "$(dirname -- "$script")/../.." && pwd)
 exec "$root/install.sh" "$@"

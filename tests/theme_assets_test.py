@@ -41,20 +41,20 @@ def iter_texts():
 
 def validate_catalog(errors: list[str]) -> list[str]:
     rows = []
-    path = ROOT / "catalog/components.tsv"
+    path = ROOT / "data/catalog/components.tsv"
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         row = line.split("\t")
         if len(row) != 6:
-            errors.append(f"catalog/components.tsv: malformed row {line!r}")
+            errors.append(f"data/catalog/components.tsv: malformed row {line!r}")
             continue
         rows.append(row)
-        tree = ROOT / row[3]
+        tree = ROOT / "stow" / row[3]
         if not tree.is_dir():
-            errors.append(f"component {row[0]}: missing directory {row[3]}")
+            errors.append(f"component {row[0]}: missing directory stow/{row[3]}")
         elif not any(item.is_file() for item in tree.rglob("*")):
-            errors.append(f"component {row[0]}: empty directory {row[3]}")
+            errors.append(f"component {row[0]}: empty directory stow/{row[3]}")
     optional = {row[0] for row in rows if row[1] != "core"}
     if optional != EXPECTED_OPTIONAL:
         errors.append(f"optional components mismatch: {sorted(optional)}")
@@ -63,9 +63,13 @@ def validate_catalog(errors: list[str]) -> list[str]:
 
 def source_limited(relative: Path, component_dirs: list[str]) -> bool:
     parts = relative.parts
-    if parts[0] in component_dirs or parts[0] in ("completions", "themes"):
+    if len(parts) > 1 and parts[0] == "stow" and parts[1] in component_dirs:
         return True
-    if relative == Path("install.sh") or relative == Path("bin/nocturne"):
+    if parts[0] == "cli":
+        return True
+    if len(parts) > 1 and parts[0] == "data" and parts[1] == "themes":
+        return True
+    if relative == Path("install.sh"):
         return True
     if parts[0] == "lib" and relative.suffix == ".sh":
         return True
@@ -116,11 +120,11 @@ def main() -> int:
             extra = sorted(set(tokens) - required)
             if missing:
                 errors.append(
-                    f"themes/{profile}/{variant}.theme: missing {', '.join(missing)}"
+                    f"data/themes/{profile}/{variant}.theme: missing {', '.join(missing)}"
                 )
             if extra:
                 errors.append(
-                    f"themes/{profile}/{variant}.theme: unexpected {', '.join(extra)}"
+                    f"data/themes/{profile}/{variant}.theme: unexpected {', '.join(extra)}"
                 )
         validate_palette(profile, tokens_by_variant, errors)
         validate_generated_files(profile, tokens_by_variant, errors)

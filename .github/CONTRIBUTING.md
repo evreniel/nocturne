@@ -38,8 +38,8 @@ cd nocturne
 - **Checks**: every item must pass locally before opening a PR.
 
 ```bash
-niri validate -c niri/.config/niri/config.kdl
-noctalia config validate ./noctalia/.config/noctalia/config.toml
+niri validate -c stow/niri/.config/niri/config.kdl
+noctalia config validate ./stow/noctalia/.config/noctalia/config.toml
 bash -n install.sh
 ```
 

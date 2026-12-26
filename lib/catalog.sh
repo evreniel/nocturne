@@ -25,8 +25,8 @@ catalog_load() {
     CATALOG_PACKAGE_GROUPS=()
     CATALOG_PACKAGE_DESCRIPTIONS=()
 
-    local groups_file="$NOCTURNE_ROOT/catalog/groups.tsv"
-    local packages_file="$NOCTURNE_ROOT/catalog/packages.tsv"
+    local groups_file="$NOCTURNE_ROOT/data/catalog/groups.tsv"
+    local packages_file="$NOCTURNE_ROOT/data/catalog/packages.tsv"
     local line id label desc name source grps group
     local -a fields
 

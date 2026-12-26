@@ -119,7 +119,7 @@ theme_preview() {
         resolved=$mode
     fi
 
-    theme_load_tokens "$NOCTURNE_ROOT/themes/$profile/$resolved.theme" || return 1
+    theme_load_tokens "$NOCTURNE_ROOT/data/themes/$profile/$resolved.theme" || return 1
     section "Theme Preview"
     info "$(theme_profile_label "$profile") ($profile, resolved $resolved)"
     theme_preview_section "Interface" \

@@ -24,7 +24,7 @@ components_load() {
     COMPONENT_DIRS=()
     COMPONENT_PACKAGES=()
     COMPONENT_COMMANDS=()
-    local file="$NOCTURNE_ROOT/catalog/components.tsv" line
+    local file="$NOCTURNE_ROOT/data/catalog/components.tsv" line
     [[ -r $file ]] || { err "Component catalog not found: $file"; return 1; }
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
@@ -88,7 +88,7 @@ component_available() {
     pkg=${COMPONENT_PACKAGES[$((index - 1))]}
     cmd=${COMPONENT_COMMANDS[$((index - 1))]}
 
-    if [[ ! -d "$NOCTURNE_ROOT/$dir" ]]; then
+    if [[ ! -d "$NOCTURNE_ROOT/stow/$dir" ]]; then
         COMPONENT_AVAIL_REASON="config files are not shipped yet"
         return 1
     fi
