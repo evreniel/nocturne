@@ -6,7 +6,7 @@ if [[ -n ${NOCTURNE_DOTFILES_LOADED:-} ]]; then
 fi
 NOCTURNE_DOTFILES_LOADED=1
 
-DOTFILES_PACKAGES=(niri noctalia)
+DOTFILES_PACKAGES=(niri noctalia alacritty)
 MANAGED_RELS=()
 MANAGED_SOURCES=()
 PENDING_RELS=()
@@ -300,10 +300,10 @@ ensure_parent_dirs() {
 
 stow_apply() {
     if ((DRY_RUN)); then
-        info "[dry-run] stow --no-folding -t $HOME -R niri noctalia"
+        info "[dry-run] stow --no-folding -t $HOME -R ${DOTFILES_PACKAGES[*]}"
         return 0
     fi
-    (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R niri noctalia)
+    (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R "${DOTFILES_PACKAGES[@]}")
 }
 
 verify_managed_links() {
@@ -740,7 +740,7 @@ restore_dotfiles() {
                 err "Could not restore current files. Pre-restore backup kept at $pre_snap"
             fi
         fi
-        if ((had_links > 0)) && (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R niri noctalia >/dev/null 2>&1); then
+        if ((had_links > 0)) && (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R "${DOTFILES_PACKAGES[@]}" >/dev/null 2>&1); then
             info "Nocturne symlinks restored."
         fi
         exit 1

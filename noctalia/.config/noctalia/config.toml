@@ -1,11 +1,11 @@
-# Nocturne: monochrome starter configuration for Noctalia.
+# Nocturne: theme configuration for the Noctalia shell.
+# Palettes live in palettes/NocturneCrimson.json and palettes/NocturneMonochrome.json.
 # Documentation: https://docs.noctalia.dev/noctalia/
 
 [theme]
 mode = "dark"
 shell_mode = "follow"
-source = "builtin"
-builtin = "Noctalia"
-pure_black_dark = true
+source = "custom"
+custom_palette = "NocturneCrimson"
 terminal_colors = "palette"
 sync_color_scheme = true

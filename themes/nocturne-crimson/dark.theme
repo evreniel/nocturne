@@ -1,0 +1,45 @@
+# Nocturne Crimson, dark variant.
+# Source of truth for generated Niri and Alacritty colors.
+# The matching Noctalia palette is in noctalia/.config/noctalia/palettes/.
+
+primary=#EA5367
+on_primary=#180407
+secondary=#8FA3B8
+on_secondary=#0B121A
+tertiary=#3FA7B2
+on_tertiary=#041416
+error=#FF6B6B
+on_error=#240505
+surface=#0B0E13
+on_surface=#E8E4DD
+surface_container=#141922
+on_surface_variant=#9AA3B2
+outline_variant=#3B4454
+hover=#1C222C
+on_hover=#F2EEE8
+shadow=#000000
+
+term_background=#0B0E13
+term_foreground=#E8E4DD
+term_cursor=#EA5367
+term_cursor_text=#180407
+term_selection_bg=#7A1D2B
+term_selection_fg=#FFF7F5
+
+ansi_black=#1A202B
+ansi_red=#F05A68
+ansi_green=#7FBA8E
+ansi_yellow=#D9B56D
+ansi_blue=#82A9DC
+ansi_magenta=#D792BE
+ansi_cyan=#45B6C2
+ansi_white=#D9D5CE
+
+bright_black=#7D8695
+bright_red=#FF7B7B
+bright_green=#98D1A6
+bright_yellow=#EDCF8D
+bright_blue=#9CBEEB
+bright_magenta=#EAACD2
+bright_cyan=#62C9D3
+bright_white=#F7F4EE

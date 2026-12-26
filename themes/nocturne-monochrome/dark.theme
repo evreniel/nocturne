@@ -1,0 +1,45 @@
+# Nocturne Monochrome, dark variant.
+# Source of truth for generated Niri and Alacritty colors.
+# The matching Noctalia palette is in noctalia/.config/noctalia/palettes/.
+
+primary=#E8E4DD
+on_primary=#111317
+secondary=#AAB0BA
+on_secondary=#0C0F13
+tertiary=#8E949E
+on_tertiary=#090B0E
+error=#F2F2F2
+on_error=#101214
+surface=#0B0D10
+on_surface=#E8E6E1
+surface_container=#15181D
+on_surface_variant=#A4A8AE
+outline_variant=#3C4149
+hover=#20242B
+on_hover=#F4F2EE
+shadow=#000000
+
+term_background=#0B0D10
+term_foreground=#E8E6E1
+term_cursor=#E8E4DD
+term_cursor_text=#0B0D10
+term_selection_bg=#E8E4DD
+term_selection_fg=#0B0D10
+
+ansi_black=#1E1E1E
+ansi_red=#A8A8A8
+ansi_green=#BDBDBD
+ansi_yellow=#D2D2D2
+ansi_blue=#8C8C8C
+ansi_magenta=#C4C4C4
+ansi_cyan=#A2A2A2
+ansi_white=#E8E6E1
+
+bright_black=#7D7D7D
+bright_red=#C2C2C2
+bright_green=#D4D4D4
+bright_yellow=#E4E4E4
+bright_blue=#ABABAB
+bright_magenta=#DCDCDC
+bright_cyan=#BDBDBD
+bright_white=#F8F8F8

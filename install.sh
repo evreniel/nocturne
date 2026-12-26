@@ -9,6 +9,8 @@ export NOCTURNE_ROOT
 source "$NOCTURNE_ROOT/lib/common.sh"
 # shellcheck source=lib/packages.sh
 source "$NOCTURNE_ROOT/lib/packages.sh"
+# shellcheck source=lib/theme.sh
+source "$NOCTURNE_ROOT/lib/theme.sh"
 # shellcheck source=lib/dotfiles.sh
 source "$NOCTURNE_ROOT/lib/dotfiles.sh"
 
@@ -20,16 +22,24 @@ usage() {
 Usage: ./install.sh [command] [options]
 
 Commands:
-  setup              Install missing packages, link configs, validate (default)
-  doctor             Report package, config, and backup status without changes
+  setup              Install missing packages, link configs, generate theme, validate (default)
+  doctor             Report package, config, theme, and backup status
   restore [snapshot] Restore a backup snapshot (default: latest)
   uninstall          Remove Nocturne symlinks, keep user files and backups
+  theme [command]    Show, preview, or switch the Nocturne theme
   help               Show this help
 
 Options:
   --dry-run          Print planned changes without applying them
-  --skip-packages    Only set up dotfiles (setup command)
+  --skip-packages    Only set up dotfiles and theme (setup command)
   -h, --help         Show this help
+
+Theme commands:
+  ./install.sh theme [show]
+  ./install.sh theme list
+  ./install.sh theme preview [profile] [mode]
+  ./install.sh theme set <profile> [mode]
+  ./install.sh theme mode <dark|light|auto>
 
 Examples:
   ./install.sh
@@ -39,12 +49,15 @@ Examples:
   ./install.sh restore
   ./install.sh restore 20260101-120000
   ./install.sh uninstall
+  ./install.sh theme preview nocturne-crimson dark
+  ./install.sh theme set nocturne-crimson light
+  ./install.sh theme set nocturne-monochrome dark
 EOF
 }
 
 main() {
-    local command="setup"
-    local restore_target=""
+    local -a args=()
+    local command restore_target=""
 
     while (($#)); do
         case "$1" in
@@ -58,27 +71,29 @@ main() {
             --skip-packages)
                 SKIP_PACKAGES=1
                 ;;
-            setup|doctor|restore|uninstall|help)
-                command="$1"
-                ;;
-            -)
-                die "unknown option: $1"
+            --)
+                shift
+                args+=("$@")
+                break
                 ;;
             -*)
                 die "unknown option: $1"
                 ;;
             *)
-                if [[ $command == restore && -z $restore_target ]]; then
-                    restore_target="$1"
-                else
-                    die "unexpected argument: $1"
-                fi
+                args+=("$1")
                 ;;
         esac
         shift
     done
 
+    command=setup
+    if ((${#args[@]} > 0)); then
+        command=${args[0]}
+        args=("${args[@]:1}")
+    fi
+
     if [[ $command == help ]]; then
+        ((${#args[@]} == 0)) || die "unexpected argument: ${args[0]}"
         usage
         return 0
     fi
@@ -89,27 +104,43 @@ main() {
 
     case "$command" in
         setup)
+            ((${#args[@]} == 0)) || die "unexpected argument: ${args[0]}"
             if ((EUID == 0)); then
                 die "Do not run setup as root. Run it as your user; sudo is used only for packages."
             fi
             setup_packages
             setup_dotfiles
+            if ! theme_prepare_for_setup; then
+                die "Theme setup failed. Dotfiles are installed, but generated theme files could not be written."
+            fi
+            theme_sync_noctalia_after_setup
             ;;
         doctor)
+            ((${#args[@]} == 0)) || die "unexpected argument: ${args[0]}"
             doctor_packages
             doctor_dotfiles
+            theme_show
             ;;
         restore)
+            ((${#args[@]} <= 1)) || die "restore takes at most one snapshot."
             if ((EUID == 0)); then
                 die "Do not run restore as root. Run it as your user."
             fi
+            restore_target=${args[0]:-}
             restore_dotfiles "$restore_target"
             ;;
         uninstall)
+            ((${#args[@]} == 0)) || die "unexpected argument: ${args[0]}"
             if ((EUID == 0)); then
                 die "Do not run uninstall as root. Run it as your user."
             fi
             uninstall_dotfiles
+            ;;
+        theme)
+            theme_command "${args[@]}"
+            ;;
+        *)
+            die "unknown command: $command"
             ;;
     esac
 }
