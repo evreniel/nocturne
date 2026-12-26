@@ -1,0 +1,11 @@
+# Nocturne: monochrome starter configuration for Noctalia.
+# Documentation: https://docs.noctalia.dev/noctalia/
+
+[theme]
+mode = "dark"
+shell_mode = "follow"
+source = "builtin"
+builtin = "Noctalia"
+pure_black_dark = true
+terminal_colors = "palette"
+sync_color_scheme = true
