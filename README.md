@@ -370,8 +370,9 @@ bash tests/installer_test.sh
 ## Security
 
 Report vulnerabilities privately, never through public issues. See
-[.github/SECURITY.md](.github/SECURITY.md). The CI pipeline runs a secret scan
-over the full history on every push.
+[.github/SECURITY.md](.github/SECURITY.md). The CI pipeline runs a Gitleaks
+secret scan over the full history and a Trivy filesystem scan for HIGH and
+CRITICAL findings on every push, pull request, and weekly schedule.
 
 ## Troubleshooting
 
