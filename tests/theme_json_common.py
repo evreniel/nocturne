@@ -9,22 +9,22 @@ from theme_token_checks import ROOT
 
 HEX_VALUE_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 JSON_FILES = {
-    "zed_settings": ("zed/.config/zed/settings.json", False),
-    "zed_keymap": ("zed/.config/zed/keymap.json", False),
-    "zed_theme": ("zed/.config/zed/themes/nocturne-crimson.json", False),
-    "code_settings": ("code/.config/Code/User/settings.json", False),
-    "code_keybindings": ("code/.config/Code/User/keybindings.json", False),
-    "vscodium_settings": ("vscodium/.config/VSCodium/User/settings.json", False),
-    "vscodium_keybindings": ("vscodium/.config/VSCodium/User/keybindings.json", False),
+    "zed_settings": ("stow/zed/.config/zed/settings.json", False),
+    "zed_keymap": ("stow/zed/.config/zed/keymap.json", False),
+    "zed_theme": ("stow/zed/.config/zed/themes/nocturne-crimson.json", False),
+    "code_settings": ("stow/code/.config/Code/User/settings.json", False),
+    "code_keybindings": ("stow/code/.config/Code/User/keybindings.json", False),
+    "vscodium_settings": ("stow/vscodium/.config/VSCodium/User/settings.json", False),
+    "vscodium_keybindings": ("stow/vscodium/.config/VSCodium/User/keybindings.json", False),
     "sublime_prefs": (
-        "sublime-text/.config/sublime-text/Packages/User/Preferences.sublime-settings",
+        "stow/sublime-text/.config/sublime-text/Packages/User/Preferences.sublime-settings",
         False,
     ),
     "sublime_scheme": (
-        "sublime-text/.config/sublime-text/Packages/User/Nocturne.sublime-color-scheme",
+        "stow/sublime-text/.config/sublime-text/Packages/User/Nocturne.sublime-color-scheme",
         False,
     ),
-    "fastfetch": ("fastfetch/.config/fastfetch/config.jsonc", True),
+    "fastfetch": ("stow/fastfetch/.config/fastfetch/config.jsonc", True),
 }
 
 

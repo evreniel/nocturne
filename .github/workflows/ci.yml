@@ -24,27 +24,27 @@ jobs:
         run: pacman -Sy --noconfirm --needed git niri python stow shellcheck shadow fish zsh neovim foot btop fastfetch starship lua jq
       - name: Check shell scripts
         run: |
-          for file in install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc; do
+          for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc; do
             bash -n "$file"
           done
-          shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc
-          for file in completions/nocturne.fish fish/.config/fish/config.fish; do
+          shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc
+          for file in cli/completions/nocturne.fish stow/fish/.config/fish/config.fish; do
             fish -n "$file"
           done
-          for file in completions/_nocturne zsh/.zshrc; do
+          for file in cli/completions/_nocturne stow/zsh/.zshrc; do
             zsh -n "$file"
           done
-          luac -p wezterm/.config/wezterm/wezterm.lua
-          luac -p neovim/.config/nvim/init.lua
+          luac -p stow/wezterm/.config/wezterm/wezterm.lua
+          luac -p stow/neovim/.config/nvim/init.lua
       - name: Validate niri config
-        run: niri validate -c niri/.config/niri/config.kdl
+        run: niri validate -c stow/niri/.config/niri/config.kdl
       - name: Validate optional configs
         run: |
-          STARSHIP_CONFIG="$PWD/starship/.config/starship.toml" starship print-config >/dev/null
-          fastfetch -c fastfetch/.config/fastfetch/config.jsonc --format json >/dev/null
+          STARSHIP_CONFIG="$PWD/stow/starship/.config/starship.toml" starship print-config >/dev/null
+          fastfetch -c stow/fastfetch/.config/fastfetch/config.jsonc --format json >/dev/null
           tmp=$(mktemp -d)
-          HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" foot --check-config -c "$PWD/foot/.config/foot/foot.ini"
-          HOME="$tmp" XDG_STATE_HOME="$tmp/.local/state" nvim --headless --clean -u "$PWD/vim/.config/vim/vimrc" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
+          HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" foot --check-config -c "$PWD/stow/foot/.config/foot/foot.ini"
+          HOME="$tmp" XDG_STATE_HOME="$tmp/.local/state" nvim --headless --clean -u "$PWD/stow/vim/.config/vim/vimrc" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
           cp "$(command -v btop)" "$tmp/btop"
           "$tmp/btop" --default-config >"$tmp/btop-default.conf"
           python - "$tmp/btop-default.conf" <<'PY'
@@ -53,7 +53,7 @@ jobs:
           from pathlib import Path
 
           default = Path(sys.argv[1]).read_text(encoding="utf-8")
-          ours = Path("btop/.config/btop/btop.conf").read_text(encoding="utf-8")
+          ours = Path("stow/btop/.config/btop/btop.conf").read_text(encoding="utf-8")
           default_keys = set(re.findall(r"^([a-z_]+)\s*=", default, re.M))
           our_keys = set(re.findall(r"^([a-z_]+)\s*=", ours, re.M))
           unknown = sorted(our_keys - default_keys)
@@ -70,7 +70,7 @@ jobs:
           su tester -s /bin/bash -c "cd '$PWD' && bash tests/installer_test.sh"
       - name: Validate generated theme files
         run: |
-          su tester -s /bin/bash -c "export HOME=/home/tester; cd '$PWD' && ./install.sh theme set nocturne-crimson light && ./install.sh theme set nocturne-monochrome dark && ./install.sh theme set nocturne-crimson auto && niri validate -c niri/.config/niri/config.kdl"
+          su tester -s /bin/bash -c "export HOME=/home/tester; cd '$PWD' && ./install.sh theme set nocturne-crimson light && ./install.sh theme set nocturne-monochrome dark && ./install.sh theme set nocturne-crimson auto && niri validate -c stow/niri/.config/niri/config.kdl"
           python - <<'PY'
           import tomllib
           from pathlib import Path
@@ -104,10 +104,10 @@ jobs:
           luac -p "$theme_dir/nvim.lua"
           nvim --headless --clean -c "source $theme_dir/nvim.lua" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
           nvim --headless --clean -c "source $theme_dir/vim.vim" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
-          nvim --headless -u "$1/neovim/.config/nvim/init.lua" \
+          nvim --headless -u "$1/stow/neovim/.config/nvim/init.lua" \
               -c 'lua if vim.v.errmsg ~= "" or vim.g.colors_name ~= "nocturne" then vim.cmd("cquit 1") end' -c 'qa!'
           mkdir -p "$HOME/.config/foot"
-          cp "$1/foot/.config/foot/foot.ini" "$HOME/.config/foot/foot.ini"
+          cp "$1/stow/foot/.config/foot/foot.ini" "$HOME/.config/foot/foot.ini"
           foot --check-config
           SH
           chmod +x /tmp/validate-generated.sh

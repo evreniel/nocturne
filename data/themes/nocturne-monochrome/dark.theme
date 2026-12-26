@@ -1,6 +1,6 @@
 # Nocturne Monochrome, dark variant.
 # Source of truth for generated theme colors across desktop, terminals, and editors.
-# The matching Noctalia palette is in noctalia/.config/noctalia/palettes/.
+# The matching Noctalia palette is in stow/noctalia/.config/noctalia/palettes/.
 
 primary=#E8E4DD
 on_primary=#111317

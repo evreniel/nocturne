@@ -63,7 +63,7 @@ def contrast(first: str, second: str) -> float:
 
 
 def load_tokens(profile: str, variant: str, errors: list[str]) -> dict[str, str]:
-    path = ROOT / "themes" / profile / f"{variant}.theme"
+    path = ROOT / "data/themes" / profile / f"{variant}.theme"
     tokens: dict[str, str] = {}
     if not path.is_file():
         errors.append(f"missing token file: {path.relative_to(ROOT)}")

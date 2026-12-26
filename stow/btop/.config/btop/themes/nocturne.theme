@@ -1,5 +1,5 @@
 # Nocturne Crimson dark theme for btop.
-# Colors match themes/nocturne-crimson/dark.theme.
+# Colors match data/themes/nocturne-crimson/dark.theme.
 
 theme[main_bg]="#0B0E13"
 theme[main_fg]="#E8E4DD"

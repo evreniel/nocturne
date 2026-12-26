@@ -31,10 +31,10 @@ append_extra_managed_paths() {
     EXTRA_MANAGED_RELS=()
     local pair rel source
     for pair in \
-        ".local/bin/nocturne:$NOCTURNE_ROOT/bin/nocturne" \
-        ".local/share/bash-completion/completions/nocturne:$NOCTURNE_ROOT/completions/nocturne.bash" \
-        ".local/share/zsh/site-functions/_nocturne:$NOCTURNE_ROOT/completions/_nocturne" \
-        ".local/share/fish/completions/nocturne.fish:$NOCTURNE_ROOT/completions/nocturne.fish"; do
+        ".local/bin/nocturne:$NOCTURNE_ROOT/cli/bin/nocturne" \
+        ".local/share/bash-completion/completions/nocturne:$NOCTURNE_ROOT/cli/completions/nocturne.bash" \
+        ".local/share/zsh/site-functions/_nocturne:$NOCTURNE_ROOT/cli/completions/_nocturne" \
+        ".local/share/fish/completions/nocturne.fish:$NOCTURNE_ROOT/cli/completions/nocturne.fish"; do
         rel=${pair%%:*}
         source=${pair#*:}
         [[ -e $source ]] || continue
@@ -49,13 +49,13 @@ load_managed_paths() {
     EXTRA_MANAGED_RELS=()
     local pkg path rel
     for pkg in "${DOTFILES_PACKAGES[@]}"; do
-        if [[ ! -d "$NOCTURNE_ROOT/$pkg" ]]; then
-            die "Missing package directory: $NOCTURNE_ROOT/$pkg"
+        if [[ ! -d "$NOCTURNE_ROOT/stow/$pkg" ]]; then
+            die "Missing package directory: $NOCTURNE_ROOT/stow/$pkg"
         fi
         while IFS= read -r -d '' path; do
-            rel=${path#"$NOCTURNE_ROOT/$pkg/"}
+            rel=${path#"$NOCTURNE_ROOT/stow/$pkg/"}
             append_managed_target "$rel" "$path"
-        done < <(find "$NOCTURNE_ROOT/$pkg" -type f -print0 | LC_ALL=C sort -z)
+        done < <(find "$NOCTURNE_ROOT/stow/$pkg" -type f -print0 | LC_ALL=C sort -z)
     done
     append_extra_managed_paths
     if ((${#MANAGED_RELS[@]} == 0)); then

@@ -62,7 +62,7 @@ component selection; core packages are always checked and optional packages
 start unselected. A catalog of 21 groups and 135 packages includes 11 AUR
 entries, installed with `paru` by default or `yay` when selected.
 
-`catalog/components.tsv` defines 21 dotfile components: the core desktop
+`data/catalog/components.tsv` defines 21 dotfile components: the core desktop
 (`niri`, `noctalia`, `alacritty`) and 18 optional components. A component is
 available when its package is installed or selected in the same run, or its
 command exists; the core components are always available. Core defaults select
@@ -185,7 +185,7 @@ by hand, and generate the theme files:
 
 ```bash
 mkdir -p ~/.config
-stow --no-folding -t "$HOME" -R niri noctalia alacritty
+stow --no-folding -d stow -t "$HOME" -R niri noctalia alacritty
 ./install.sh theme set nocturne-crimson dark
 ```
 
@@ -193,14 +193,14 @@ Optional component directories use their component IDs as Stow package names.
 For example, to add Kitty, Bash, and Neovim after installing their packages:
 
 ```bash
-stow --no-folding -t "$HOME" -R kitty bash neovim
+stow --no-folding -d stow -t "$HOME" -R kitty bash neovim
 ./install.sh theme set nocturne-crimson dark
 ```
 
 Back up any existing config first, including `~/.bashrc` and `~/.zshrc` for
 shell starters. Stow will refuse to replace real files, and the installer
 moves conflicts into a backup snapshot instead. Remove links with
-`stow -t "$HOME" -D` followed by the same package names.
+`stow -d stow -t "$HOME" -D` followed by the same package names.
 
 On a non-Arch distribution the installer skips package installation
 automatically. Install the tools with your package manager, then run
@@ -213,8 +213,30 @@ automatically. Install the tools with your package manager, then run
 ├── README.md
 ├── LICENSE
 ├── install.sh
-├── bin/
-│   └── nocturne
+├── cli/
+│   ├── bin/
+│   │   └── nocturne
+│   └── completions/
+│       ├── nocturne.bash
+│       ├── _nocturne
+│       └── nocturne.fish
+├── data/
+│   ├── catalog/
+│   │   ├── groups.tsv
+│   │   ├── packages.tsv
+│   │   └── components.tsv
+│   └── themes/
+│       ├── nocturne-crimson/
+│       │   ├── dark.theme
+│       │   └── light.theme
+│       └── nocturne-monochrome/
+│           ├── dark.theme
+│           └── light.theme
+├── docs/
+│   ├── setup.md
+│   ├── keybinds.md
+│   ├── theming.md
+│   └── history.md
 ├── lib/
 │   ├── common.sh, catalog*.sh, selection*.sh, profiles*.sh
 │   ├── packages*.sh, aur.sh, backup.sh, prune.sh
@@ -223,45 +245,26 @@ automatically. Install the tools with your package manager, then run
 │   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh, wizard*.sh
 │   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
 │   └── components.sh
-├── catalog/
-│   ├── groups.tsv
-│   ├── packages.tsv
-│   └── components.tsv
-├── completions/
-│   ├── nocturne.bash
-│   ├── _nocturne
-│   └── nocturne.fish
-├── themes/
-│   ├── nocturne-crimson/
-│   │   ├── dark.theme
-│   │   └── light.theme
-│   └── nocturne-monochrome/
-│       ├── dark.theme
-│       └── light.theme
+├── stow/
+│   ├── niri/
+│   │   └── .config/niri/config.kdl
+│   ├── noctalia/
+│   │   └── .config/noctalia/
+│   │       ├── config.toml
+│   │       └── palettes/
+│   │           ├── NocturneCrimson.json
+│   │           └── NocturneMonochrome.json
+│   ├── alacritty/
+│   │   └── .config/alacritty/alacritty.toml
+│   ├── kitty/, ghostty/, foot/, wezterm/       optional terminal configs
+│   ├── bash/, zsh/, fish/                      optional shell starters
+│   ├── starship/, btop/, fastfetch/            optional CLI tool configs
+│   ├── zed/, code/, vscodium/, neovim/, helix/ optional editor configs
+│   └── vim/, emacs/, sublime-text/             optional editor configs
 ├── tests/
 │   ├── installer_test.sh
 │   ├── theme_assets_test.py
 │   └── theme_*_checks.py, theme_json_common.py
-├── docs/
-│   ├── setup.md
-│   ├── keybinds.md
-│   ├── theming.md
-│   └── history.md
-├── niri/
-│   └── .config/niri/config.kdl
-├── noctalia/
-│   └── .config/noctalia/
-│       ├── config.toml
-│       └── palettes/
-│           ├── NocturneCrimson.json
-│           └── NocturneMonochrome.json
-├── alacritty/
-│   └── .config/alacritty/alacritty.toml
-├── kitty/, ghostty/, foot/, wezterm/           optional terminal configs
-├── bash/, zsh/, fish/                          optional shell starters
-├── starship/, btop/, fastfetch/                optional CLI tool configs
-├── zed/, code/, vscodium/, neovim/, helix/     optional editor configs
-├── vim/, emacs/, sublime-text/                 optional editor configs
 └── .github/
     ├── CODEOWNERS
     ├── CODE_OF_CONDUCT.md
@@ -281,26 +284,26 @@ automatically. Install the tools with your package manager, then run
 
 ```bash
 # Validate configs from the repository
-niri validate -c niri/.config/niri/config.kdl
-noctalia config validate ./noctalia/.config/noctalia/config.toml
+niri validate -c stow/niri/.config/niri/config.kdl
+noctalia config validate ./stow/noctalia/.config/noctalia/config.toml
 python3 tests/theme_assets_test.py
 
 # Check optional configs when their tools are installed
-bash -n bash/.bashrc
-zsh -n zsh/.zshrc
-fish -n fish/.config/fish/config.fish
-luac -p neovim/.config/nvim/init.lua wezterm/.config/wezterm/wezterm.lua
-STARSHIP_CONFIG="$PWD/starship/.config/starship.toml" starship print-config >/dev/null
-fastfetch -c fastfetch/.config/fastfetch/config.jsonc --format json >/dev/null
-foot --check-config -c foot/.config/foot/foot.ini
+bash -n stow/bash/.bashrc
+zsh -n stow/zsh/.zshrc
+fish -n stow/fish/.config/fish/config.fish
+luac -p stow/neovim/.config/nvim/init.lua stow/wezterm/.config/wezterm/wezterm.lua
+STARSHIP_CONFIG="$PWD/stow/starship/.config/starship.toml" starship print-config >/dev/null
+fastfetch -c stow/fastfetch/.config/fastfetch/config.jsonc --format json >/dev/null
+foot --check-config -c stow/foot/.config/foot/foot.ini
 
 # Check and test the installer
-for file in install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh; do
+for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh; do
   bash -n "$file"
 done
-shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
-fish -n completions/nocturne.fish
-if command -v zsh >/dev/null; then zsh -n completions/_nocturne; fi
+shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh
+fish -n cli/completions/nocturne.fish
+if command -v zsh >/dev/null; then zsh -n cli/completions/_nocturne; fi
 bash tests/installer_test.sh
 
 # Preview, switch, or inspect the theme
@@ -315,7 +318,7 @@ bash tests/installer_test.sh
 
 - Niri config in KDL, Noctalia config in TOML, installer and libraries in Bash.
 - Each component directory mirrors the home layout it links, for example
-  `kitty/.config/kitty/kitty.conf` or `bash/.bashrc`.
+  `stow/kitty/.config/kitty/kitty.conf` or `stow/bash/.bashrc`.
 - Generated theme files are written under `~/.local/state/nocturne/theme/`,
   never back into the repository. Shipped configs include or import them where
   the application supports it.

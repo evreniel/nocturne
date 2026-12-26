@@ -83,8 +83,8 @@ over IPC when it is reachable.
 
 | Path | Purpose |
 | --- | --- |
-| `themes/<profile>/<variant>.theme` | Color tokens for desktop, terminals, and editors |
-| `noctalia/.config/noctalia/palettes/` | Noctalia version 2 custom palettes |
+| `data/themes/<profile>/<variant>.theme` | Color tokens for desktop, terminals, and editors |
+| `stow/noctalia/.config/noctalia/palettes/` | Noctalia version 2 custom palettes |
 | `~/.local/state/nocturne/theme/state` | Saved profile, mode, and resolved variant |
 | `~/.local/state/nocturne/theme/niri-colors.kdl` | Generated Niri focus ring and border colors |
 | `~/.local/state/nocturne/theme/alacritty.toml` | Generated Alacritty colors |
@@ -153,7 +153,7 @@ changes; the installer backs up conflicting files before Stow links them.
   `~/.config/fish/config.local.fish`.
 - **Starship** (`~/.config/starship.toml`) defines the `nocturne` palette and
   uses `bold primary` for repository roots. Validate it with
-  `STARSHIP_CONFIG="$PWD/starship/.config/starship.toml" starship print-config`.
+  `STARSHIP_CONFIG="$PWD/stow/starship/.config/starship.toml" starship print-config`.
 - **btop** (`~/.config/btop/btop.conf`) selects `color_theme = "nocturne"` and
   loads `~/.config/btop/themes/nocturne.theme` from the same component tree.
 - **fastfetch** (`~/.config/fastfetch/config.jsonc`) uses the Crimson dark
@@ -266,7 +266,7 @@ committed here.
 ## Blur
 
 The Niri config enables blur for windows and Noctalia surfaces. Tune it with
-the `blur` block in `niri/.config/niri/config.kdl`: `passes`, `offset`,
+the `blur` block in `stow/niri/.config/niri/config.kdl`: `passes`, `offset`,
 `noise`, and `saturation`.
 
 ## Rounded corners
@@ -284,8 +284,8 @@ and the [Template Reference](https://docs.noctalia.dev/noctalia/theming/template
 
 ```bash
 python3 tests/theme_assets_test.py
-niri validate -c niri/.config/niri/config.kdl
-noctalia config validate ./noctalia/.config/noctalia/config.toml
+niri validate -c stow/niri/.config/niri/config.kdl
+noctalia config validate ./stow/noctalia/.config/noctalia/config.toml
 ```
 
 The theme asset test checks token completeness, six digit hex values, JSON and

@@ -117,7 +117,7 @@ restore_dotfiles() {
             fi
         fi
         if ((had_links > 0 && ${#DOTFILES_PACKAGES[@]} > 0)) &&
-            (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R "${DOTFILES_PACKAGES[@]}") >/dev/null 2>&1 &&
+            stow --no-folding -d "$NOCTURNE_ROOT/stow" -t "$HOME" -R "${DOTFILES_PACKAGES[@]}" >/dev/null 2>&1 &&
             link_extra_managed >/dev/null 2>&1; then
             info "Nocturne symlinks restored."
         fi

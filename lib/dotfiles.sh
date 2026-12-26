@@ -14,10 +14,10 @@ stow_apply() {
         return 0
     fi
     if ((DRY_RUN)); then
-        info "[dry-run] stow --no-folding -t $HOME -R ${DOTFILES_PACKAGES[*]}"
+        info "[dry-run] stow --no-folding -d $NOCTURNE_ROOT/stow -t $HOME -R ${DOTFILES_PACKAGES[*]}"
         return 0
     fi
-    (cd "$NOCTURNE_ROOT" && stow --no-folding -t "$HOME" -R "${DOTFILES_PACKAGES[@]}")
+    stow --no-folding -d "$NOCTURNE_ROOT/stow" -t "$HOME" -R "${DOTFILES_PACKAGES[@]}"
 }
 
 link_extra_managed() {
@@ -71,7 +71,7 @@ remove_owned_links() {
     done
     for pkg in "${DOTFILES_PACKAGES[@]}"; do
         dir_target="$HOME/.config/$pkg"
-        source_dir="$NOCTURNE_ROOT/$pkg/.config/$pkg"
+        source_dir="$NOCTURNE_ROOT/stow/$pkg/.config/$pkg"
         if is_link_to_dir "$dir_target" "$source_dir"; then
             if ((DRY_RUN)); then
                 ((verbose)) && info "[dry-run] remove $dir_target"

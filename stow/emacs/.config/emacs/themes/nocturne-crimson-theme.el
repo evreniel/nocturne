@@ -1,6 +1,6 @@
 ;;; nocturne-crimson-theme.el --- Nocturne Crimson dark theme -*- lexical-binding: t; -*-
 ;;; Commentary:
-;; Static dark palette matching themes/nocturne-crimson/dark.theme.
+;; Static dark palette matching data/themes/nocturne-crimson/dark.theme.
 
 (deftheme nocturne-crimson
   "Nocturne Crimson dark theme.")

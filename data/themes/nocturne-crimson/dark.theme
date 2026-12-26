@@ -1,6 +1,6 @@
 # Nocturne Crimson, dark variant.
 # Source of truth for generated theme colors across desktop, terminals, and editors.
-# The matching Noctalia palette is in noctalia/.config/noctalia/palettes/.
+# The matching Noctalia palette is in stow/noctalia/.config/noctalia/palettes/.
 
 primary=#EA5367
 on_primary=#180407

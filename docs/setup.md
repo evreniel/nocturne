@@ -62,7 +62,7 @@ and the installer leaves it alone.
 
 ### Optional component configs
 
-`catalog/components.tsv` defines the core components and 18 optional config
+`data/catalog/components.tsv` defines the core components and 18 optional config
 components. Core defaults select only `niri`, `noctalia`, and `alacritty`.
 Optional components are linked only when selected, and their packages are
 never selected automatically.
@@ -118,10 +118,10 @@ What happens after the selection is confirmed:
    run as your user with `makepkg`, never as root.
 3. Existing files or symlinks at the managed config paths are copied to
    `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`.
-4. `stow --no-folding -t "$HOME" -R ...` creates the symlinks for the selected
-   component trees. `niri validate` and `noctalia config validate` check the
-   installed files when those tools are available. If validation fails, links
-   are removed and the backup is restored.
+4. `stow --no-folding -d stow -t "$HOME" -R ...` creates the symlinks for the
+   selected component trees. `niri validate` and `noctalia config validate`
+   check the installed files when those tools are available. If validation
+   fails, links are removed and the backup is restored.
 5. The `nocturne` wrapper and completions are linked, and the managed PATH
    block is written to the selected shell rc files. Shipped bash and zsh rc
    files are Stow symlinks with their own idempotent PATH setup, so the PATH
@@ -505,6 +505,13 @@ git pull --ff-only
 ./install.sh --skip-packages --no-wizard
 ```
 
+If you are updating from a revision before the `stow/`, `cli/`, and `data/`
+layout, existing symlinks still point to the old repository paths. Run
+`./install.sh setup` after pulling, or
+`./install.sh --skip-packages --no-wizard`. Setup detects the old symlinks as
+conflicts, backs them up under `~/.local/state/nocturne/backups/`, and replaces
+them with links to the new paths.
+
 Noctalia hot reloads its TOML files, and setup regenerates the saved theme
 files for all eight generated targets. Niri normally reloads config changes
 live; save `config.kdl` once or restart the session if colors do not refresh.
@@ -514,17 +521,17 @@ configs normally need a new instance or reload command.
 ## Tests
 
 ```bash
-for file in install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc; do
+for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc; do
   bash -n "$file"
 done
-shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc
-for file in completions/nocturne.fish fish/.config/fish/config.fish; do
+shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc
+for file in cli/completions/nocturne.fish stow/fish/.config/fish/config.fish; do
   fish -n "$file"
 done
-for file in completions/_nocturne zsh/.zshrc; do
+for file in cli/completions/_nocturne stow/zsh/.zshrc; do
   zsh -n "$file"
 done
-luac -p wezterm/.config/wezterm/wezterm.lua neovim/.config/nvim/init.lua
+luac -p stow/wezterm/.config/wezterm/wezterm.lua stow/neovim/.config/nvim/init.lua
 python3 tests/theme_assets_test.py
 bash tests/installer_test.sh
 ```
