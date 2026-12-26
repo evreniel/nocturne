@@ -74,7 +74,7 @@ selection_set_maintenance_packages() {
     local i dir
     for ((i = 0; i < ${#COMPONENT_IDS[@]}; i++)); do
         dir=${COMPONENT_DIRS[$i]}
-        [[ -d "$NOCTURNE_ROOT/stow/$dir" ]] || continue
+        [[ -d "$NOCTURNE_ROOT/stow/$dir" && ! -L "$NOCTURNE_ROOT/stow/$dir" ]] || continue
         selection_append_dotfiles_package "$dir"
     done
 }

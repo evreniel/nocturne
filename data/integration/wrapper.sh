@@ -6,6 +6,7 @@ set -u
 
 command_name=${0##*/}
 config_root=${HOME:?}/.config/nocturne
+wrapper_real=$(readlink -f -- "$0" 2>/dev/null) || wrapper_real=$0
 
 find_real() {
     name=$1
@@ -14,10 +15,17 @@ find_real() {
     for dir in ${PATH:-}; do
         [ -n "$dir" ] || dir=.
         case "$dir" in
-            "$HOME/.local/bin"|"$HOME/.local/bin/") continue ;;
+            "$HOME/.local/bin"|"$HOME/.local/bin/"|"$HOME/.local/bin/.") continue ;;
         esac
-        if [ -x "$dir/$name" ] && [ ! -d "$dir/$name" ]; then
-            printf '%s\n' "$dir/$name"
+        candidate="$dir/$name"
+        case "$dir" in
+            /*) ;;
+            *) candidate="./$candidate" ;;
+        esac
+        if [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
+            resolved=$(readlink -f -- "$candidate" 2>/dev/null) || resolved=$candidate
+            [ "$resolved" = "$wrapper_real" ] && continue
+            printf '%s\n' "$candidate"
             IFS=$old_ifs
             return 0
         fi

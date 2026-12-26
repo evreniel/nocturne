@@ -7,10 +7,7 @@ fi
 NOCTURNE_COMMON_LOADED=1
 
 NOCTURNE_ROOT=${NOCTURNE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nocturne"
 NOCTURNE_WARNINGS=0
-# shellcheck disable=SC2034 # BACKUP_ROOT is used by lib/dotfiles.sh
-BACKUP_ROOT="$STATE_DIR/backups"
 
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
     C_RESET=$'\e[0m'
@@ -52,6 +49,23 @@ die() {
     exit 1
 }
 
+if [[ -n ${XDG_STATE_HOME:-} ]]; then
+    case "$XDG_STATE_HOME" in
+        /*) ;;
+        *) die "XDG_STATE_HOME must be an absolute path: $XDG_STATE_HOME" ;;
+    esac
+    if [[ $XDG_STATE_HOME == *$'\t'* || $XDG_STATE_HOME == *$'\n'* ||
+        $XDG_STATE_HOME == *$'\r'* ]]; then
+        die "XDG_STATE_HOME contains control characters."
+    fi
+    case "$XDG_STATE_HOME/" in
+        */../*|*/./*) die "XDG_STATE_HOME must not contain dot path segments: $XDG_STATE_HOME" ;;
+    esac
+fi
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nocturne"
+# shellcheck disable=SC2034 # BACKUP_ROOT is used by lib/dotfiles.sh
+BACKUP_ROOT="$STATE_DIR/backups"
+
 quote_cmd() {
     local out="" arg q
     for arg in "$@"; do
@@ -76,4 +90,47 @@ array_contains() {
         [[ $item == "$needle" ]] && return 0
     done
     return 1
+}
+
+valid_name_token() {
+    local value=$1
+    [[ -n $value && $value =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]]
+}
+
+valid_name_or_dash() {
+    [[ $1 == - ]] || valid_name_token "$1"
+}
+
+valid_tab_fields() {
+    local line=$1 count=$2 tabs
+    tabs=${line//[^$'\t']/}
+    ((${#tabs} == count - 1))
+}
+
+valid_retention() {
+    [[ $1 =~ ^[1-9][0-9]{0,5}$ ]]
+}
+
+snapshot_cleanup_empty() {
+    local snap=$1 rest
+    [[ $snap == "$BACKUP_ROOT"/* && ${snap#"$BACKUP_ROOT"/} != */* ]] || return 1
+    [[ -d $snap && ! -L $snap ]] || return 1
+    find "$snap" -mindepth 1 -depth -type d -empty -delete 2>/dev/null || return 1
+    rest=$(find "$snap" -mindepth 1 ! -path "$snap/manifest.tsv" -print -quit 2>/dev/null) || return 1
+    [[ -z $rest ]] || return 1
+    rm -f -- "$snap/manifest.tsv" || return 1
+    rmdir -- "$snap" 2>/dev/null
+}
+
+validate_rel_path() {
+    local rel=$1 part
+    local -a parts=()
+    [[ -n $rel && $rel != /* && $rel != */ ]] || return 1
+    [[ $rel != *$'\t'* && $rel != *$'\n'* && $rel != *$'\r'* ]] || return 1
+    IFS='/' read -r -a parts <<<"$rel"
+    ((${#parts[@]} > 0)) || return 1
+    for part in "${parts[@]}"; do
+        [[ -n $part && $part != . && $part != .. ]] || return 1
+    done
+    return 0
 }

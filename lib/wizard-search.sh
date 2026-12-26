@@ -18,9 +18,14 @@ wizard_parse_picks() {
             for ((j = 1; j <= total; j++)); do
                 printf '%d\n' "$j"
             done
-        elif [[ $token =~ ^([0-9]+)-([0-9]+)$ ]]; then
+        elif [[ $token =~ ^([0-9]{1,6})-([0-9]{1,6})$ ]]; then
             from=$((10#${BASH_REMATCH[1]}))
             to=$((10#${BASH_REMATCH[2]}))
+            if ((from < 1 || to < from)); then
+                warn "Ignoring invalid selection: $token" >&2
+                continue
+            fi
+            ((to > total)) && to=$total
             for ((j = from; j <= to; j++)); do
                 printf '%d\n' "$j"
             done

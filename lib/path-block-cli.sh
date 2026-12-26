@@ -25,6 +25,17 @@ path_block_remove_all() {
     if [[ -f $PATH_BLOCK_STATE ]]; then
         while IFS=$'\t' read -r line_rel _; do
             [[ -n $line_rel ]] || continue
+            if ! validate_rel_path "$line_rel"; then
+                err "Invalid path in PATH block state: $line_rel"
+                return 1
+            fi
+            case "$line_rel" in
+                .bashrc|.zshrc|.config/fish/conf.d/nocturne-path.fish) ;;
+                *)
+                    err "Unexpected target in PATH block state: $line_rel"
+                    return 1
+                    ;;
+            esac
             targets+=("$HOME/$line_rel")
         done <"$PATH_BLOCK_STATE"
     fi

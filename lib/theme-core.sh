@@ -69,6 +69,24 @@ theme_palette_name() {
     esac
 }
 
+theme_selection_valid() {
+    local profile=$1 mode=$2 resolved=$3
+    theme_is_profile "$profile" || return 1
+    theme_is_mode "$mode" || return 1
+    [[ $resolved == dark || $resolved == light ]] || return 1
+    [[ $mode == auto || $resolved == "$mode" ]]
+}
+
+theme_state_dir_safe() {
+    local dir=$HOME part
+    local -a parts=(.local state nocturne theme)
+    for part in "${parts[@]}"; do
+        dir="$dir/$part"
+        [[ ! -L $dir ]] || { err "Theme state path contains a symlink: $dir"; return 1; }
+        [[ ! -e $dir || -d $dir ]] || { err "Theme state path is not a directory: $dir"; return 1; }
+    done
+}
+
 theme_time_fallback() {
     local hour
     hour=$(date +%H) || {

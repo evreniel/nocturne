@@ -10,31 +10,65 @@ RESTORE_RELS=()
 RESTORE_KINDS=()
 RESTORE_EXTRAS=()
 
+snapshot_entry_matches_kind() {
+    local snap=$1 rel=$2 kind=$3
+    local prefix="" segment
+    local -a parts=()
+    IFS='/' read -r -a parts <<<"$rel"
+    for segment in "${parts[@]}"; do
+        if [[ -z $prefix ]]; then prefix=$segment; else prefix="$prefix/$segment"; fi
+        [[ $prefix == "$rel" ]] && break
+        [[ -d $snap/$prefix && ! -L $snap/$prefix ]] || return 1
+    done
+    case "$kind" in
+        file) [[ -f $snap/$rel && ! -L $snap/$rel ]] ;;
+        dir) [[ -d $snap/$rel && ! -L $snap/$rel ]] ;;
+        symlink) [[ -L $snap/$rel ]] ;;
+        *) return 1 ;;
+    esac
+}
+
 load_restore_snapshot() {
     local snap=$1 manifest="$1/manifest.tsv"
-    local kind rel extra
+    local line kind rel extra
     RESTORE_RELS=()
     RESTORE_KINDS=()
     RESTORE_EXTRAS=()
 
-    while IFS=$'\t' read -r kind rel extra || [[ -n ${kind:-} ]]; do
-        [[ -z ${kind:-} ]] && continue
-        kind=${kind%$'\r'}
-        rel=${rel%$'\r'}
-        extra=${extra%$'\r'}
+    [[ -f $manifest && -r $manifest && ! -L $manifest ]] ||
+        die "Snapshot manifest is missing or unsafe: $manifest"
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line != *$'\t'*$'\t'* || $line == *$'\t'*$'\t'*$'\t'* ]]; then
+            die "Malformed entry in manifest (expected 3 tab-separated fields): $line"
+        fi
+        IFS=$'\t' read -r kind rel extra <<<"$line"
+        if [[ -z $kind || -z $rel || -z $extra ]]; then
+            die "Empty field in manifest entry: $line"
+        fi
         case "$kind" in
-            file|dir|symlink) ;;
+            file|dir)
+                [[ $extra == - ]] || die "Invalid extra field for $kind manifest entry: $line"
+                ;;
+            symlink)
+                if [[ $extra =~ [[:cntrl:]] ]]; then
+                    die "Invalid symlink target in manifest entry: $rel"
+                fi
+                ;;
             *) die "Invalid entry type in manifest: $kind" ;;
         esac
         if ! validate_rel_path "$rel"; then
             die "Invalid path in manifest: $rel"
         fi
-        if [[ ! -e $snap/$rel && ! -L $snap/$rel ]]; then
-            die "Snapshot is missing an entry listed in its manifest: $snap/$rel"
+        if array_contains "$rel" "${RESTORE_RELS[@]:-}"; then
+            die "Duplicate path in manifest: $rel"
+        fi
+        if ! snapshot_entry_matches_kind "$snap" "$rel" "$kind"; then
+            die "Snapshot entry does not match its manifest type: $snap/$rel ($kind)"
         fi
         RESTORE_RELS+=("$rel")
         RESTORE_KINDS+=("$kind")
-        RESTORE_EXTRAS+=("${extra:--}")
+        RESTORE_EXTRAS+=("$extra")
     done <"$manifest"
 
     if ((${#RESTORE_RELS[@]} == 0)); then

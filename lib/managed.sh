@@ -24,6 +24,7 @@ check_xdg_config_home() {
 
 append_managed_target() {
     local rel=$1 source=$2
+    validate_rel_path "$rel" || die "Refusing unsafe managed path: $rel"
     MANAGED_RELS+=("$rel")
     MANAGED_SOURCES+=("$source")
 }
@@ -47,15 +48,27 @@ append_extra_managed_paths() {
 append_integration_paths() {
     INTEGRATION_RELS=()
     local file="$NOCTURNE_ROOT/data/integration/links.tsv"
-    local component rel source
+    local line component rel source root_real source_real
     [[ -r $file ]] || die "Integration map not found: $file"
-    while IFS=$'\t' read -r component rel source || [[ -n ${component:-} ]]; do
-        [[ -z ${component:-} || $component == \#* ]] && continue
-        rel=${rel%$'\r'}
-        source=${source%$'\r'}
+    root_real=$(readlink -f -- "$NOCTURNE_ROOT") || die "Cannot resolve $NOCTURNE_ROOT"
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        [[ -z $line || $line == \#* ]] && continue
+        valid_tab_fields "$line" 3 || die "Malformed integration map row: $line"
+        IFS=$'\t' read -r component rel source <<<"$line"
+        valid_name_token "$component" || die "Invalid integration component: $component"
+        validate_rel_path "$rel" || die "Invalid integration path: $rel"
+        validate_rel_path "$source" || die "Invalid integration asset path: $source"
         array_contains "$component" "${DOTFILES_PACKAGES[@]:-}" || continue
         [[ -e $NOCTURNE_ROOT/$source ]] || die "Missing integration asset: $NOCTURNE_ROOT/$source"
-        append_managed_target "$rel" "$NOCTURNE_ROOT/$source"
+        source_real=$(readlink -f -- "$NOCTURNE_ROOT/$source") ||
+            die "Cannot resolve integration asset: $NOCTURNE_ROOT/$source"
+        [[ $source_real == "$root_real"/* && -f $source_real ]] ||
+            die "Integration asset escapes repository: $source"
+        if array_contains "$rel" "${MANAGED_RELS[@]:-}"; then
+            die "Duplicate managed path in integration map: $rel"
+        fi
+        append_managed_target "$rel" "$source_real"
         EXTRA_MANAGED_RELS+=("$rel")
         INTEGRATION_RELS+=("$rel")
     done <"$file"
@@ -68,7 +81,8 @@ load_managed_paths() {
     INTEGRATION_RELS=()
     local pkg path rel
     for pkg in "${DOTFILES_PACKAGES[@]}"; do
-        if [[ ! -d "$NOCTURNE_ROOT/stow/$pkg" ]]; then
+        valid_name_token "$pkg" || die "Invalid dotfile package name: $pkg"
+        if [[ ! -d "$NOCTURNE_ROOT/stow/$pkg" || -L $NOCTURNE_ROOT/stow/$pkg ]]; then
             die "Missing package directory: $NOCTURNE_ROOT/stow/$pkg"
         fi
         while IFS= read -r -d '' path; do
@@ -112,14 +126,4 @@ is_link_to_dir() {
     resolved=$(readlink -f -- "$link" 2>/dev/null) || return 1
     dir_real=$(readlink -f -- "$dir" 2>/dev/null) || return 1
     [[ $resolved == "$dir_real" ]]
-}
-
-validate_rel_path() {
-    local rel=$1
-    [[ -n $rel ]] || return 1
-    [[ $rel != /* ]] || return 1
-    case "/$rel/" in
-        */../*|*/./*) return 1 ;;
-    esac
-    return 0
 }

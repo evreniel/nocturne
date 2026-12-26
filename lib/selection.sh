@@ -19,7 +19,9 @@ selection_apply_defaults() {
     SELECTED_COMPONENTS=()
     AUR_HELPER=paru
     BACKUP_RETENTION=10
-    if [[ ${NOCTURNE_BACKUP_RETENTION:-} =~ ^[1-9][0-9]*$ ]]; then
+    if [[ -n ${NOCTURNE_BACKUP_RETENTION:-} ]]; then
+        valid_retention "$NOCTURNE_BACKUP_RETENTION" ||
+            die "Backup retention must be a positive integer: $NOCTURNE_BACKUP_RETENTION"
         BACKUP_RETENTION=$NOCTURNE_BACKUP_RETENTION
     fi
     local i
@@ -96,6 +98,6 @@ selection_set_aur_helper() {
 
 selection_set_retention() {
     local keep=$1
-    [[ $keep =~ ^[1-9][0-9]*$ ]] || die "Backup retention must be a positive integer: $keep"
+    valid_retention "$keep" || die "Backup retention must be a positive integer: $keep"
     BACKUP_RETENTION=$keep
 }

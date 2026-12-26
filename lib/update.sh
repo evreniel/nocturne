@@ -18,6 +18,13 @@ update_command() {
     fi
 
     section "Update"
+    local dirty
+    if ! dirty=$(git -C "$NOCTURNE_ROOT" status --porcelain 2>/dev/null); then
+        die "Could not read repository status for $NOCTURNE_ROOT."
+    fi
+    if [[ -n $dirty ]]; then
+        die "Repository has uncommitted changes. Commit, stash, or remove them before update."
+    fi
     info "Checking $NOCTURNE_ROOT for fast-forward updates."
     if ((DRY_RUN)); then
         info "[dry-run] git -C $NOCTURNE_ROOT pull --ff-only"

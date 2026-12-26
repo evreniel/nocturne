@@ -36,8 +36,12 @@ catalog_load() {
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         [[ -z $line || $line == \#* ]] && continue
+        if ! valid_tab_fields "$line" 3; then
+            err "Invalid catalog group line: $line"
+            return 1
+        fi
         IFS=$'\t' read -r id label desc <<<"$line"
-        if [[ -z $id || -z $label || -z $desc ]]; then
+        if [[ -z $id || -z $label || -z $desc ]] || ! valid_name_token "$id"; then
             err "Invalid catalog group line: $line"
             return 1
         fi
@@ -54,8 +58,14 @@ catalog_load() {
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         [[ -z $line || $line == \#* ]] && continue
+        if ! valid_tab_fields "$line" 4; then
+            err "Invalid catalog package line: $line"
+            return 1
+        fi
         IFS=$'\t' read -r name source grps desc <<<"$line"
-        if [[ -z $name || -z $source || -z $grps || -z $desc ]]; then
+        if [[ -z $name || -z $source || -z $grps || -z $desc ]] ||
+            ! valid_name_token "$name" ||
+            [[ ! $grps =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*(,[A-Za-z0-9][A-Za-z0-9@._+-]*)*$ ]]; then
             err "Invalid catalog package line: $line"
             return 1
         fi

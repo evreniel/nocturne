@@ -60,7 +60,7 @@ source_block_backup_name() {
 
 source_block_apply_file() {
     local shell=$1 target=$2
-    local block_tmp tmp line skip=0 found=0 created=0 backup="-"
+    local block tmp created=0 backup="-" existing_backup existing_created
     if [[ -L $target ]]; then
         warn "Skipping source block in $target: it is a symlink and is left untouched."
         return 0
@@ -74,64 +74,48 @@ source_block_apply_file() {
         return 0
     fi
     mkdir -p -- "$(dirname -- "$target")" || return 1
-    block_tmp=$(mktemp) || return 1
-    tmp=$(mktemp) || { rm -f -- "$block_tmp"; return 1; }
-    if ! source_block_text "$shell" >"$block_tmp"; then
-        rm -f -- "$block_tmp" "$tmp"
+    block=$(source_block_text "$shell") || return 1
+    existing_backup=$(source_block_state_field "$target" backup)
+    existing_created=$(source_block_state_field "$target" created)
+    [[ -n $existing_backup ]] || existing_backup="-"
+    if ! rc_block_stage_apply "$target" "$block" "$SOURCE_BLOCK_START" "$SOURCE_BLOCK_END"; then
         return 1
+    fi
+    tmp=$RC_BLOCK_TMP
+    if ((RC_BLOCK_FOUND == 0)); then
+        if [[ -f $target ]]; then
+            backup=$(source_block_backup_name "$target")
+            mkdir -p -- "$SOURCE_BLOCK_BACKUP_DIR" || { rm -f -- "$tmp"; return 1; }
+            if [[ ! -e $backup && ! -L $backup ]]; then
+                cp -p -- "$target" "$backup" || { rm -f -- "$tmp"; return 1; }
+            fi
+            created=0
+        else
+            created=1
+            backup="-"
+        fi
+    else
+        backup=$existing_backup
+        created=$existing_created
     fi
 
     if [[ -f $target ]]; then
-        backup=$(source_block_state_field "$target" backup)
-        created=$(source_block_state_field "$target" created)
-        [[ -n $backup ]] || backup="-"
-        while IFS= read -r line || [[ -n $line ]]; do
-            if [[ $line == "$SOURCE_BLOCK_START" ]]; then
-                if ((skip)); then
-                    err "Incomplete Nocturne source block markers in $target."
-                    rm -f -- "$block_tmp" "$tmp"
-                    return 1
-                fi
-                cat -- "$block_tmp" >>"$tmp"
-                skip=1
-                found=1
-                continue
-            fi
-            if ((skip)); then
-                [[ $line == "$SOURCE_BLOCK_END" ]] && skip=0
-                continue
-            fi
-            printf '%s\n' "$line" >>"$tmp"
-        done <"$target"
-        if ((skip)); then
-            err "Incomplete Nocturne source block markers in $target."
-            rm -f -- "$block_tmp" "$tmp"
-            return 1
-        fi
-        if ((found == 0)); then
-            cat -- "$block_tmp" >>"$tmp"
-            backup=$(source_block_backup_name "$target")
-            mkdir -p -- "$SOURCE_BLOCK_BACKUP_DIR" || return 1
-            cp -p -- "$target" "$backup" || return 1
-            created=0
-        fi
         if cmp -s -- "$tmp" "$target"; then
-            rm -f -- "$block_tmp" "$tmp"
+            rm -f -- "$tmp"
             return 0
         fi
         chmod --reference="$target" "$tmp" 2>/dev/null || true
     else
-        created=1
-        backup="-"
-        cat -- "$block_tmp" >>"$tmp"
         chmod 644 -- "$tmp"
     fi
 
-    if ! mv -f -- "$tmp" "$target"; then
-        rm -f -- "$block_tmp" "$tmp"
+    if ! mv -fT -- "$tmp" "$target"; then
+        rm -f -- "$tmp"
         return 1
     fi
-    rm -f -- "$block_tmp"
-    source_block_state_record "$target" "$created" "$backup"
+    if ! source_block_state_record "$target" "$created" "$backup"; then
+        err "Could not record source block state for $target."
+        return 1
+    fi
     info "Source block ready in $target"
 }
