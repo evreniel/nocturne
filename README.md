@@ -116,8 +116,12 @@ cd ~/nocturne
 ```
 
 On a TTY, `./install.sh` opens the interactive wizard for package groups,
-individual packages, dotfile components, and the AUR helper. Core packages are
-always checked and optional packages start unselected. Use `--no-wizard` for
+individual packages, dotfile components, and the AUR helper. The full-screen
+picker uses the Nocturne Crimson palette with an Ellen Joe inspired shark-fin
+banner: arrows or `j`/`k` move, `Space` toggles, `A` toggles all in
+multi-select lists, `Enter` confirms, typing filters packages, and `Esc` or
+`Q` aborts without changes. Core packages are always checked and optional
+packages start unselected. Use `--no-wizard` for
 the core defaults, or pass selection flags or a saved profile. `./install.sh`
 installs the missing official packages from the core list below, links the
 configs, validates them, installs the CLI wrapper and PATH blocks, and
@@ -270,7 +274,8 @@ automatically. Install the tools with your package manager, then run
 │   ├── dotfiles*.sh, conflicts.sh, managed.sh, legacy.sh
 │   ├── source-block*.sh, path-block*.sh
 │   ├── restore*.sh, theme-core.sh, theme-state.sh, theme-render*.sh
-│   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh, wizard*.sh
+│   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh
+│   ├── tui*.sh, wizard*.sh
 │   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
 │   └── components.sh, aur.sh, profiles*.sh
 ├── stow/
@@ -401,8 +406,9 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 
 ## Credits
 
-Nocturne Crimson is inspired by Ellen Joe from Zenless Zone Zero, a favorite
-character of the repository owner, Evren (`evreniel`).
+Nocturne Crimson and the installer TUI banner are inspired by Ellen Joe from
+Zenless Zone Zero, a favorite character of the repository owner, Evren
+(`evreniel`).
 
 ## License
 

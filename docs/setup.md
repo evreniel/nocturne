@@ -150,6 +150,25 @@ What happens after the selection is confirmed:
 
 The wizard opens by default on a TTY when no selection flags are passed.
 
+On an interactive terminal the wizard runs as a full-screen TUI using the
+Nocturne Crimson palette and an Ellen Joe inspired shark-fin banner:
+
+- Arrow keys or `j`/`k` move, and `PgUp`, `PgDn`, `Home`, and `End` jump.
+- `Space` toggles the highlighted item in multi-select lists and `Enter`
+  submits the screen. In single-select screens such as profiles, the AUR
+  helper, and confirmation, the highlighted row is the choice.
+- `A` toggles every visible unlocked item in multi-select lists.
+- The package selection screen is filterable: type to narrow by name,
+  description, or tag, use `Backspace` to edit, and `Ctrl+U` to clear. `Space`
+  toggles the highlighted match and `Enter` confirms the selection.
+- Locked components are marked `[-]` and show why they are unavailable, such
+  as `package ghostty is not installed or selected`. They cannot be toggled.
+- `Esc` or `Q` aborts the wizard without changes. In the profile name input,
+  `Esc` skips saving the profile and `Enter` on a blank name does the same.
+
+When stdin or stdout is not a terminal, or `--wizard` is forced through piped
+input, the wizard falls back to line-based prompts:
+
 - Core packages are always checked. Optional packages start unselected, with
   no preset that selects them for you.
 - First you can load a saved install profile, or start a new selection.

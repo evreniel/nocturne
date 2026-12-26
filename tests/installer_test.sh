@@ -7,6 +7,7 @@ TEST_BASE=$(mktemp -d "${TMPDIR:-/tmp}/nocturne-test.XXXXXX")
 trap 'rm -rf -- "$TEST_BASE"' EXIT
 
 REAL_STOW=$(command -v stow 2>/dev/null || true)
+REAL_PYTHON=$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)
 
 TOTAL=0
 FAILED=0
@@ -413,6 +414,30 @@ run_installer() {
     local output rc
     set +e
     output=$(env -i "${env_args[@]}" bash "$REPO_ROOT/install.sh" "$@" 2>&1)
+    rc=$?
+    set -e
+    LAST_OUT=$output
+    LAST_RC=$rc
+}
+
+run_tui_test() {
+    local mode=$1 output rc
+    local -a env_args=(
+        "PATH=$T_STUB:$SANDBOX_BIN"
+        "HOME=$T_HOME"
+        "XDG_STATE_HOME=$T_HOME/.local/state"
+        "TEST_PACMAN_STATE=$T_PACMAN"
+        "TEST_STUB_DIR=$T_STUB"
+        "TEST_TEMPLATES=$T_TEMPLATES"
+        "TEST_REAL_STOW=$REAL_STOW"
+        "TEST_FONTS=${TEST_FONTS:-1}"
+        "TERM=xterm-256color"
+        "SHELL=${TEST_SHELL:-}"
+        "LC_ALL=C"
+    )
+    set +e
+    output=$(env -i "${env_args[@]}" "$REAL_PYTHON" \
+        "$REPO_ROOT/tests/tui_pty_test.py" "$REPO_ROOT" "$mode" 2>&1)
     rc=$?
     set -e
     LAST_OUT=$output
@@ -2423,6 +2448,144 @@ test_update_rejects_dirty_tree() {
         fail "update should not pull from a dirty worktree"
 }
 
+# shellcheck disable=SC2034
+test_tui_picker_state_and_render() {
+    local lib_dir="$REPO_ROOT/lib" out
+    out=$(
+        set -euo pipefail
+        # shellcheck source=/dev/null
+        source "$lib_dir/tui-core.sh"
+        # shellcheck source=/dev/null
+        source "$lib_dir/tui-view.sh"
+        # shellcheck source=/dev/null
+        source "$lib_dir/tui-picker.sh"
+        # shellcheck source=/dev/null
+        source "$lib_dir/tui-picker-keys.sh"
+        # shellcheck source=/dev/null
+        source "$lib_dir/tui-picker-draw.sh"
+
+        tui_pick_init "Demo" "Demo subtitle" "DEMO" multi
+        tui_pick_add "alpha" "one" "First item" 1 ""
+        tui_pick_add "beta" "two" "Second item" 0 ""
+        tui_pick_add "locked" "three" "Locked item" 0 "package missing"
+        tui_pick_sync_visible 0
+
+        TUI_KEY=DOWN
+        tui_pick_handle_key
+        [[ $TUI_PICK_CURSOR == 1 ]]
+        TUI_KEY=SPACE
+        tui_pick_handle_key
+        [[ ${TUI_PICK_ON[1]} == 1 ]]
+        TUI_KEY=DOWN
+        tui_pick_handle_key
+        TUI_KEY=SPACE
+        tui_pick_handle_key
+        [[ ${TUI_PICK_ON[2]} == 0 ]]
+        [[ $TUI_PICK_NOTE == "Unavailable: package missing" ]]
+        TUI_KEY=ALL
+        tui_pick_handle_key
+        [[ ${TUI_PICK_ON[0]} == 0 && ${TUI_PICK_ON[1]} == 0 ]]
+        TUI_KEY=ALL
+        tui_pick_handle_key
+        [[ ${TUI_PICK_ON[0]} == 1 && ${TUI_PICK_ON[1]} == 1 ]]
+        TUI_KEY=PGDN
+        tui_pick_handle_key
+        [[ $TUI_PICK_CURSOR == 2 ]]
+        TUI_KEY=HOME
+        tui_pick_handle_key
+        [[ $TUI_PICK_CURSOR == 0 ]]
+
+        tui_pick_init "Filter" "Filter subtitle" "PACKAGES" filter
+        tui_pick_add "alpha" "" "first" 0 ""
+        tui_pick_add "beta" "aur" "second" 0 ""
+        tui_pick_sync_visible 1
+        TUI_KEY=CHAR
+        TUI_CHAR=b
+        tui_pick_handle_key
+        [[ ${#TUI_PICK_VISIBLE[@]} == 1 ]]
+        [[ ${TUI_PICK_ITEMS[${TUI_PICK_VISIBLE[0]}]} == beta ]]
+        TUI_KEY=BACKSPACE
+        tui_pick_handle_key
+        [[ -z $TUI_PICK_FILTER && ${#TUI_PICK_VISIBLE[@]} == 2 ]]
+        TUI_KEY=ESC
+        tui_pick_handle_key
+        [[ $TUI_PICK_ACTION == abort ]]
+
+        TUI_COLS=80
+        TUI_ROWS=24
+        TUI_LIST_HEIGHT=14
+        tui_pick_init "Install Profile" "Pick one" "PROFILES" single
+        tui_pick_add "New selection" "start fresh" "Start fresh." 0 ""
+        tui_pick_add "smoke" "saved" "Load smoke." 0 ""
+        tui_pick_sync_visible 0
+        tui_banner "Install Profile" "Pick one" "PROFILES"
+        tui_pick_draw
+        tui_footer single
+        tui_footer filter
+    )
+    assert_contains "$out" "N O C T U R N E"
+    assert_contains "$out" "Ellen Joe inspired"
+    assert_contains "$out" "Install Profile"
+    assert_contains "$out" "PROFILES"
+    assert_contains "$out" "(o)"
+    assert_contains "$out" "1-2 of 2"
+    assert_contains "$out" "ENTER"
+    assert_contains "$out" "ESC"
+}
+
+test_tui_wizard_pty_flow() {
+    [[ -n $REAL_PYTHON ]] || fail "python3 is required for the TUI test"
+    export TEST_FONTS=1
+    preinstall_all
+    run_tui_test full
+    assert_eq "$LAST_RC" 0 "TUI wizard exit code"
+    assert_contains "$LAST_OUT" "Package Groups"
+    assert_contains "$LAST_OUT" "Filter: brave-bin"
+    assert_contains "$LAST_OUT" "1-1 of 1"
+    assert_contains "$LAST_OUT" "(1 selected)"
+    assert_contains "$LAST_OUT" "Dotfile Components"
+    assert_contains "$LAST_OUT" "AUR Helper"
+    assert_contains "$LAST_OUT" "AUR helper written in Go."
+    assert_contains "$LAST_OUT" "Dry run: yay would be bootstrapped from the AUR if approved."
+    assert_contains "$LAST_OUT" "Profile name (blank to skip)"
+    assert_contains "$LAST_OUT" "Install Summary"
+    assert_contains "$LAST_OUT" "Optional AUR packages: brave-bin"
+    assert_contains "$LAST_OUT" "Profile to save: smoke"
+    assert_contains "$LAST_OUT" "Dry run: no packages, files, or profiles will be changed."
+    assert_contains "$LAST_OUT" "Proceed with this plan?"
+    assert_absent "$T_HOME/.local/bin/nocturne"
+}
+
+test_tui_wizard_pty_profile() {
+    [[ -n $REAL_PYTHON ]] || fail "python3 is required for the TUI test"
+    export TEST_FONTS=1
+    preinstall_all
+    run_tui_test profile
+    assert_eq "$LAST_RC" 0 "TUI profile exit code"
+    assert_contains "$LAST_OUT" "Install Profile"
+    assert_contains "$LAST_OUT" "New selection"
+    assert_contains "$LAST_OUT" "Load the saved install profile smoke"
+    assert_contains "$LAST_OUT" "Loaded install profile: smoke"
+    assert_contains "$LAST_OUT" "Optional official packages: kitty"
+    assert_contains "$LAST_OUT" "Dotfile components: niri,noctalia,alacritty,kitty"
+    assert_contains "$LAST_OUT" "Install Summary"
+    assert_contains "$LAST_OUT" "Profile name (blank to skip)"
+    [[ $LAST_OUT != *"Profile to save:"* ]] || fail "blank profile input should skip saving"
+}
+
+test_tui_wizard_pty_abort() {
+    [[ -n $REAL_PYTHON ]] || fail "python3 is required for the TUI test"
+    export TEST_FONTS=1
+    preinstall_all
+    run_tui_test abort
+    assert_eq "$LAST_RC" 0 "TUI abort exit code"
+    assert_contains "$LAST_OUT" "Package Groups"
+    assert_contains "$LAST_OUT" "Aborted. No changes made."
+    assert_absent "$T_HOME/.local/bin/nocturne"
+    assert_absent "$T_HOME/.config"
+    [[ ! -e $T_PACMAN/pacman_calls.log ]] || fail "aborted TUI should not call pacman"
+}
+
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
@@ -2469,6 +2632,10 @@ run_test "profile and theme hardening" test_profiles_and_theme_hardening
 run_test "wizard and AUR hardening" test_wizard_and_aur_hardening
 run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relative_path
 run_test "update rejects dirty worktree" test_update_rejects_dirty_tree
+run_test "TUI picker state and rendering" test_tui_picker_state_and_render
+run_test "TUI wizard PTY flow" test_tui_wizard_pty_flow
+run_test "TUI wizard profile load" test_tui_wizard_pty_profile
+run_test "TUI wizard abort" test_tui_wizard_pty_abort
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"
 if ((FAILED > 0)); then

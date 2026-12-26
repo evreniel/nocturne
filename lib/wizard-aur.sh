@@ -8,7 +8,6 @@ fi
 NOCTURNE_WIZARD_AUR_LOADED=1
 
 wizard_select_aur_helper() {
-    section "AUR Helper"
     local -a aur=()
     local helper
     mapfile -t aur < <(selection_packages_by_source aur)
@@ -16,16 +15,26 @@ wizard_select_aur_helper() {
         info "No AUR packages selected."
         return 0
     fi
-    info "Selected AUR packages: ${aur[*]}"
-    while true; do
-        wizard_read_line "AUR helper (paru or yay) [paru]: " "paru"
+    if wizard_tui_available; then
+        if ! wizard_tui_pick_aur_helper "${aur[*]}"; then
+            WIZARD_ABORTED=1
+            return 0
+        fi
         helper=$WIZARD_REPLY
-        case "$helper" in
-            paru|yay) break ;;
-            *) warn "Use paru or yay." ;;
-        esac
-    done
-    selection_set_aur_helper "$helper"
+        selection_set_aur_helper "$helper"
+    else
+        section "AUR Helper"
+        info "Selected AUR packages: ${aur[*]}"
+        while true; do
+            wizard_read_line "AUR helper (paru or yay) [paru]: " "paru"
+            helper=$WIZARD_REPLY
+            case "$helper" in
+                paru|yay) break ;;
+                *) warn "Use paru or yay." ;;
+            esac
+        done
+        selection_set_aur_helper "$helper"
+    fi
 
     if ! is_arch; then
         info "pacman is not available; AUR packages will be skipped with a warning."

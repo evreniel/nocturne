@@ -55,6 +55,10 @@ wizard_print_selected_packages() {
 }
 
 wizard_select_packages() {
+    if wizard_tui_available; then
+        wizard_tui_select_packages
+        return 0
+    fi
     section "Package Groups"
     catalog_print_group_menu
     wizard_read_line "Select groups (numbers or IDs, comma-separated, 'all', or blank for none): " ""
