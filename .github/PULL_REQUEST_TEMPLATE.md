@@ -26,8 +26,8 @@ Closes #<!-- issue number, or remove this line -->
 
 **Quality**
 
-- [ ] `niri validate -c stow/niri/.config/niri/config.kdl` passes
-- [ ] `noctalia config validate ./stow/noctalia/.config/noctalia/config.toml` passes
+- [ ] `niri validate -c stow/niri/.config/nocturne/niri/config.kdl` passes
+- [ ] `noctalia config validate ./stow/noctalia/.config/nocturne/noctalia/config.toml` passes
 - [ ] `bash -n install.sh` passes
 
 ---

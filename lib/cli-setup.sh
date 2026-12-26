@@ -91,6 +91,9 @@ cmd_setup() {
         die "Theme setup failed. Dotfiles are installed, but generated theme files could not be written."
     fi
     theme_sync_noctalia_after_setup
+    if ! source_block_apply_all; then
+        die "Could not update the managed shell source blocks."
+    fi
     if ! path_block_apply_all; then
         die "Could not update the managed shell PATH block."
     fi

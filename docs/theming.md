@@ -8,13 +8,16 @@ profile provides dark and light variants.
 Nocturne Crimson is inspired by Ellen Joe from Zenless Zone Zero, a favorite
 character of the repository owner, Evren (`evreniel`).
 
-Optional component configs ship in their own Stow trees: terminals (`kitty`,
-`ghostty`, `foot`, `wezterm`), shells (`bash`, `zsh`, `fish`), CLI tools
-(`starship`, `btop`, `fastfetch`), and editors (`zed`, `code`, `vscodium`,
-`neovim`, `helix`, `vim`, `emacs`, `sublime-text`). Generated color files cover
-Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm, Neovim, and Vim. Zed, Helix,
-Emacs, Sublime Text, VS Code, and VSCodium use static Nocturne Crimson dark
-theme files or color customizations.
+Optional component configs ship in their own Stow trees under
+`~/.config/nocturne/<component>/`: terminals (`kitty`, `ghostty`, `foot`,
+`wezterm`), shells (`bash`, `zsh`, `fish`), CLI tools (`starship`, `btop`,
+`fastfetch`), and editors (`zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`,
+`emacs`, `sublime-text`). Selected applications reach those trees through
+wrappers in `~/.local/bin`; bash and zsh use managed source blocks in their
+native rc files, and fish uses `~/.config/fish/conf.d/nocturne.fish`.
+Generated color files cover Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm,
+Neovim, and Vim. Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium use
+static Nocturne Crimson dark theme files or color customizations.
 
 ## Profiles
 
@@ -84,7 +87,7 @@ over IPC when it is reachable.
 | Path | Purpose |
 | --- | --- |
 | `data/themes/<profile>/<variant>.theme` | Color tokens for desktop, terminals, and editors |
-| `stow/noctalia/.config/noctalia/palettes/` | Noctalia version 2 custom palettes |
+| `stow/noctalia/.config/nocturne/noctalia/palettes/` | Noctalia version 2 custom palettes |
 | `~/.local/state/nocturne/theme/state` | Saved profile, mode, and resolved variant |
 | `~/.local/state/nocturne/theme/niri-colors.kdl` | Generated Niri focus ring and border colors |
 | `~/.local/state/nocturne/theme/alacritty.toml` | Generated Alacritty colors |
@@ -99,8 +102,10 @@ over IPC when it is reachable.
   `custom_palette = "NocturneCrimson"`. Both `NocturneCrimson.json` and
   `NocturneMonochrome.json` contain dark and light variants with full terminal
   colors.
-- **Niri**: `config.kdl` keeps fallback colors matching Nocturne Crimson dark
-  and ends with an optional include of the generated colors:
+- **Niri**: the `niri` wrapper and user service drop-in read
+  `~/.config/nocturne/niri/config.kdl`. It keeps fallback colors matching
+  Nocturne Crimson dark and ends with an optional include of the generated
+  colors:
 
   ```kdl
   include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"
@@ -138,26 +143,36 @@ untouched.
 ## Terminals, shells, and CLI tools
 
 Shipped optional configs are starters. They are Stow symlinks into the
-repository, so use local include files or app state for machine-specific
-changes; the installer backs up conflicting files before Stow links them.
+repository under `~/.config/nocturne/<component>/`; use local include files or
+app state for machine-specific changes. The installer backs up conflicting
+files before Stow links them and leaves native config directories untouched.
 
-- **Kitty** (`~/.config/kitty/kitty.conf`), **Ghostty**
-  (`~/.config/ghostty/config`), **Foot** (`~/.config/foot/foot.ini`), and
-  **WezTerm** (`~/.config/wezterm/wezterm.lua`) use JetBrainsMono Nerd Font
-  and wire the generated theme files listed above.
-- **Bash** (`~/.bashrc`), **Zsh** (`~/.zshrc`), and **Fish**
-  (`~/.config/fish/config.fish`) set history and completion defaults, carry an
-  idempotent `~/.local/bin` PATH update, and initialize Starship, fzf, and
-  zoxide only when installed. Each sources an optional local file:
+- **Kitty** (`~/.config/nocturne/kitty/kitty.conf`), **Ghostty**
+  (`~/.config/nocturne/ghostty/config`), **Foot**
+  (`~/.config/nocturne/foot/foot.ini`), and **WezTerm**
+  (`~/.config/nocturne/wezterm/wezterm.lua`) use JetBrainsMono Nerd Font and
+  wire the generated theme files listed above. Their wrappers in
+  `~/.local/bin` pass the isolated config path with each tool's flag or
+  environment variable.
+- **Bash** (`~/.config/nocturne/bash/bashrc`), **Zsh**
+  (`~/.config/nocturne/zsh/zshrc`), and **Fish**
+  (`~/.config/nocturne/fish/config.fish`) set history and completion defaults,
+  carry an idempotent `~/.local/bin` PATH update, and initialize Starship, fzf,
+  and zoxide only when installed. Bash and zsh are loaded through managed
+  source blocks in `~/.bashrc` and `~/.zshrc`; fish is loaded through
+  `~/.config/fish/conf.d/nocturne.fish`. Each sources an optional local file:
   `~/.bashrc.local`, `~/.zshrc.local`, and
   `~/.config/fish/config.local.fish`.
-- **Starship** (`~/.config/starship.toml`) defines the `nocturne` palette and
-  uses `bold primary` for repository roots. Validate it with
-  `STARSHIP_CONFIG="$PWD/stow/starship/.config/starship.toml" starship print-config`.
-- **btop** (`~/.config/btop/btop.conf`) selects `color_theme = "nocturne"` and
-  loads `~/.config/btop/themes/nocturne.theme` from the same component tree.
-- **fastfetch** (`~/.config/fastfetch/config.jsonc`) uses the Crimson dark
-  palette and shows the title, OS, hardware, and color modules.
+- **Starship** (`~/.config/nocturne/starship/starship.toml`) defines the
+  `nocturne` palette and uses `bold primary` for repository roots. Its wrapper
+  exports `STARSHIP_CONFIG`, or validate it with
+  `STARSHIP_CONFIG="$PWD/stow/starship/.config/nocturne/starship/starship.toml" starship print-config`.
+- **btop** (`~/.config/nocturne/btop/btop.conf`) selects
+  `color_theme = "nocturne"` and loads
+  `~/.config/nocturne/btop/themes/nocturne.theme` through the wrapper's
+  `--themes-dir`.
+- **fastfetch** (`~/.config/nocturne/fastfetch/config.jsonc`) uses the Crimson
+  dark palette and shows the title, OS, hardware, and color modules.
 
 ## Editor themes
 
@@ -166,14 +181,16 @@ Crimson **dark** themes or color customizations. They do not switch when the
 active profile or mode changes. Neovim and Vim follow the generated theme for
 the active profile, mode, and resolved variant.
 
-- **Zed** (`~/.config/zed/`): `themes/nocturne-crimson.json` is a Zed theme
-  schema v0.2.0 file with `author`, `name`, and `themes`. `settings.json` uses
+- **Zed** (`~/.config/nocturne/zed/`, via the `zeditor` wrapper):
+  `themes/nocturne-crimson.json` is a Zed theme schema v0.2.0 file with
+  `author`, `name`, and `themes`. `settings.json` uses
   `"theme": { "mode": "system", "light": "Nocturne Crimson", "dark": "Nocturne
   Crimson" }`; `keymap.json` adds theme picker, project panel, dock, duplicate
   line, move line, and format bindings. `auto_install_extensions` enables
   astro, dockerfile, html, kdl, lua, nix, svelte, toml, and vue extensions.
-- **VS Code and VSCodium** (`~/.config/Code/User/` and
-  `~/.config/VSCodium/User/`): `settings.json` selects built-in
+- **VS Code and VSCodium** (`~/.config/nocturne/code/User/` and
+  `~/.config/nocturne/vscodium/User/`, via the `code` and `codium` wrappers
+  passing `--user-data-dir`): `settings.json` selects built-in
   `Default Dark Modern` and applies `workbench.colorCustomizations` plus
   `editor.tokenColorCustomizations` for the Nocturne Crimson dark palette.
   `keybindings.json` adds theme picker, sidebar, terminal, duplicate/move
@@ -183,27 +200,30 @@ the active profile, mode, and resolved variant.
   setup include `rust-lang.rust-analyzer`, `ms-python.python`, `golang.go`,
   `dbaeumer.vscode-eslint`, `esbenp.prettier-vscode`,
   `tamasfe.even-better-toml`, and `redhat.vscode-yaml`.
-- **Neovim** (`~/.config/nvim/init.lua`): starter options, leader mappings,
+- **Neovim** (`~/.config/nocturne/neovim/init.lua`, via the `nvim` wrapper
+  passing `-u`): starter options, leader mappings,
   split navigation, LSP formatting binding, diagnostics, undo directory, and
   generated theme loading. The comments list suggested plugins: tokyonight,
   telescope, nvim-tree, lspconfig, mason, treesitter, gitsigns, which-key,
   and lualine. Install them with your plugin manager.
-- **Vim** (`~/.config/vim/vimrc`): read when `~/.vimrc` and `~/.vim/vimrc`
-  are absent. It configures relative numbers, whitespace, undo, mappings, and
-  the generated theme fallback, and lists suggested plugins in comments:
+- **Vim** (`~/.config/nocturne/vim/vimrc`, via the `vim` wrapper passing
+  `-u`): configures relative numbers, whitespace, undo, mappings, and the
+  generated theme fallback, and lists suggested plugins in comments:
   fugitive, surround, commentary, nerdtree, fzf.vim, gitgutter, and airline.
-- **Helix** (`~/.config/helix/`): `config.toml` selects `theme = "nocturne"`,
+- **Helix** (`~/.config/nocturne/helix/`, via the `hx` wrapper setting
+  `XDG_CONFIG_HOME`): `config.toml` selects `theme = "nocturne"`,
   relative line numbers, multiple buffers, cursor shapes, and basic editor
   toggles. `themes/nocturne.toml` contains the static Crimson dark palette and
   style rules.
-- **Emacs** (`~/.config/emacs/`): `init.el` loads when `~/.emacs.el`,
-  `~/.emacs`, and `~/.emacs.d/init.el` are absent. It configures completion,
-  line numbers, scrolling, backup behavior, and `themes/` on
-  `custom-theme-load-path`, then loads `nocturne-crimson` from
+- **Emacs** (`~/.config/nocturne/emacs/`, via the `emacs` wrapper passing
+  `--init-directory`): `init.el` configures completion, line numbers,
+  scrolling, backup behavior, and `themes/` on `custom-theme-load-path`, then
+  loads `nocturne-crimson` from
   `themes/nocturne-crimson-theme.el`. Suggested packages are listed in
   comments: vertico, orderless, consult, marginalia, corfu, cape, magit,
   projectile, which-key, helpful, and org-roam.
-- **Sublime Text 4** (`~/.config/sublime-text/Packages/User/`):
+- **Sublime Text 4** (`~/.config/nocturne/sublime-text/Packages/User/`, via
+  the `subl` wrapper setting `XDG_CONFIG_HOME`):
   `Preferences.sublime-settings` selects `Nocturne.sublime-color-scheme` with
   `Default Dark.sublime-theme`. The color scheme is a JSON
   `.sublime-color-scheme` file with globals and syntax rules.
@@ -220,6 +240,8 @@ the active profile, mode, and resolved variant.
   schedule flips to refresh them.
 - `./install.sh` and `./install.sh --skip-packages` regenerate the saved theme
   files and sync a running Noctalia without replacing a saved profile or mode.
+  Wrappers, shell source blocks, and the fish entry are reapplied as part of
+  setup without touching native config locations.
   An invalid state file is reported and replaced with the default
   `nocturne-crimson` dark state.
 
@@ -253,10 +275,12 @@ sync_color_scheme = true
 - `sync_color_scheme`: mirrors the mode to the desktop portal so browsers,
   Electron, Qt, and GTK apps follow along.
 
-The shipped `config.toml` is a Stow symlink into the repository. Use the theme
-command or Noctalia Settings for machine-local changes; Noctalia stores runtime
-overrides in `~/.local/state/noctalia/settings.toml`. Edit the repository file
-only when changing the shipped default.
+The shipped `config.toml` is a Stow symlink into the repository at
+`~/.config/nocturne/noctalia/config.toml`, and the `noctalia` wrapper points
+Noctalia at that isolated tree. Use the theme command or Noctalia Settings for
+machine-local changes; Noctalia stores runtime overrides in
+`~/.local/state/noctalia/settings.toml`. Edit the repository file only when
+changing the shipped default.
 
 For a wallpaper-derived palette, set `source = "wallpaper"` and pick a scheme
 with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue). Set
@@ -266,8 +290,10 @@ committed here.
 ## Blur
 
 The Niri config enables blur for windows and Noctalia surfaces. Tune it with
-the `blur` block in `stow/niri/.config/niri/config.kdl`: `passes`, `offset`,
-`noise`, and `saturation`.
+the `blur` block in `stow/niri/.config/nocturne/niri/config.kdl`: `passes`,
+`offset`, `noise`, and `saturation`. Installed sessions read the config
+through the `niri.service` drop-in at
+`~/.config/systemd/user/niri.service.d/nocturne.conf`.
 
 ## Rounded corners
 
@@ -284,8 +310,8 @@ and the [Template Reference](https://docs.noctalia.dev/noctalia/theming/template
 
 ```bash
 python3 tests/theme_assets_test.py
-niri validate -c stow/niri/.config/niri/config.kdl
-noctalia config validate ./stow/noctalia/.config/noctalia/config.toml
+niri validate -c stow/niri/.config/nocturne/niri/config.kdl
+noctalia config validate ./stow/noctalia/.config/nocturne/noctalia/config.toml
 ```
 
 The theme asset test checks token completeness, six digit hex values, JSON and

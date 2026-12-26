@@ -56,7 +56,7 @@ verify_managed_links() {
 
 remove_owned_links() {
     local verbose=${1:-0}
-    local rel target pkg dir_target source_dir
+    local rel target pkg dir_target source_dir pair
     REMOVED_COUNT=0
     for rel in "${MANAGED_RELS[@]}"; do
         target="$HOME/$rel"
@@ -70,16 +70,20 @@ remove_owned_links() {
         fi
     done
     for pkg in "${DOTFILES_PACKAGES[@]}"; do
-        dir_target="$HOME/.config/$pkg"
-        source_dir="$NOCTURNE_ROOT/stow/$pkg/.config/$pkg"
-        if is_link_to_dir "$dir_target" "$source_dir"; then
-            if ((DRY_RUN)); then
-                ((verbose)) && info "[dry-run] remove $dir_target"
-            else
-                rm -- "$dir_target" || return 1
+        for pair in \
+            ".config/nocturne/$pkg:$NOCTURNE_ROOT/stow/$pkg/.config/nocturne/$pkg" \
+            ".config/$pkg:$NOCTURNE_ROOT/stow/$pkg/.config/$pkg"; do
+            dir_target="$HOME/${pair%%:*}"
+            source_dir=${pair#*:}
+            if is_link_to_dir "$dir_target" "$source_dir"; then
+                if ((DRY_RUN)); then
+                    ((verbose)) && info "[dry-run] remove $dir_target"
+                else
+                    rm -- "$dir_target" || return 1
+                fi
+                REMOVED_COUNT=$((REMOVED_COUNT + 1))
             fi
-            REMOVED_COUNT=$((REMOVED_COUNT + 1))
-        fi
+        done
     done
     return 0
 }

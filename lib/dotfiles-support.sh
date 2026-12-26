@@ -25,8 +25,8 @@ rollback_setup() {
 
 validate_installed_configs() {
     local output failed=0
-    local niri_config="$HOME/.config/niri/config.kdl"
-    local noctalia_config="$HOME/.config/noctalia/config.toml"
+    local niri_config="$HOME/.config/nocturne/niri/config.kdl"
+    local noctalia_config="$HOME/.config/nocturne/noctalia/config.toml"
 
     if [[ -f $niri_config ]]; then
         if command -v niri >/dev/null 2>&1; then
@@ -58,7 +58,7 @@ validate_installed_configs() {
 }
 
 print_next_steps() {
-    info "Configs linked into $HOME/.config."
+    info "Configs linked into $HOME/.config/nocturne."
     if [[ -n ${NIRI_SOCKET:-} ]]; then
         info "Inside a Niri session: Noctalia hot reloads. Restart the session for startup or Niri config changes."
     elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then

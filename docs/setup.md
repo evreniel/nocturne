@@ -12,12 +12,14 @@ or an existing desktop.
    repositories with one `sudo pacman -Syu --needed --noconfirm` transaction.
    AUR packages use the chosen AUR helper, `paru` by default or `yay`. If every
    requirement is already present, pacman and sudo are not touched.
-2. **Dotfiles**: scans `~/.config` for conflicts, backs up anything in the
-   way, links the selected config components with `stow --no-folding`, and
-   validates the Niri and Noctalia configs when those tools are present. A
-   stow or validation failure restores the previous state. Setup also installs
-   the `nocturne` wrapper, shell completions, and a managed `~/.local/bin` PATH
-   block.
+2. **Dotfiles**: removes historical Nocturne layout symlinks, scans the
+   isolated config targets and integration paths for conflicts, backs up
+   anything in the way, links the selected config components with
+   `stow --no-folding`, and validates the Niri and Noctalia configs when those
+   tools are present. A stow or validation failure restores the previous
+   state. Setup also installs application wrappers, shell integrations, the
+   Niri systemd drop-in, the `nocturne` CLI wrapper, shell completions, and
+   managed PATH blocks.
 3. **Theme**: writes eight generated color files under
    `~/.local/state/nocturne/theme/` for the saved profile and mode, or
    `nocturne-crimson` dark on a fresh install, and applies the palette to a
@@ -70,9 +72,9 @@ never selected automatically.
 | Group | Components | Package notes |
 | --- | --- | --- |
 | Terminals | `kitty`, `ghostty`, `foot`, `wezterm` | official packages |
-| Shells | `bash`, `zsh`, `fish` | `bash` needs no package entry; starters go to `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish` |
+| Shells | `bash`, `zsh`, `fish` | `bash` needs no package entry; configs live under `~/.config/nocturne/<shell>/` and are loaded through source blocks or the fish entry |
 | CLI tools | `starship`, `btop`, `fastfetch` | official packages |
-| Editors | `zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text` | `vscodium` uses the AUR `vscodium-bin` package and `sublime-text` uses AUR `sublime-text-4`; commands are `codium`, `nvim`, `zeditor`, and `subl` where they differ from package names |
+| Editors | `zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text` | `vscodium` uses the AUR `vscodium-bin` package and `sublime-text` uses AUR `sublime-text-4`; commands are `codium`, `nvim`, `zeditor`, `hx`, and `subl` where they differ from package names |
 
 A component is available when its package is selected in the run, its package
 is installed (checked with its command or `pacman -T`), or its command is on
@@ -116,21 +118,33 @@ What happens after the selection is confirmed:
 2. Missing selected AUR packages are installed with the chosen AUR helper. A
    missing helper is bootstrapped from the AUR only when allowed. AUR builds
    run as your user with `makepkg`, never as root.
-3. Existing files or symlinks at the managed config paths are copied to
+3. Historical Nocturne symlinks are removed before conflict scanning.
+   Existing files or symlinks at the isolated targets
+   (`~/.config/nocturne/<component>/...`), integration paths
+   (`~/.local/bin/<cmd>`, the Niri drop-in, the fish entry), and parent paths
+   along those routes are copied to
    `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`.
-4. `stow --no-folding -d stow -t "$HOME" -R ...` creates the symlinks for the
-   selected component trees. `niri validate` and `noctalia config validate`
-   check the installed files when those tools are available. If validation
-   fails, links are removed and the backup is restored.
-5. The `nocturne` wrapper and completions are linked, and the managed PATH
-   block is written to the selected shell rc files. Shipped bash and zsh rc
-   files are Stow symlinks with their own idempotent PATH setup, so the PATH
-   block helper leaves those symlinked files untouched; fish gets a separate
-   `~/.config/fish/conf.d/nocturne-path.fish` next to its starter config.
-6. Eight theme files are generated under `~/.local/state/nocturne/theme/` and
+   Native config locations such as `~/.config/niri` are never touched.
+4. `stow --no-folding -d stow -t "$HOME" -R ...` creates the symlinks under
+   `~/.config/nocturne/<component>/`. Application wrappers link to
+   `data/integration/wrapper.sh`, the fish entry links to
+   `data/integration/fish-nocturne.fish`, Niri gets
+   `~/.config/systemd/user/niri.service.d/nocturne.conf`, and the `nocturne`
+   wrapper and completions are linked. `niri validate` and
+   `noctalia config validate` check the installed files when those tools are
+   available. If validation fails, installed links are removed and the backup
+   snapshot is restored.
+5. Eight theme files are generated under `~/.local/state/nocturne/theme/` and
    written atomically with mode 644. Generated Niri colors are validated with
    `niri validate` when Niri is installed. A running Noctalia shell receives
    the saved palette and mode; an existing saved theme is kept.
+6. Managed source blocks are added to `~/.bashrc` and `~/.zshrc` for selected
+   bash and zsh components without deleting user content. Existing rc files
+   are copied to `~/.local/state/nocturne/shell-backups/` before a block is
+   added, and `~/.local/state/nocturne/source-blocks.tsv` tracks them. The
+   managed PATH block is then written to the selected shell targets or
+   `$SHELL` fallback; fish gets a separate
+   `~/.config/fish/conf.d/nocturne-path.fish` next to the fish entry.
 
 ## Interactive wizard
 
@@ -203,26 +217,26 @@ Headless selection flags:
 
 Optional components and their config paths:
 
-| Component | Packages | Managed config paths |
+| Component | Packages | Managed config paths and integration |
 | --- | --- | --- |
-| `kitty` | `kitty` | `~/.config/kitty/kitty.conf` |
-| `ghostty` | `ghostty` | `~/.config/ghostty/config` |
-| `foot` | `foot` | `~/.config/foot/foot.ini` |
-| `wezterm` | `wezterm` | `~/.config/wezterm/wezterm.lua` |
-| `bash` | none | `~/.bashrc` |
-| `zsh` | `zsh` | `~/.zshrc` |
-| `fish` | `fish` | `~/.config/fish/config.fish` |
-| `starship` | `starship` | `~/.config/starship.toml` |
-| `btop` | `btop` | `~/.config/btop/btop.conf`, `~/.config/btop/themes/nocturne.theme` |
-| `fastfetch` | `fastfetch` | `~/.config/fastfetch/config.jsonc` |
-| `zed` | `zed` | `~/.config/zed/settings.json`, `keymap.json`, `themes/nocturne-crimson.json` |
-| `code` | `code` | `~/.config/Code/User/settings.json`, `keybindings.json` |
-| `vscodium` | `vscodium-bin` | `~/.config/VSCodium/User/settings.json`, `keybindings.json` |
-| `neovim` | `neovim` | `~/.config/nvim/init.lua` |
-| `helix` | `helix` | `~/.config/helix/config.toml`, `themes/nocturne.toml` |
-| `vim` | `vim` | `~/.config/vim/vimrc` |
-| `emacs` | `emacs` | `~/.config/emacs/init.el`, `themes/nocturne-crimson-theme.el` |
-| `sublime-text` | `sublime-text-4` | `~/.config/sublime-text/Packages/User/Preferences.sublime-settings`, `Nocturne.sublime-color-scheme` |
+| `kitty` | `kitty` | `~/.config/nocturne/kitty/kitty.conf`; wrapper `kitty` |
+| `ghostty` | `ghostty` | `~/.config/nocturne/ghostty/config`; wrapper `ghostty` |
+| `foot` | `foot` | `~/.config/nocturne/foot/foot.ini`; wrapper `foot` |
+| `wezterm` | `wezterm` | `~/.config/nocturne/wezterm/wezterm.lua`; wrapper `wezterm` |
+| `bash` | none | `~/.config/nocturne/bash/bashrc`; source block in `~/.bashrc` |
+| `zsh` | `zsh` | `~/.config/nocturne/zsh/zshrc`; source block in `~/.zshrc` |
+| `fish` | `fish` | `~/.config/nocturne/fish/config.fish`; entry `~/.config/fish/conf.d/nocturne.fish` |
+| `starship` | `starship` | `~/.config/nocturne/starship/starship.toml`; wrapper `starship` |
+| `btop` | `btop` | `~/.config/nocturne/btop/btop.conf`, `themes/nocturne.theme`; wrapper `btop` |
+| `fastfetch` | `fastfetch` | `~/.config/nocturne/fastfetch/config.jsonc`; wrapper `fastfetch` |
+| `zed` | `zed` | `~/.config/nocturne/zed/settings.json`, `keymap.json`, `themes/nocturne-crimson.json`; wrapper `zeditor` |
+| `code` | `code` | `~/.config/nocturne/code/User/settings.json`, `keybindings.json`; wrapper `code` |
+| `vscodium` | `vscodium-bin` | `~/.config/nocturne/vscodium/User/settings.json`, `keybindings.json`; wrapper `codium` |
+| `neovim` | `neovim` | `~/.config/nocturne/neovim/init.lua`; wrapper `nvim` |
+| `helix` | `helix` | `~/.config/nocturne/helix/config.toml`, `themes/nocturne.toml`; wrapper `hx` |
+| `vim` | `vim` | `~/.config/nocturne/vim/vimrc`; wrapper `vim` |
+| `emacs` | `emacs` | `~/.config/nocturne/emacs/init.el`, `themes/nocturne-crimson-theme.el`; wrapper `emacs` |
+| `sublime-text` | `sublime-text-4` | `~/.config/nocturne/sublime-text/Packages/User/Preferences.sublime-settings`, `Nocturne.sublime-color-scheme`; wrapper `subl` |
 
 AUR packages remain optional and are never selected by default. Headless AUR
 installation checks for `git`, `make`, `gcc`, and `fakeroot` before building
@@ -251,41 +265,69 @@ otherwise reapplies the core defaults.
 
 Stow manages these config files for the core components:
 
-- `~/.config/niri/config.kdl`
-- `~/.config/noctalia/config.toml`
-- `~/.config/noctalia/palettes/NocturneCrimson.json`
-- `~/.config/noctalia/palettes/NocturneMonochrome.json`
-- `~/.config/alacritty/alacritty.toml`
+- `~/.config/nocturne/niri/config.kdl`
+- `~/.config/nocturne/noctalia/config.toml`
+- `~/.config/nocturne/noctalia/palettes/NocturneCrimson.json`
+- `~/.config/nocturne/noctalia/palettes/NocturneMonochrome.json`
+- `~/.config/nocturne/alacritty/alacritty.toml`
 
-With `--no-folding`, `~/.config/niri`, `~/.config/noctalia`,
-`~/.config/alacritty`, and selected optional config directories are real
-directories, so extra files or app-generated configs in those directories stay
-outside the repository. Generated theme files live outside `~/.config` under
-`~/.local/state/nocturne/theme/` and are not symlinks into the repository.
-They cover Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm, Neovim, and Vim, and
-are regenerated by `./install.sh theme set` or setup.
+With `--no-folding`, `~/.config/nocturne/<component>` directories are real
+directories, so extra files or app-generated state stay outside the
+repository. Native locations such as `~/.config/niri`, `~/.config/noctalia`,
+and `~/.config/alacritty` are never modified. Generated theme files live
+outside `~/.config` under `~/.local/state/nocturne/theme/` and are not
+symlinks into the repository. They cover Niri, Alacritty, Kitty, Ghostty,
+Foot, WezTerm, Neovim, and Vim, and are regenerated by
+`./install.sh theme set` or setup.
+
+Each selected component points its application at the isolated tree through
+`data/integration/links.tsv`:
+
+- **Niri** uses `~/.config/systemd/user/niri.service.d/nocturne.conf`, which
+  sets `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` for the user
+  `niri.service`.
+- **Wrappers** in `~/.local/bin` are symlinks to
+  `data/integration/wrapper.sh`. The wrapper derives the real command from its
+  own name, finds the real binary outside `~/.local/bin`, and applies the
+  isolated config path. Terminals use their config flags or environment
+  variables (`--config-file`, `KITTY_CONFIG_DIRECTORY`, `--config`,
+  `WEZTERM_CONFIG_FILE`); Neovim and Vim use `-u`; Emacs uses
+  `--init-directory`; btop uses `--config` and `--themes-dir`; fastfetch uses
+  `--config`; Helix, Zed, and Sublime Text receive `XDG_CONFIG_HOME`; VS Code
+  and VSCodium receive `--user-data-dir`; Noctalia receives
+  `NOCTALIA_CONFIG_HOME`; Starship receives `STARSHIP_CONFIG`.
+- **Bash and zsh** get managed source blocks in `~/.bashrc` and `~/.zshrc`
+  that source `~/.config/nocturne/bash/bashrc` and
+  `~/.config/nocturne/zsh/zshrc`.
+- **Fish** gets `~/.config/fish/conf.d/nocturne.fish`, which sources
+  `~/.config/nocturne/fish/config.fish` when present.
 
 Editor-specific notes:
 
-- **Zed** discovers `~/.config/zed/themes/nocturne-crimson.json` from
-  `~/.config/zed/settings.json`. Its theme mode is `system` and both light and
-  dark resolve to Nocturne Crimson. The dictionary includes `author`, `name`,
-  `themes`, and `$schema` for Zed theme schema v0.2.0.
-- **VS Code and VSCodium** use the built-in `Default Dark Modern` theme with
+- **Zed** reads `~/.config/nocturne/zed/themes/nocturne-crimson.json` through
+  `~/.config/nocturne/zed/settings.json` when launched through the `zeditor`
+  wrapper. Its theme mode is `system` and both light and dark resolve to
+  Nocturne Crimson. The dictionary includes `author`, `name`, `themes`, and
+  `$schema` for Zed theme schema v0.2.0.
+- **VS Code and VSCodium** wrappers pass `--user-data-dir` under the isolated
+  config root and use the built-in `Default Dark Modern` theme with
   `workbench.colorCustomizations` and `editor.tokenColorCustomizations`; no
   local theme extension is required.
-- **Neovim** reads `~/.config/nvim/init.lua` and loads
-  `~/.local/state/nocturne/theme/nvim.lua` with `dofile`; `:NocturneTheme`
-  reloads it.
-- **Vim** reads `~/.config/vim/vimrc` when `~/.vimrc` and `~/.vim/vimrc` are
-  absent, and sources `~/.local/state/nocturne/theme/vim.vim` when present.
-- **Helix** loads the static dark theme from
-  `~/.config/helix/themes/nocturne.toml` through `config.toml`.
-- **Emacs** uses `~/.config/emacs/init.el` when `~/.emacs.el`, `~/.emacs`, and
-  `~/.emacs.d/init.el` are absent. It adds `themes/` to
+- **Neovim** is launched with `-u ~/.config/nocturne/neovim/init.lua` and
+  loads `~/.local/state/nocturne/theme/nvim.lua` with `dofile`;
+  `:NocturneTheme` reloads it.
+- **Vim** is launched with `-u ~/.config/nocturne/vim/vimrc` and sources
+  `~/.local/state/nocturne/theme/vim.vim` when present.
+- **Helix** (`hx`) runs with `XDG_CONFIG_HOME=~/.config/nocturne` and loads
+  the static dark theme from
+  `~/.config/nocturne/helix/themes/nocturne.toml` through `config.toml`.
+- **Emacs** runs with
+  `--init-directory=~/.config/nocturne/emacs`. It adds `themes/` to
   `custom-theme-load-path` and loads the `nocturne-crimson` deftheme.
-- **Sublime Text 4** uses `Preferences.sublime-settings` to select
-  `Nocturne.sublime-color-scheme` with `Default Dark.sublime-theme`.
+- **Sublime Text 4** (`subl`) runs with
+  `XDG_CONFIG_HOME=~/.config/nocturne` and uses
+  `Preferences.sublime-settings` to select `Nocturne.sublime-color-scheme`
+  with `Default Dark.sublime-theme`.
 - **Shell starters** source optional local files: `~/.bashrc.local`,
   `~/.zshrc.local`, and `~/.config/fish/config.local.fish`. They integrate
   Starship, fzf, and zoxide only when those commands exist.
@@ -296,6 +338,13 @@ Setup also links:
 - `~/.local/share/bash-completion/completions/nocturne`
 - `~/.local/share/zsh/site-functions/_nocturne`
 - `~/.local/share/fish/completions/nocturne.fish`
+
+Managed source blocks use `# >>> nocturne source >>>` and
+`# <<< nocturne source <<<` markers in `~/.bashrc` and `~/.zshrc`. Existing
+rc content is kept, and a symlinked rc file is left untouched rather than
+replaced. Existing rc files are copied to
+`~/.local/state/nocturne/shell-backups/` before a source block is added, and
+`~/.local/state/nocturne/source-blocks.tsv` tracks created blocks.
 
 Managed PATH blocks use `# >>> nocturne path >>>` and `# <<< nocturne path <<<`
 markers in `~/.bashrc` and `~/.zshrc`, or
@@ -314,7 +363,7 @@ tracks created files. Symlinked rc files are left untouched.
 ./install.sh --skip-packages  # skip package checks and pacman, install configs and theme
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
-./install.sh uninstall        # remove Nocturne symlinks and managed PATH blocks
+./install.sh uninstall        # remove Nocturne symlinks and managed shell blocks
 ./install.sh update           # pull fast-forward updates and reapply configs
 ./install.sh prune            # rotate backups using the configured retention
 ./install.sh prune 5          # keep the latest 5 backup snapshots
@@ -345,28 +394,38 @@ planned actions without writing them.
 
 ### Existing configs and backups
 
-When `~/.config/niri/config.kdl`, `~/.config/noctalia/config.toml`,
-`~/.config/alacritty/alacritty.toml`, a selected optional component file such
-as `~/.config/kitty/kitty.conf`, `~/.bashrc`, `~/.zshrc`, or a parent path
-inside `~/.config` is a real file, a directory, or a symlink not pointing into
-this clone, setup moves it into a timestamped snapshot before linking. A real
-`~/.config/niri` directory with other files is kept; only the conflicting file
-is moved. Shell starters at `~/.bashrc` and `~/.zshrc` follow the same backup
-rule, so selecting `bash` or `zsh` never overwrites an existing rc file.
+When a file at a managed isolated path such as
+`~/.config/nocturne/niri/config.kdl`, `~/.config/nocturne/kitty/kitty.conf`, an
+integration target such as `~/.local/bin/alacritty`,
+`~/.config/fish/conf.d/nocturne.fish`, or
+`~/.config/systemd/user/niri.service.d/nocturne.conf`, or a parent path along
+those routes is a real file, a directory, or a symlink not pointing into this
+clone, setup moves it into a timestamped snapshot before linking. A real
+`~/.config/nocturne/niri` directory with other files is kept; only the
+conflicting file is moved. A native `~/.config/niri` file is left alone. Shell
+source and PATH blocks append to existing `~/.bashrc` and `~/.zshrc` content
+instead of replacing the files; their backups live separately under
+`~/.local/state/nocturne/shell-backups/`.
 
 Backups live at:
 
 ```text
 ~/.local/state/nocturne/backups/<timestamp>/
   manifest.tsv
-  .config/niri/config.kdl
-  .config/noctalia/config.toml
-  .config/alacritty/alacritty.toml
+  .config/nocturne/niri/config.kdl
+  .config/nocturne/noctalia/config.toml
+  .config/nocturne/alacritty/alacritty.toml
 ```
 
 `manifest.tsv` stores the entry type, relative path, and original symlink
 target for each moved path. Running setup again after a successful install is
 idempotent and creates no new backup.
+
+Historical symlinks created by older Nocturne layouts (for example
+`~/.config/niri/config.kdl`, `~/.config/noctalia`, `~/.bashrc`, or
+`~/.config/fish/config.fish` pointing into this repository) are removed before
+conflict scanning and replaced with the isolated layout. They are not treated
+as user conflicts.
 
 Backup rotation keeps the latest N snapshots. The default is 10, configurable
 with `--backup-retention`, `NOCTURNE_BACKUP_RETENTION`, or a saved profile.
@@ -395,19 +454,22 @@ directory containing `manifest.tsv`.
 Restore removes current Nocturne symlinks, then copies snapshot entries back.
 If a real file or foreign symlink currently sits at a restore target, it is
 moved to a `<timestamp>-pre-restore` snapshot first, so current data is never
-overwritten. The original snapshot is kept and can be restored again. After a
-successful restore, old snapshots are rotated while protecting both the
-restored source snapshot and the new pre-restore snapshot.
+overwritten. The original snapshot is kept and can be restored again. Managed
+shell source and PATH blocks stay in place until `uninstall`; missing sourced
+configs are skipped by their `[ -r ... ]` guards. After a successful restore,
+old snapshots are rotated while protecting both the restored source snapshot
+and the new pre-restore snapshot.
 
 ### Uninstall
 
 `./install.sh uninstall` removes only symlinks that point into the current
-clone, including the CLI wrapper and completions, plus folded directory
-symlinks from older Stow invocations. It also removes managed PATH blocks and
-deletes a shell rc file that Nocturne created itself when the block was its
-only content. Shell backups, user-created files, extra configs, and backup
-snapshots are left untouched. A user file at `~/.local/bin/nocturne` is never
-deleted.
+clone, including the CLI wrapper, completions, application wrappers, the Niri
+drop-in, and the fish entry, plus folded directory symlinks from older Stow
+invocations. It also removes managed source blocks and PATH blocks, and
+deletes a shell rc file that Nocturne created itself when a block was its only
+content. Shell backups, user-created files, extra configs, native configs,
+and backup snapshots are left untouched. A user file at
+`~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 
 ### Doctor
 
@@ -420,7 +482,8 @@ deleted.
   retention
 - PipeWire socket and user service process state
 - saved theme state, resolved variant, generated files, and Noctalia runtime
-- managed PATH block status and whether `nocturne` is on `PATH`
+- managed source-block status, PATH block status, and whether `nocturne` is on
+  `PATH`
 
 ## Existing install without package changes
 
@@ -505,12 +568,14 @@ git pull --ff-only
 ./install.sh --skip-packages --no-wizard
 ```
 
-If you are updating from a revision before the `stow/`, `cli/`, and `data/`
-layout, existing symlinks still point to the old repository paths. Run
+If you are updating from a revision with older Nocturne symlink layouts,
+existing links still point to the old repository paths. Run
 `./install.sh setup` after pulling, or
-`./install.sh --skip-packages --no-wizard`. Setup detects the old symlinks as
-conflicts, backs them up under `~/.local/state/nocturne/backups/`, and replaces
-them with links to the new paths.
+`./install.sh --skip-packages --no-wizard`. Setup removes only symlinks that
+match known historical Nocturne targets, replaces them with links under
+`~/.config/nocturne/`, and adds the matching wrappers, systemd drop-in, fish
+entry, and shell source blocks. Native configs and real user files are left
+alone and backed up only if they conflict with a new isolated target.
 
 Noctalia hot reloads its TOML files, and setup regenerates the saved theme
 files for all eight generated targets. Niri normally reloads config changes
@@ -521,17 +586,17 @@ configs normally need a new instance or reload command.
 ## Tests
 
 ```bash
-for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc; do
+for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh; do
   bash -n "$file"
 done
-shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.bashrc
-for file in cli/completions/nocturne.fish stow/fish/.config/fish/config.fish; do
+shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh
+for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
   fish -n "$file"
 done
-for file in cli/completions/_nocturne stow/zsh/.zshrc; do
+for file in cli/completions/_nocturne stow/zsh/.config/nocturne/zsh/zshrc; do
   zsh -n "$file"
 done
-luac -p stow/wezterm/.config/wezterm/wezterm.lua stow/neovim/.config/nvim/init.lua
+luac -p stow/wezterm/.config/nocturne/wezterm/wezterm.lua stow/neovim/.config/nocturne/neovim/init.lua
 python3 tests/theme_assets_test.py
 bash tests/installer_test.sh
 ```
@@ -540,10 +605,11 @@ The installer suite uses a temporary HOME and a sandboxed PATH with command
 stubs. It exercises fresh minimal setup, preinstalled packages, partial and
 stale symlinks, backups, rollback, uninstall, restore ownership, dry-run,
 non-Arch fallback, doctor reports, catalog parsing and search, scripted wizard
-flow, component picker, optional component linking for all 18 trees, shell
-starter PATH behavior, AUR helper selection and bootstrap, install profiles,
-backup rotation, PATH blocks, theme switching, preview, auto fallback,
-Noctalia IPC failures, and theme state validation. GNU Stow is used when
+flow, component picker, optional component linking for all 18 trees, legacy
+layout migration, integration wrappers and drop-ins, native config
+preservation, source blocks and shell PATH behavior, AUR helper selection and
+bootstrap, install profiles, backup rotation, path blocks, theme switching,
+preview, auto fallback, Noctalia IPC failures, and theme state validation. GNU Stow is used when
 available; local runs can point `PATH` at a Stow installation, and CI runs
 against the real Stow package.
 

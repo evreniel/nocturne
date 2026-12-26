@@ -113,14 +113,14 @@ def _validate_dir(
         init_check = 'lua if vim.g.colors_name ~= "nocturne" then vim.cmd("cquit 1") end'
         run_tool(
             "neovim init.lua",
-            ["nvim", "--headless", "-u", str(ROOT / "stow/neovim/.config/nvim/init.lua"),
+            ["nvim", "--headless", "-u", str(ROOT / "stow/neovim/.config/nocturne/neovim/init.lua"),
              "-c", init_check, "-c", "qa!"],
             errors, env=env,
         )
     if "foot-colors.ini" in contents and shutil.which("foot"):
         config_dir = home / ".config/foot"
         config_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "stow/foot/.config/foot/foot.ini", config_dir / "foot.ini")
+        shutil.copy2(ROOT / "stow/foot/.config/nocturne/foot/foot.ini", config_dir / "foot.ini")
         run_tool("generated foot-colors.ini", ["foot", "--check-config"], errors, env=env)
 
 

@@ -51,7 +51,8 @@ Nocturne has four layers:
   Crimson dark theme files or color customizations.
 - **The installer** checks packages, installs what is missing, backs up
   conflicting files, links the selected managed config trees with GNU Stow,
-  and installs the `nocturne` CLI wrapper and shell completions.
+  and installs command wrappers, shell integrations, the Niri systemd drop-in,
+  the `nocturne` CLI wrapper, and shell completions.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
@@ -73,15 +74,21 @@ shells (`bash`, `zsh`, `fish`), CLI tools (`starship`, `btop`, `fastfetch`),
 and editors (`zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`, `emacs`,
 `sublime-text`).
 
-The dotfile layer uses `stow --no-folding`: `~/.config/niri`,
-`~/.config/noctalia`, `~/.config/alacritty`, and each selected optional config
-directory stay real directories, and only managed files are symlinks. Real
-files and foreign symlinks are backed up before linking, and any stow or
-validation failure rolls the previous configs back. Theme switching writes
-eight generated color files under `~/.local/state/nocturne/theme/`, so the
-repository stays untouched. Setup also adds a managed `~/.local/bin` PATH block
-to your shell and links the `nocturne` wrapper plus bash, zsh, and fish
-completions.
+The dotfile layer uses a hybrid isolation layout. Managed configs live under
+`~/.config/nocturne/<component>/` and are linked individually with
+`stow --no-folding`, so native locations such as `~/.config/niri`,
+`~/.config/noctalia`, `~/.config/alacritty`, and `~/.bashrc` stay untouched.
+Selected applications get small wrappers in `~/.local/bin` that point them at
+the isolated config path. Niri reads its config through
+`~/.config/systemd/user/niri.service.d/nocturne.conf`. Bash and zsh get
+managed source blocks in their native rc files, and fish uses
+`~/.config/fish/conf.d/nocturne.fish`. Conflicting target files and symlinks
+are backed up before linking, and any stow or validation failure rolls the
+previous configs back. Theme switching writes eight generated color files
+under `~/.local/state/nocturne/theme/`, so the repository stays untouched.
+Setup also adds a managed `~/.local/bin` PATH block, links the `nocturne`
+wrapper plus bash, zsh, and fish completions, and removes historical
+Nocturne-layout symlinks before linking.
 
 ## Tech Stack
 
@@ -162,7 +169,7 @@ Installer commands:
 ./install.sh prune 10         # rotate backups, keeping the latest 10
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a specific snapshot
-./install.sh uninstall        # remove Nocturne symlinks and PATH blocks
+./install.sh uninstall        # remove Nocturne symlinks and shell blocks
 ./install.sh theme list       # list theme profiles and modes
 ./install.sh theme preview nocturne-crimson dark
 ./install.sh theme set nocturne-crimson light
@@ -181,26 +188,40 @@ anything if a target is not writable, if `XDG_CONFIG_HOME` is not the default
 ## Manual Setup
 
 Without the installer, install the packages with pacman, link the config trees
-by hand, and generate the theme files:
+by hand, install the integration files you want, and generate the theme files.
+For the full integration set, use `./install.sh`; the manual path below only
+links the core config trees.
 
 ```bash
-mkdir -p ~/.config
+mkdir -p ~/.config ~/.config/systemd/user/niri.service.d ~/.local/bin
 stow --no-folding -d stow -t "$HOME" -R niri noctalia alacritty
+ln -s "$PWD/data/integration/niri.service.conf" \
+  ~/.config/systemd/user/niri.service.d/nocturne.conf
+ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/alacritty
+ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/noctalia
 ./install.sh theme set nocturne-crimson dark
 ```
 
 Optional component directories use their component IDs as Stow package names.
-For example, to add Kitty, Bash, and Neovim after installing their packages:
+`data/integration/links.tsv` maps each selected component to its wrapper,
+drop-in, or fish entry point. For example, to add Kitty, Bash, and Neovim
+after installing their packages:
 
 ```bash
 stow --no-folding -d stow -t "$HOME" -R kitty bash neovim
-./install.sh theme set nocturne-crimson dark
+ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/kitty
+ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/nvim
+printf '\n# >>> nocturne source >>>\nif [ -r "$HOME/.config/nocturne/bash/bashrc" ]; then . "$HOME/.config/nocturne/bash/bashrc"; fi\n# <<< nocturne source <<<\n' >> ~/.bashrc
 ```
 
-Back up any existing config first, including `~/.bashrc` and `~/.zshrc` for
-shell starters. Stow will refuse to replace real files, and the installer
-moves conflicts into a backup snapshot instead. Remove links with
-`stow -d stow -t "$HOME" -D` followed by the same package names.
+Back up existing files before linking. Stow refuses to replace real files;
+the installer instead moves conflicts into a backup snapshot and restores
+managed links or removes managed blocks on uninstall. Remove config links with
+`stow -d stow -t "$HOME" -D` followed by the same package names, and remove the
+matching wrapper, drop-in, or shell block separately when installing by hand.
+Native config paths are never modified by Stow. Shell source blocks append to
+existing rc files without deleting user content, and symlinked rc files are
+skipped rather than replaced.
 
 On a non-Arch distribution the installer skips package installation
 automatically. Install the tools with your package manager, then run
@@ -225,6 +246,12 @@ automatically. Install the tools with your package manager, then run
 │   │   ├── groups.tsv
 │   │   ├── packages.tsv
 │   │   └── components.tsv
+│   ├── integration/
+│   │   ├── links.tsv
+│   │   ├── legacy.tsv
+│   │   ├── wrapper.sh
+│   │   ├── fish-nocturne.fish
+│   │   └── niri.service.conf
 │   └── themes/
 │       ├── nocturne-crimson/
 │       │   ├── dark.theme
@@ -240,22 +267,23 @@ automatically. Install the tools with your package manager, then run
 ├── lib/
 │   ├── common.sh, catalog*.sh, selection*.sh, profiles*.sh
 │   ├── packages*.sh, aur.sh, backup.sh, prune.sh
-│   ├── dotfiles*.sh, conflicts.sh, managed.sh, path-block*.sh
+│   ├── dotfiles*.sh, conflicts.sh, managed.sh, legacy.sh
+│   ├── source-block*.sh, path-block*.sh
 │   ├── restore*.sh, theme-core.sh, theme-state.sh, theme-render*.sh
 │   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh, wizard*.sh
 │   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
-│   └── components.sh
+│   └── components.sh, aur.sh, profiles*.sh
 ├── stow/
 │   ├── niri/
-│   │   └── .config/niri/config.kdl
+│   │   └── .config/nocturne/niri/config.kdl
 │   ├── noctalia/
-│   │   └── .config/noctalia/
+│   │   └── .config/nocturne/noctalia/
 │   │       ├── config.toml
 │   │       └── palettes/
 │   │           ├── NocturneCrimson.json
 │   │           └── NocturneMonochrome.json
 │   ├── alacritty/
-│   │   └── .config/alacritty/alacritty.toml
+│   │   └── .config/nocturne/alacritty/alacritty.toml
 │   ├── kitty/, ghostty/, foot/, wezterm/       optional terminal configs
 │   ├── bash/, zsh/, fish/                      optional shell starters
 │   ├── starship/, btop/, fastfetch/            optional CLI tool configs
@@ -284,24 +312,24 @@ automatically. Install the tools with your package manager, then run
 
 ```bash
 # Validate configs from the repository
-niri validate -c stow/niri/.config/niri/config.kdl
-noctalia config validate ./stow/noctalia/.config/noctalia/config.toml
+niri validate -c stow/niri/.config/nocturne/niri/config.kdl
+noctalia config validate ./stow/noctalia/.config/nocturne/noctalia/config.toml
 python3 tests/theme_assets_test.py
 
 # Check optional configs when their tools are installed
-bash -n stow/bash/.bashrc
-zsh -n stow/zsh/.zshrc
-fish -n stow/fish/.config/fish/config.fish
-luac -p stow/neovim/.config/nvim/init.lua stow/wezterm/.config/wezterm/wezterm.lua
-STARSHIP_CONFIG="$PWD/stow/starship/.config/starship.toml" starship print-config >/dev/null
-fastfetch -c stow/fastfetch/.config/fastfetch/config.jsonc --format json >/dev/null
-foot --check-config -c stow/foot/.config/foot/foot.ini
+bash -n stow/bash/.config/nocturne/bash/bashrc
+zsh -n stow/zsh/.config/nocturne/zsh/zshrc
+fish -n stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish
+luac -p stow/neovim/.config/nocturne/neovim/init.lua stow/wezterm/.config/nocturne/wezterm/wezterm.lua
+STARSHIP_CONFIG="$PWD/stow/starship/.config/nocturne/starship/starship.toml" starship print-config >/dev/null
+fastfetch -c stow/fastfetch/.config/nocturne/fastfetch/config.jsonc --format json >/dev/null
+foot --check-config -c stow/foot/.config/nocturne/foot/foot.ini
 
 # Check and test the installer
-for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh; do
+for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh data/integration/wrapper.sh; do
   bash -n "$file"
 done
-shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh
+shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh data/integration/wrapper.sh
 fish -n cli/completions/nocturne.fish
 if command -v zsh >/dev/null; then zsh -n cli/completions/_nocturne; fi
 bash tests/installer_test.sh
@@ -318,7 +346,9 @@ bash tests/installer_test.sh
 
 - Niri config in KDL, Noctalia config in TOML, installer and libraries in Bash.
 - Each component directory mirrors the home layout it links, for example
-  `stow/kitty/.config/kitty/kitty.conf` or `stow/bash/.bashrc`.
+  `stow/kitty/.config/nocturne/kitty/kitty.conf` or
+  `stow/bash/.config/nocturne/bash/bashrc`. All selected configs install
+  under `~/.config/nocturne/<component>/`; integration assets live in `data/integration/`.
 - Generated theme files are written under `~/.local/state/nocturne/theme/`,
   never back into the repository. Shipped configs include or import them where
   the application supports it.
@@ -366,7 +396,7 @@ over the full history on every push.
 | Optional component is disabled or skipped | Install its package or select it with `--packages` in the same run, then select the component with `--components` or the wizard |
 | A terminal or Neovim/Vim keeps old colors | Check `./install.sh theme` lists all eight generated files, rerun `theme set`, and confirm the shipped include or import line is unchanged |
 | An editor uses its default theme | Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium use static Nocturne Crimson dark files; confirm the component is selected and the config path is linked |
-| Existing shell rc settings disappeared | The starter rc file was backed up before Stow linked it; restore with `./install.sh restore`, or move personal settings into `.bashrc.local`, `.zshrc.local`, or `config.local.fish` |
+| Existing shell rc settings disappeared | Nocturne appends managed source and PATH blocks without deleting rc content; check that `./install.sh` selected the shell component and that a symlinked rc file was not skipped, then move personal settings into `.bashrc.local`, `.zshrc.local`, or `config.local.fish` |
 
 ## Credits
 

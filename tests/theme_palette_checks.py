@@ -70,7 +70,7 @@ def _validate_contrast(
 def validate_palette(
     profile: str, tokens_by_variant: dict[str, dict[str, str]], errors: list[str]
 ) -> None:
-    path = ROOT / "stow/noctalia/.config/noctalia/palettes" / f"{PROFILES[profile]}.json"
+    path = ROOT / "stow/noctalia/.config/nocturne/noctalia/palettes" / f"{PROFILES[profile]}.json"
     if not path.is_file():
         errors.append(f"missing Noctalia palette: {path.relative_to(ROOT)}")
         return
