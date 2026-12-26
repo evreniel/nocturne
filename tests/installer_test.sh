@@ -268,6 +268,11 @@ case " $* " in
     *" rev-parse --is-inside-work-tree "*)
         printf 'true\n'
         ;;
+    *" status --porcelain "*)
+        if [[ ${TEST_GIT_DIRTY:-0} == 1 ]]; then
+            printf ' M dirty-file\n'
+        fi
+        ;;
 esac
 exit 0
 EOF
@@ -391,6 +396,7 @@ run_installer() {
         "TEST_NOCTALIA_PALETTE=${TEST_NOCTALIA_PALETTE:-NocturneCrimson}"
         "TEST_NOCTALIA_RESOLVED=${TEST_NOCTALIA_RESOLVED:-dark}"
         "TEST_GIT_PULL_FAIL=${TEST_GIT_PULL_FAIL:-0}"
+        "TEST_GIT_DIRTY=${TEST_GIT_DIRTY:-0}"
         "SHELL=${TEST_SHELL:-}"
         "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
         "LC_ALL=C"
@@ -1450,6 +1456,10 @@ test_prune_rotation() {
     run_installer prune 0
     [[ $LAST_RC -ne 0 ]] || fail "prune 0 should fail"
     assert_contains "$LAST_OUT" "Backup retention must be a positive integer: 0"
+
+    run_installer prune 1234567
+    [[ $LAST_RC -ne 0 ]] || fail "prune with overlong retention should fail"
+    assert_contains "$LAST_OUT" "Backup retention must be a positive integer: 1234567"
 }
 
 test_restore_retention_and_ownership() {
@@ -1618,6 +1628,801 @@ EOF
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
 }
 
+test_restore_rejects_unsafe_snapshots() {
+    local backup_root="$T_HOME/.local/state/nocturne/backups"
+    local marker="$T_HOME/.config/nocturne/niri/config.kdl"
+    mkdir -p "$backup_root" "${marker%/*}"
+    printf 'current config\n' >"$marker"
+
+    run_installer restore ../outside
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject traversal snapshot names"
+    assert_contains "$LAST_OUT" "Backup snapshot must be a snapshot directory inside"
+
+    mkdir -p "$backup_root/target" "$T_HOME/elsewhere"
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\n' >"$backup_root/target/manifest.tsv"
+    ln -s "$backup_root/target" "$backup_root/linkedsnap"
+    run_installer restore linkedsnap
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject snapshot directory symlinks"
+    assert_contains "$LAST_OUT" "Backup snapshot must be a snapshot directory inside"
+
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\n' >"$T_HOME/elsewhere/manifest.tsv"
+    mkdir -p "$backup_root/linkedmanifest"
+    ln -s "$T_HOME/elsewhere/manifest.tsv" "$backup_root/linkedmanifest/manifest.tsv"
+    run_installer restore linkedmanifest
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject manifest symlinks"
+    assert_contains "$LAST_OUT" "Backup snapshot must be a snapshot directory inside"
+
+    mkdir -p "$backup_root/bad-tabs"
+    printf 'file\t.config/x\t-\textra\n' >"$backup_root/bad-tabs/manifest.tsv"
+    run_installer restore bad-tabs
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject manifest rows with extra fields"
+    assert_contains "$LAST_OUT" "Malformed entry in manifest"
+
+    mkdir -p "$backup_root/bad-path"
+    printf 'file\t../escape\t-\n' >"$backup_root/bad-path/manifest.tsv"
+    run_installer restore bad-path
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject manifest path traversal"
+    assert_contains "$LAST_OUT" "Invalid path in manifest: ../escape"
+
+    mkdir -p "$backup_root/bad-extra"
+    printf 'file\t.config/x\tnot-dash\n' >"$backup_root/bad-extra/manifest.tsv"
+    run_installer restore bad-extra
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject invalid extra fields"
+    assert_contains "$LAST_OUT" "Invalid extra field for file manifest entry"
+
+    mkdir -p "$backup_root/bad-type"
+    printf 'fifo\t.config/x\t-\n' >"$backup_root/bad-type/manifest.tsv"
+    run_installer restore bad-type
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject unknown manifest types"
+    assert_contains "$LAST_OUT" "Invalid entry type in manifest: fifo"
+
+    mkdir -p "$backup_root/bad-target"
+    printf 'symlink\t.config/nocturne/link\tbad\001target\n' >"$backup_root/bad-target/manifest.tsv"
+    run_installer restore bad-target
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject control characters in symlink targets"
+    assert_contains "$LAST_OUT" "Invalid symlink target in manifest entry: .config/nocturne/link"
+
+    mkdir -p "$backup_root/bad-kind/.config/nocturne/niri"
+    ln -s /etc/passwd "$backup_root/bad-kind/.config/nocturne/niri/config.kdl"
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\n' >"$backup_root/bad-kind/manifest.tsv"
+    run_installer restore bad-kind
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject manifest type mismatches"
+    assert_contains "$LAST_OUT" "Snapshot entry does not match its manifest type"
+
+    mkdir -p "$backup_root/bad-parent" "$T_HOME/outside-parent/nocturne/niri"
+    printf 'outside\n' >"$T_HOME/outside-parent/nocturne/niri/config.kdl"
+    ln -s "$T_HOME/outside-parent" "$backup_root/bad-parent/.config"
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\n' >"$backup_root/bad-parent/manifest.tsv"
+    run_installer restore bad-parent
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject symlinked snapshot parent components"
+    assert_contains "$LAST_OUT" "Snapshot entry does not match its manifest type"
+
+    mkdir -p "$backup_root/duplicate/.config/nocturne"
+    printf 'snapshot\n' >"$backup_root/duplicate/.config/nocturne/file"
+    printf 'file\t.config/nocturne/file\t-\nfile\t.config/nocturne/file\t-\n' >"$backup_root/duplicate/manifest.tsv"
+    run_installer restore duplicate
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject duplicate manifest paths"
+    assert_contains "$LAST_OUT" "Duplicate path in manifest: .config/nocturne/file"
+
+    mkdir -p "$backup_root/empty"
+    : >"$backup_root/empty/manifest.tsv"
+    run_installer restore empty
+    [[ $LAST_RC -ne 0 ]] || fail "restore should reject empty manifests"
+    assert_contains "$LAST_OUT" "Snapshot manifest is empty"
+
+    assert_eq "$(cat "$marker")" "current config" "current config after rejected restores"
+    local pre_restore
+    pre_restore=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '*-pre-restore*' | wc -l)
+    assert_eq "$pre_restore" 0 "no pre-restore snapshots after rejected restores"
+}
+
+test_restore_failure_rolls_back() {
+    local backup_root="$T_HOME/.local/state/nocturne/backups"
+    local snap="$backup_root/20260101-000001"
+    local niri="$T_HOME/.config/nocturne/niri/config.kdl"
+    local alacritty="$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    mkdir -p "${niri%/*}" "${alacritty%/*}" "$snap/.config/nocturne/niri" \
+        "$snap/.config/nocturne/alacritty"
+    printf 'current niri\n' >"$niri"
+    printf 'current alacritty\n' >"$alacritty"
+    printf 'snapshot niri\n' >"$snap/.config/nocturne/niri/config.kdl"
+    printf 'snapshot alacritty\n' >"$snap/.config/nocturne/alacritty/alacritty.toml"
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\nfile\t.config/nocturne/alacritty/alacritty.toml\t-\n' \
+        >"$snap/manifest.tsv"
+
+    cat >"$T_STUB/cp" <<'EOF'
+#!/usr/bin/env bash
+for arg in "$@"; do
+    case "$arg" in
+        */alacritty.toml)
+            printf 'simulated copy failure\n' >&2
+            exit 1
+            ;;
+    esac
+done
+exec /usr/bin/cp "$@"
+EOF
+    chmod +x "$T_STUB/cp"
+
+    run_installer restore 20260101-000001
+    [[ $LAST_RC -ne 0 ]] || fail "restore should fail when a copy fails"
+    assert_contains "$LAST_OUT" "Restore failed after 1 of 2 entries. Rolling back."
+    assert_contains "$(cat "$niri")" "current niri"
+    assert_contains "$(cat "$alacritty")" "current alacritty"
+    assert_contains "$(cat "$snap/.config/nocturne/niri/config.kdl")" "snapshot niri"
+    local pre_restore
+    pre_restore=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '*-pre-restore*' | wc -l)
+    assert_eq "$pre_restore" 0 "pre-restore snapshot after successful rollback"
+}
+
+test_backup_failure_handling() {
+    local home="$T_HOME/backup-home"
+    local state="$T_HOME/backup-state"
+    mkdir -p "$home/.config"
+    printf 'precious\n' >"$home/.config/one"
+    local out
+
+    if out=$(
+        exec 2>&1
+        export HOME="$home" XDG_STATE_HOME="$state" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$REPO_ROOT"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/backup.sh"
+        DRY_RUN=0
+        pending_reset
+        pending_add ".config/one" file
+        pending_add ".config/missing" file
+        backup_pending_conflicts
+    ); then
+        fail "backup should fail when a pending entry is missing"
+    fi
+    assert_contains "$out" "Could not move every conflicting entry; changes were reversed."
+    assert_contains "$(cat "$home/.config/one")" "precious"
+    local leftovers
+    leftovers=$(find "$state/nocturne/backups" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)
+    assert_eq "$leftovers" 0 "snapshot after reversed backup failure"
+
+    mkdir -p "$T_HOME/mv-stub"
+    cat >"$T_HOME/mv-stub/mv" <<'EOF'
+#!/usr/bin/env bash
+args=()
+for arg in "$@"; do
+    [[ $arg == -* ]] || args+=("$arg")
+done
+if ((${#args[@]} >= 2)) && [[ ${args[0]} == "$TEST_FAIL_MV_SRC"* && ${args[1]} == "$TEST_FAIL_MV_DEST"* ]]; then
+    exit 1
+fi
+exec /usr/bin/mv "$@"
+EOF
+    chmod +x "$T_HOME/mv-stub/mv"
+
+    if out=$(
+        exec 2>&1
+        export HOME="$home" XDG_STATE_HOME="$state" NOCTURNE_ROOT="$REPO_ROOT"
+        export PATH="$T_HOME/mv-stub:$SANDBOX_BIN"
+        export TEST_FAIL_MV_SRC="$state/nocturne/backups/"
+        export TEST_FAIL_MV_DEST="$home/.config/"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/backup.sh"
+        DRY_RUN=0
+        pending_reset
+        pending_add ".config/one" file
+        pending_add ".config/missing" file
+        backup_pending_conflicts
+    ); then
+        fail "backup should fail when reversal fails"
+    fi
+    assert_contains "$out" "Snapshot kept at"
+    local snap
+    snap=$(find "$state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    [[ -n $snap ]] || fail "expected retained snapshot after failed reversal"
+    assert_file "$snap/manifest.tsv"
+    assert_file "$snap/.config/one"
+    assert_contains "$(cat "$snap/.config/one")" "precious"
+    assert_absent "$home/.config/one"
+
+    local latest_root="$T_HOME/latest-state/nocturne/backups"
+    local name
+    for name in 20260101-000001 20260102-000001-pre-restore 20260103-000001-pre-restore-1; do
+        mkdir -p "$latest_root/$name"
+        : >"$latest_root/$name/manifest.tsv"
+    done
+    out=$(
+        export HOME="$home" XDG_STATE_HOME="$T_HOME/latest-state" PATH="$SANDBOX_BIN"
+        export NOCTURNE_ROOT="$REPO_ROOT"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/backup.sh"
+        backup_latest_normal
+    )
+    assert_eq "$out" "$latest_root/20260101-000001" "latest normal snapshot"
+}
+
+test_shell_block_hardening() {
+    local work="$T_HOME/blocks"
+    mkdir -p "$work"
+    local file out
+
+    file="$work/incomplete-apply"
+    printf 'keep\n# >>> nocturne path >>>\nstale\n' >"$file"
+    if out=$(
+        exec 2>&1
+        export HOME="$work" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/rc-block.sh"
+        rc_block_stage_apply "$file" $'# >>> nocturne path >>>\nblock\n# <<< nocturne path <<<' \
+            '# >>> nocturne path >>>' '# <<< nocturne path <<<'
+    ); then
+        fail "incomplete start marker should fail block apply"
+    fi
+    assert_contains "$out" "Incomplete Nocturne block markers in $file."
+    assert_eq "$(cat "$file")" $'keep\n# >>> nocturne path >>>\nstale' "file after incomplete apply"
+
+    file="$work/incomplete-remove"
+    printf 'keep\n# >>> nocturne path >>>\nstale\n' >"$file"
+    if out=$(
+        exec 2>&1
+        export HOME="$work" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/rc-block.sh"
+        rc_block_stage_remove "$file" '# >>> nocturne path >>>' '# <<< nocturne path <<<'
+    ); then
+        fail "incomplete start marker should fail block removal"
+    fi
+    assert_contains "$out" "Incomplete Nocturne block markers in $file."
+    assert_eq "$(cat "$file")" $'keep\n# >>> nocturne path >>>\nstale' "file after incomplete remove"
+
+    file="$work/unexpected-end"
+    printf 'keep\n# <<< nocturne path <<<\n' >"$file"
+    if out=$(
+        exec 2>&1
+        export HOME="$work" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/rc-block.sh"
+        rc_block_stage_apply "$file" $'# >>> nocturne path >>>\nblock\n# <<< nocturne path <<<' \
+            '# >>> nocturne path >>>' '# <<< nocturne path <<<'
+    ); then
+        fail "unexpected end marker should fail block apply"
+    fi
+    assert_contains "$out" "Unexpected Nocturne block end marker in $file."
+    assert_eq "$(cat "$file")" $'keep\n# <<< nocturne path <<<' "file after unexpected end"
+    local tmp_count
+    tmp_count=$(find "$work" -maxdepth 1 -name '.*.nocturne.*' | wc -l)
+    assert_eq "$tmp_count" 0 "rc block temporary files"
+
+    local shome="$T_HOME/state-home"
+    local sstate="$shome/.local/state/nocturne"
+    mkdir -p "$sstate"
+    local bashrc="$shome/.bashrc"
+    printf 'keep\n# >>> nocturne source >>>\n. x\n# <<< nocturne source <<<\n' >"$bashrc"
+    printf '.bashrc\t0\t-\n../escape\t0\t-\n' >"$sstate/source-blocks.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$shome" XDG_STATE_HOME="$shome/.local/state" PATH="$SANDBOX_BIN"
+        export NOCTURNE_ROOT="$REPO_ROOT"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/rc-block.sh"
+        source "$REPO_ROOT/lib/source-block.sh"
+        source "$REPO_ROOT/lib/source-block-cli.sh"
+        DRY_RUN=0
+        source_block_remove_all 0
+    ); then
+        fail "source block removal should reject traversal state entries"
+    fi
+    assert_contains "$out" "Invalid path in source block state: ../escape"
+    assert_contains "$(cat "$bashrc")" "# >>> nocturne source >>>"
+
+    printf 'keep\n# >>> nocturne path >>>\nexport PATH=x\n# <<< nocturne path <<<\n' >"$bashrc"
+    printf '.bashrc\t0\t-\n.local/bin/nocturne\t0\t-\n' >"$sstate/path-blocks.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$shome" XDG_STATE_HOME="$shome/.local/state" PATH="$SANDBOX_BIN"
+        export NOCTURNE_ROOT="$REPO_ROOT"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/rc-block.sh"
+        source "$REPO_ROOT/lib/path-block.sh"
+        source "$REPO_ROOT/lib/path-block-remove.sh"
+        source "$REPO_ROOT/lib/path-block-cli.sh"
+        DRY_RUN=0
+        path_block_remove_all 0
+    ); then
+        fail "PATH block removal should reject unexpected state targets"
+    fi
+    assert_contains "$out" "Unexpected target in PATH block state: .local/bin/nocturne"
+    assert_contains "$(cat "$bashrc")" "# >>> nocturne path >>>"
+}
+
+test_catalog_components_integration_validation() {
+    local root out
+    root="$T_HOME/catalog-invalid"
+    mkdir -p "$root/data/catalog"
+    printf 'g\tGroup\tDescription\n' >"$root/data/catalog/groups.tsv"
+    printf 'pkg\tofficial\tg\tDesc\textra\n' >"$root/data/catalog/packages.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ); then
+        fail "catalog should reject rows with extra fields"
+    fi
+    assert_contains "$out" "Invalid catalog package line"
+
+    printf '../pkg\tofficial\tg\tDesc\n' >"$root/data/catalog/packages.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ); then
+        fail "catalog should reject invalid package names"
+    fi
+    assert_contains "$out" "Invalid catalog package line"
+
+    printf '../g\tGroup\tDescription\n' >"$root/data/catalog/groups.tsv"
+    printf 'pkg\tofficial\tg\tDesc\n' >"$root/data/catalog/packages.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/catalog.sh"
+        catalog_load
+    ); then
+        fail "catalog should reject invalid group names"
+    fi
+    assert_contains "$out" "Invalid catalog group line"
+
+    root="$T_HOME/components-invalid"
+    mkdir -p "$root/data/catalog" "$root/stow" "$T_HOME/component-real/niri"
+    printf 'niri\tcore\tNiri\t../escape\t-\t-\n' >"$root/data/catalog/components.tsv"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/components.sh"
+        components_load
+    ); then
+        fail "components should reject unsafe directories"
+    fi
+    assert_contains "$out" "Invalid component catalog line"
+
+    printf 'niri\tcore\tNiri\tniri\t-\t-\n' >"$root/data/catalog/components.tsv"
+    ln -s "$T_HOME/component-real/niri" "$root/stow/niri"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/components.sh"
+        components_load
+        SELECTED_PACKAGES=()
+        if component_available niri; then exit 0; fi
+        printf '%s\n' "$COMPONENT_AVAIL_REASON"
+        exit 1
+    ); then
+        fail "component_available should reject symlinked stow directories"
+    fi
+    assert_contains "$out" "config files are not shipped yet"
+
+    root="$T_HOME/integration-invalid"
+    mkdir -p "$root/stow/niri/.config/nocturne/niri" "$root/data/integration"
+    printf 'config\n' >"$root/stow/niri/.config/nocturne/niri/config.kdl"
+    printf 'wrapper\n' >"$root/data/integration/wrapper.sh"
+    printf 'outside\n' >"$T_HOME/outside-asset"
+    ln -s "$T_HOME/outside-asset" "$root/data/integration/escape.conf"
+    local links="$root/data/integration/links.tsv"
+
+    printf 'niri\t.config/systemd/user/x.conf\n' >"$links"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/managed.sh"
+        DOTFILES_PACKAGES=(niri)
+        load_managed_paths
+    ); then
+        fail "integration map should reject malformed rows"
+    fi
+    assert_contains "$out" "Malformed integration map row"
+
+    printf 'niri\t../escape\tdata/integration/wrapper.sh\n' >"$links"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/managed.sh"
+        DOTFILES_PACKAGES=(niri)
+        load_managed_paths
+    ); then
+        fail "integration map should reject traversal targets"
+    fi
+    assert_contains "$out" "Invalid integration path: ../escape"
+
+    printf 'niri\t.config/x\t../../outside\n' >"$links"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/managed.sh"
+        DOTFILES_PACKAGES=(niri)
+        load_managed_paths
+    ); then
+        fail "integration map should reject traversal assets"
+    fi
+    assert_contains "$out" "Invalid integration asset path: ../../outside"
+
+    printf 'niri\t.config/x\tdata/integration/escape.conf\n' >"$links"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/managed.sh"
+        DOTFILES_PACKAGES=(niri)
+        load_managed_paths
+    ); then
+        fail "integration map should reject assets escaping the repository"
+    fi
+    assert_contains "$out" "Integration asset escapes repository: data/integration/escape.conf"
+
+    printf 'niri\t.config/x\tdata/integration/wrapper.sh\nniri\t.config/x\tdata/integration/wrapper.sh\n' >"$links"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/managed.sh"
+        DOTFILES_PACKAGES=(niri)
+        load_managed_paths
+    ); then
+        fail "integration map should reject duplicate managed paths"
+    fi
+    assert_contains "$out" "Duplicate managed path in integration map: .config/x"
+
+    root="$T_HOME/legacy-root"
+    local lhome="$T_HOME/legacy-home"
+    mkdir -p "$root/data/integration" "$root/stow/niri/.config/niri" "$lhome/.config/niri"
+    printf 'fixture\n' >"$root/stow/niri/.config/niri/config.kdl"
+    ln -s "$root/stow/niri/.config/niri/config.kdl" "$lhome/.config/niri/config.kdl"
+    printf 'niri\t.config/niri/config.kdl\nbad row\n' >"$root/data/integration/legacy.tsv"
+    if out=$(
+        exec 2>&1
+        # shellcheck disable=SC2030 # Subshell-local override for the validation run.
+        export HOME="$lhome" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/legacy.sh"
+        DRY_RUN=0
+        legacy_migrate
+    ); then
+        fail "legacy map should reject malformed rows"
+    fi
+    assert_contains "$out" "Malformed legacy map row"
+    [[ -L $lhome/.config/niri/config.kdl ]] || fail "legacy link should remain when the map is malformed"
+
+    printf 'niri\t.config/niri/config.kdl\n' >"$root/data/integration/legacy.tsv"
+    if ! out=$(
+        exec 2>&1
+        # shellcheck disable=SC2030 # Subshell-local override for the validation run.
+        export HOME="$lhome" PATH="$SANDBOX_BIN" NOCTURNE_ROOT="$root"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/legacy.sh"
+        DRY_RUN=0
+        legacy_migrate
+    ); then
+        fail "valid legacy map should migrate: $out"
+    fi
+    [[ ! -L $lhome/.config/niri/config.kdl ]] || fail "valid legacy link should be removed"
+
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN"
+        # shellcheck disable=SC2030 # Subshell-local override for the validation run.
+        DRY_RUN=2
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/cli-args.sh"
+    ); then
+        fail "cli-args should reject invalid DRY_RUN"
+    fi
+    assert_contains "$out" "DRY_RUN must be 0 or 1: 2"
+
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN"
+        SKIP_PACKAGES=yes
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/cli-args.sh"
+    ); then
+        fail "cli-args should reject invalid SKIP_PACKAGES"
+    fi
+    assert_contains "$out" "SKIP_PACKAGES must be 0 or 1: yes"
+
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN"
+        XDG_STATE_HOME="relative/state"
+        source "$REPO_ROOT/lib/common.sh"
+    ); then
+        fail "common should reject relative XDG_STATE_HOME"
+    fi
+    assert_contains "$out" "XDG_STATE_HOME must be an absolute path: relative/state"
+
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/val-home" PATH="$SANDBOX_BIN"
+        XDG_STATE_HOME="/tmp/../state"
+        source "$REPO_ROOT/lib/common.sh"
+    ); then
+        fail "common should reject dot segments in XDG_STATE_HOME"
+    fi
+    assert_contains "$out" "XDG_STATE_HOME must not contain dot path segments: /tmp/../state"
+}
+
+test_profiles_and_theme_hardening() {
+    export TEST_FONTS=1
+    local prof_home="$T_HOME/profile-home"
+    local prof_file="$prof_home/.config/nocturne/install.conf"
+    mkdir -p "${prof_file%/*}"
+    local rc out
+
+    profile_probe_rc() {
+        local name=$1
+        (
+            export HOME="$prof_home" PATH="$SANDBOX_BIN"
+            source "$REPO_ROOT/lib/common.sh"
+            source "$REPO_ROOT/lib/profiles.sh"
+            profile_read "$name"
+        ) >/dev/null 2>&1
+    }
+
+    printf '[profile crlf]\r\npackages=kitty\r\ncomponents=core\r\naur_helper=yay\r\nbackup_retention=5\r\n' >"$prof_file"
+    rc=0
+    profile_probe_rc crlf || rc=$?
+    assert_eq "$rc" 0 "valid CRLF profile"
+
+    printf '[profile p]\npackages=kitty\npackages=vim\n' >"$prof_file"
+    rc=0
+    profile_probe_rc p || rc=$?
+    assert_eq "$rc" 2 "duplicate profile key"
+
+    printf '[profile p]\naur_helper=sh\n' >"$prof_file"
+    rc=0
+    profile_probe_rc p || rc=$?
+    assert_eq "$rc" 2 "unsupported profile AUR helper"
+
+    printf '[profile p]\nbackup_retention=0\n' >"$prof_file"
+    rc=0
+    profile_probe_rc p || rc=$?
+    assert_eq "$rc" 2 "invalid profile retention"
+
+    printf '[profile p]\npackages=kitty\n[profile p]\npackages=vim\n' >"$prof_file"
+    rc=0
+    profile_probe_rc p || rc=$?
+    assert_eq "$rc" 2 "duplicate profile header"
+
+    printf '[profile p]\nnot-a-pair\n' >"$prof_file"
+    rc=0
+    profile_probe_rc p || rc=$?
+    assert_eq "$rc" 2 "malformed profile line"
+
+    printf '[profile crlf]\r\npackages=kitty\r\ncomponents=core\r\naur_helper=yay\r\nbackup_retention=5\r\n' >"$prof_file"
+    if ! out=$(
+        exec 2>&1
+        export HOME="$prof_home" NOCTURNE_ROOT="$REPO_ROOT" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/catalog.sh"
+        source "$REPO_ROOT/lib/selection.sh"
+        source "$REPO_ROOT/lib/selection-components.sh"
+        source "$REPO_ROOT/lib/selection-query.sh"
+        source "$REPO_ROOT/lib/profiles.sh"
+        DRY_RUN=0
+        SELECTED_PACKAGES=(kitty)
+        SELECTED_COMPONENTS=(niri)
+        AUR_HELPER=yay
+        BACKUP_RETENTION=5
+        profile_save fresh
+    ); then
+        fail "profile save should succeed: $out"
+    fi
+    if grep -q $'\r' "$prof_file"; then
+        fail "profile rewrite should strip CR characters"
+    fi
+    assert_contains "$(cat "$prof_file")" "[profile crlf]"
+    assert_contains "$(cat "$prof_file")" "[profile fresh]"
+    assert_contains "$(cat "$prof_file")" "packages=kitty"
+
+    local cli_profiles="$T_HOME/.config/nocturne/install.conf"
+    mkdir -p "${cli_profiles%/*}"
+    printf '[profile good]\npackages=kitty\ncomponents=core\naur_helper=paru\nbackup_retention=5\n[profile bad name]\n' \
+        >"$cli_profiles"
+    run_installer profile list
+    assert_eq "$LAST_RC" 0 "profile list exit code"
+    assert_contains "$LAST_OUT" "good"
+    [[ $LAST_OUT != *"bad name"* ]] || fail "profile list should ignore invalid profile names"
+
+    run_installer profile show ../evil
+    [[ $LAST_RC -ne 0 ]] || fail "profile show should reject unsafe profile names"
+    assert_contains "$LAST_OUT" "Invalid profile name"
+
+    local theme_home="$T_HOME/theme-home"
+    mkdir -p "$theme_home"
+    if out=$(
+        exec 2>&1
+        # shellcheck disable=SC2030 # Subshell-local override for the validation run.
+        export HOME="$theme_home" NOCTURNE_ROOT="$REPO_ROOT" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/theme-core.sh"
+        source "$REPO_ROOT/lib/theme-state.sh"
+        source "$REPO_ROOT/lib/theme-render-terminals.sh"
+        source "$REPO_ROOT/lib/theme-render-editors.sh"
+        source "$REPO_ROOT/lib/theme-render.sh"
+        DRY_RUN=0
+        theme_write_state_files nocturne-crimson dark light
+    ); then
+        fail "theme_write_state_files should reject mismatched resolved modes"
+    fi
+    assert_contains "$out" "Invalid theme selection"
+    assert_absent "$theme_home/.local/state/nocturne/theme"
+
+    local tok="$T_HOME/dup.theme"
+    printf 'primary=#112233\nprimary=#445566\n' >"$tok"
+    if out=$(
+        exec 2>&1
+        export HOME="$theme_home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/theme-core.sh"
+        source "$REPO_ROOT/lib/theme-state.sh"
+        theme_load_tokens "$tok"
+    ); then
+        fail "theme token loader should reject duplicate tokens"
+    fi
+    assert_contains "$out" "Duplicate theme token primary"
+
+    printf 'primary=#112233\n' >"$T_HOME/token-real"
+    ln -s "$T_HOME/token-real" "$T_HOME/token-link"
+    if out=$(
+        exec 2>&1
+        export HOME="$theme_home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/theme-core.sh"
+        source "$REPO_ROOT/lib/theme-state.sh"
+        theme_load_tokens "$T_HOME/token-link"
+    ); then
+        fail "theme token loader should reject symlinked token files"
+    fi
+    assert_contains "$out" "Theme tokens not found: $T_HOME/token-link"
+
+    local dup_state="$T_HOME/dup.state"
+    printf 'profile=nocturne-crimson\nprofile=nocturne-crimson\nmode=dark\n' >"$dup_state"
+    local state_rc=0
+    (
+        export HOME="$theme_home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/theme-core.sh"
+        source "$REPO_ROOT/lib/theme-state.sh"
+        THEME_STATE_FILE="$dup_state"
+        theme_read_state
+    ) >/dev/null 2>&1 || state_rc=$?
+    assert_eq "$state_rc" 2 "duplicate theme state keys"
+
+    mkdir -p "$T_HOME/.local" "$T_HOME/theme-external"
+    ln -s "$T_HOME/theme-external" "$T_HOME/.local/state"
+    run_installer theme set nocturne-crimson dark
+    [[ $LAST_RC -ne 0 ]] || fail "theme set should reject a symlinked state parent"
+    assert_contains "$LAST_OUT" "Theme state path contains a symlink"
+    assert_absent "$T_HOME/theme-external/nocturne"
+    rm -- "$T_HOME/.local/state"
+
+    mkdir -p "$T_HOME/.local/state/nocturne/theme"
+    printf 'secret\n' >"$T_HOME/external-state"
+    ln -s "$T_HOME/external-state" "$T_HOME/.local/state/nocturne/theme/state"
+    run_installer theme show
+    assert_eq "$LAST_RC" 0 "theme show with symlinked state"
+    assert_contains "$LAST_OUT" "Theme state is invalid"
+    [[ $LAST_OUT != *secret* ]] || fail "theme show should not read symlinked state"
+
+    run_installer theme mode dark
+    assert_eq "$LAST_RC" 0 "theme mode replacing symlinked state"
+    assert_contains "$LAST_OUT" "Ignoring invalid theme state"
+    [[ ! -L $T_HOME/.local/state/nocturne/theme/state ]] || fail "theme state symlink should be replaced"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/state")" "profile=nocturne-crimson"
+    assert_contains "$(cat "$T_HOME/external-state")" "secret"
+}
+
+test_wizard_and_aur_hardening() {
+    export TEST_FONTS=1
+    local out
+    local pick_log="$T_PACMAN/wizard-picks.log"
+
+    out=$(
+        export HOME="$T_HOME/wizard-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/wizard.sh"
+        source "$REPO_ROOT/lib/wizard-search.sh"
+        wizard_parse_picks "4-99,2-3" 5
+    )
+    assert_eq "$out" $'4\n5\n2\n3' "clamped wizard range picks"
+
+    out=$(
+        exec 2>"$pick_log"
+        export HOME="$T_HOME/wizard-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/wizard.sh"
+        source "$REPO_ROOT/lib/wizard-search.sh"
+        wizard_parse_picks "3-1,abc,1234567" 5
+    ) || true
+    assert_eq "$out" "" "invalid wizard picks output"
+    assert_contains "$(cat "$pick_log")" "Ignoring invalid selection: 3-1"
+    assert_contains "$(cat "$pick_log")" "Ignoring invalid selection: abc"
+    assert_contains "$(cat "$pick_log")" "Ignoring invalid selection: 1234567"
+
+    out=$(
+        export HOME="$T_HOME/wizard-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/wizard.sh"
+        wizard_parse_number 42
+    )
+    assert_eq "$out" "42" "wizard parse number"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/wizard-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/wizard.sh"
+        wizard_parse_number 1000000
+    ); then
+        fail "wizard_parse_number should reject more than six digits"
+    fi
+
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/aur-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/aur.sh"
+        aur_bootstrap_helper sh
+    ); then
+        fail "aur_bootstrap_helper should reject unsupported helpers"
+    fi
+    assert_contains "$out" "Unsupported AUR helper: sh"
+
+    run_installer --aur-helper sh --dry-run
+    [[ $LAST_RC -ne 0 ]] || fail "CLI should reject unsupported AUR helpers"
+    assert_contains "$LAST_OUT" "Unknown AUR helper: sh"
+}
+
+test_wrapper_recursion_and_relative_path() {
+    local selfbin="$T_HOME/selfbin"
+    mkdir -p "$selfbin"
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$selfbin/alacritty"
+    cat >"$T_STUB/alacritty" <<'EOF'
+#!/usr/bin/env bash
+printf 'stub args=%s\n' "$*"
+EOF
+    chmod +x "$T_STUB/alacritty"
+
+    local out
+    out=$(env -i HOME="$T_HOME" PATH="$selfbin:$T_STUB:$SANDBOX_BIN" \
+        "$selfbin/alacritty" --version)
+    assert_contains "$out" "stub args=--config-file $T_HOME/.config/nocturne/alacritty/alacritty.toml --version"
+
+    mkdir -p "$T_HOME/selfbin2" "$T_HOME/work/bin"
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/selfbin2/alacritty"
+    cat >"$T_HOME/work/bin/alacritty" <<'EOF'
+#!/usr/bin/env bash
+printf 'relative args=%s\n' "$*"
+EOF
+    chmod +x "$T_HOME/work/bin/alacritty"
+    out=$(
+        cd "$T_HOME/work"
+        env -i HOME="$T_HOME" PATH="bin:$T_STUB:$SANDBOX_BIN" \
+            "$T_HOME/selfbin2/alacritty" --version
+    )
+    assert_contains "$out" "relative args=--config-file $T_HOME/.config/nocturne/alacritty/alacritty.toml --version"
+}
+
+test_update_rejects_dirty_tree() {
+    TEST_GIT_DIRTY=1 run_installer --dry-run update
+    [[ $LAST_RC -ne 0 ]] || fail "update should reject a dirty worktree"
+    assert_contains "$LAST_OUT" "Repository has uncommitted changes."
+    [[ ! -s $T_PACMAN/git.log ]] || ! grep -q 'pull --ff-only' "$T_PACMAN/git.log" ||
+        fail "update should not pull from a dirty worktree"
+}
+
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
@@ -1655,6 +2460,15 @@ run_test "non-TTY fallback and wizard EOF" test_non_tty_fallback_and_wizard_eof
 run_test "PATH blocks and uninstall ownership" test_path_blocks_and_uninstall_ownership
 run_test "prune rotation safety" test_prune_rotation
 run_test "restore retention and ownership" test_restore_retention_and_ownership
+run_test "restore rejects unsafe snapshots" test_restore_rejects_unsafe_snapshots
+run_test "restore failure rolls back" test_restore_failure_rolls_back
+run_test "backup failure retention and latest snapshot" test_backup_failure_handling
+run_test "shell block and state hardening" test_shell_block_hardening
+run_test "catalog, component, integration, legacy validation" test_catalog_components_integration_validation
+run_test "profile and theme hardening" test_profiles_and_theme_hardening
+run_test "wizard and AUR hardening" test_wizard_and_aur_hardening
+run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relative_path
+run_test "update rejects dirty worktree" test_update_rejects_dirty_tree
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"
 if ((FAILED > 0)); then

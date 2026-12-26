@@ -44,7 +44,7 @@ wizard_select_components() {
     wizard_read_line "Select components (numbers/IDs, comma-separated, 'all', 'core', 'none'; blank = all available): " "all"
     SELECTED_COMPONENTS=()
 
-    local choice=$WIZARD_REPLY token i id
+    local choice=$WIZARD_REPLY token i id number
     local -a tokens=()
     IFS=',' read -r -a tokens <<<"$choice"
     for token in "${tokens[@]}"; do
@@ -66,11 +66,11 @@ wizard_select_components() {
                 SELECTED_COMPONENTS=()
                 ;;
             *)
-                if [[ $token =~ ^[0-9]+$ ]]; then
-                    if ((token < 1 || token > ${#COMPONENT_IDS[@]})); then
+                if number=$(wizard_parse_number "$token"); then
+                    if ((number < 1 || number > ${#COMPONENT_IDS[@]})); then
                         warn "Unknown component number: $token"
                     else
-                        wizard_add_component_checked "${COMPONENT_IDS[$((token - 1))]}"
+                        wizard_add_component_checked "${COMPONENT_IDS[$((number - 1))]}"
                     fi
                 else
                     wizard_add_component_checked "$token"

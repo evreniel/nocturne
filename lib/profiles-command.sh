@@ -14,6 +14,7 @@ profile_list() {
             line=${line%$'\r'}
             if [[ $line =~ ^\[profile\ ([^]]+)\]$ ]]; then
                 name=${BASH_REMATCH[1]}
+                profile_valid_name "$name" || continue
                 count=$((count + 1))
                 info "$name"
             fi
@@ -24,6 +25,7 @@ profile_list() {
 
 profile_show() {
     local name=$1
+    profile_valid_name "$name" || die "Invalid profile name: $name"
     profile_read "$name" || die "Install profile not found: $name"
     section "Install Profile: $name"
     info "Packages: ${PROFILE_PACKAGES_CSV:-none}"

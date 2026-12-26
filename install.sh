@@ -7,7 +7,7 @@ export NOCTURNE_ROOT
 
 for module in \
     common catalog catalog-query catalog-cli components managed legacy packages packages-install aur backup prune \
-    conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore \
+    conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore rc-block \
     path-block-targets path-block path-block-remove path-block-cli source-block source-block-cli selection \
     selection-components selection-query profiles profiles-command summary \
     wizard wizard-packages wizard-search wizard-components wizard-aur \

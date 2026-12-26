@@ -14,7 +14,7 @@ WIZARD_PROFILE_SAVE=""
 
 wizard_parse_number() {
     local token=$1
-    [[ $token =~ ^[0-9]+$ ]] || return 1
+    [[ $token =~ ^[0-9]{1,6}$ ]] || return 1
     printf '%d\n' "$((10#$token))"
 }
 
@@ -56,7 +56,7 @@ wizard_maybe_load_profile() {
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         if [[ $line =~ ^\[profile\ ([^]]+)\]$ ]]; then
-            names+=("${BASH_REMATCH[1]}")
+            profile_valid_name "${BASH_REMATCH[1]}" && names+=("${BASH_REMATCH[1]}")
         fi
     done <"$PROFILES_FILE"
     ((${#names[@]} > 0)) || return 0

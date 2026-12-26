@@ -13,7 +13,7 @@ prune_backups() {
     local -a snaps=()
     local total cutoff i snap
 
-    [[ $keep =~ ^[1-9][0-9]*$ ]] || {
+    valid_retention "$keep" || {
         err "Backup retention must be a positive integer: $keep"
         return 1
     }
@@ -24,11 +24,15 @@ prune_backups() {
 
     for ((i = 0; i < cutoff; i++)); do
         snap=${snaps[$i]}
-        if ((${#protected[@]} > 0)) && array_contains "$snap" "${protected[@]}"; then
-            continue
+        if ((${#protected[@]} > 0)); then
+            local skip=0 protected_snap
+            for protected_snap in "${protected[@]}"; do
+                [[ $snap == "$protected_snap" ]] && skip=1 && break
+            done
+            ((skip)) && continue
         fi
         [[ -n $snap && $snap == "$BACKUP_ROOT"/* ]] || continue
-        [[ -d $snap && -f $snap/manifest.tsv ]] || continue
+        [[ -d $snap && ! -L $snap && -f $snap/manifest.tsv && ! -L $snap/manifest.tsv ]] || continue
         if ((DRY_RUN)); then
             info "[dry-run] prune backup snapshot $snap"
         else

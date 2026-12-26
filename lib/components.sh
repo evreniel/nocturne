@@ -30,8 +30,14 @@ components_load() {
         line=${line%$'\r'}
         [[ -z $line || $line == \#* ]] && continue
         local id group label dir pkg cmd
+        if ! valid_tab_fields "$line" 6; then
+            err "Invalid component catalog line: $line"
+            return 1
+        fi
         IFS=$'\t' read -r id group label dir pkg cmd <<<"$line"
-        if [[ -z $id || -z $group || -z $label || -z $dir || -z $pkg || -z $cmd ]]; then
+        if [[ -z $label ]] || ! valid_name_token "$id" ||
+            ! valid_name_token "$group" || ! valid_name_token "$dir" ||
+            ! valid_name_or_dash "$pkg" || ! valid_name_or_dash "$cmd"; then
             err "Invalid component catalog line: $line"
             return 1
         fi
@@ -88,7 +94,7 @@ component_available() {
     pkg=${COMPONENT_PACKAGES[$((index - 1))]}
     cmd=${COMPONENT_COMMANDS[$((index - 1))]}
 
-    if [[ ! -d "$NOCTURNE_ROOT/stow/$dir" ]]; then
+    if [[ ! -d "$NOCTURNE_ROOT/stow/$dir" || -L "$NOCTURNE_ROOT/stow/$dir" ]]; then
         COMPONENT_AVAIL_REASON="config files are not shipped yet"
         return 1
     fi

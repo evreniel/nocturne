@@ -89,6 +89,10 @@ theme_write_state_files() {
         niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors
         foot-colors.ini wezterm-colors.lua nvim.lua vim.vim
     )
+    if ! theme_selection_valid "$profile" "$mode" "$resolved"; then
+        err "Invalid theme selection: profile=$profile mode=$mode resolved=$resolved"
+        return 1
+    fi
     if ((DRY_RUN)); then
         info "[dry-run] write $THEME_STATE_FILE ($profile, mode $mode, resolved $resolved)"
         info "[dry-run] generate ${#files[@]} theme files under $THEME_STATE_DIR"
@@ -98,9 +102,17 @@ theme_write_state_files() {
     local tokens="$NOCTURNE_ROOT/data/themes/$profile/$resolved.theme"
     theme_load_tokens "$tokens" || return 1
 
+    theme_state_dir_safe || return 1
     mkdir -p -- "$THEME_STATE_DIR" || return 1
-    local tmp
-    tmp=$(mktemp -d "$THEME_STATE_DIR/.render.XXXXXX") || return 1
+    [[ -d $THEME_STATE_DIR && ! -L $THEME_STATE_DIR ]] || return 1
+    local file tmp
+    for file in "${files[@]}" state; do
+        [[ ! -d $THEME_STATE_DIR/$file ]] || {
+            err "Theme output path is a directory: $THEME_STATE_DIR/$file"
+            return 1
+        }
+    done
+    tmp=$(mktemp -d -- "$THEME_STATE_DIR/.render.XXXXXX") || return 1
     if ! theme_render_all "$tmp" "$profile" "$resolved" ||
         ! printf 'profile=%s\nmode=%s\nresolved=%s\n' "$profile" "$mode" "$resolved" >"$tmp/state"; then
         rm -rf -- "$tmp"
@@ -121,14 +133,13 @@ theme_write_state_files() {
         rm -rf -- "$tmp"
         return 1
     fi
-    local file
     for file in "${files[@]}"; do
-        if ! mv -f -- "$tmp/$file" "$THEME_STATE_DIR/$file"; then
+        if ! mv -fT -- "$tmp/$file" "$THEME_STATE_DIR/$file"; then
             rm -rf -- "$tmp"
             return 1
         fi
     done
-    if ! mv -f -- "$tmp/state" "$THEME_STATE_FILE"; then
+    if ! mv -fT -- "$tmp/state" "$THEME_STATE_FILE"; then
         rm -rf -- "$tmp"
         return 1
     fi

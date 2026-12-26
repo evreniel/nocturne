@@ -12,22 +12,30 @@ theme_read_state() {
     THEME_STATE_PROFILE=$THEME_DEFAULT_PROFILE
     THEME_STATE_MODE=$THEME_DEFAULT_MODE
     THEME_STATE_RESOLVED=dark
-    [[ -f $THEME_STATE_FILE ]] || return 1
+    [[ -e $THEME_STATE_FILE || -L $THEME_STATE_FILE ]] || return 1
+    [[ -f $THEME_STATE_FILE && -r $THEME_STATE_FILE && ! -L $THEME_STATE_FILE ]] || return 2
 
-    local key value profile="" mode="" resolved="" seen_profile=0 seen_mode=0
+    local key value profile="" mode="" resolved="" seen_profile=0 seen_mode=0 seen_resolved=0
     while IFS='=' read -r key value || [[ -n ${key:-} ]]; do
         key=${key%$'\r'}
+        value=${value%$'\r'}
         case "$key" in
             ""|\#*) continue ;;
             profile)
+                ((seen_profile == 0)) || return 2
                 profile=$value
                 seen_profile=1
                 ;;
             mode)
+                ((seen_mode == 0)) || return 2
                 mode=$value
                 seen_mode=1
                 ;;
-            resolved) resolved=$value ;;
+            resolved)
+                ((seen_resolved == 0)) || return 2
+                resolved=$value
+                seen_resolved=1
+                ;;
             *) return 2 ;;
         esac
     done <"$THEME_STATE_FILE"
@@ -62,7 +70,7 @@ theme_read_state() {
 theme_load_tokens() {
     local file=$1 key value token
     THEME_TOKENS=()
-    [[ -r $file ]] || {
+    [[ -f $file && -r $file && ! -L $file ]] || {
         err "Theme tokens not found: $file"
         return 1
     }
@@ -71,8 +79,16 @@ theme_load_tokens() {
         key=${key%$'\r'}
         value=${value%$'\r'}
         [[ -z $key || $key == \#* ]] && continue
+        if [[ ! $key =~ ^[a-z][a-z0-9_]*$ ]]; then
+            err "Invalid theme token name in $file: $key"
+            return 1
+        fi
         if [[ ! $value =~ ^#[0-9A-Fa-f]{6}$ ]]; then
             err "Invalid color for theme token $key in $file: $value"
+            return 1
+        fi
+        if [[ -n ${THEME_TOKENS[$key]:-} ]]; then
+            err "Duplicate theme token $key in $file"
             return 1
         fi
         THEME_TOKENS["$key"]=${value^^}

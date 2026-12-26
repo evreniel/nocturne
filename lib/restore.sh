@@ -7,19 +7,26 @@ fi
 NOCTURNE_RESTORE_LOADED=1
 
 resolve_snapshot() {
-    local requested=${1:-}
-    local candidate latest=""
+    local requested=${1:-} candidate latest="" root_real candidate_real rel
     if [[ -n $requested ]]; then
-        if [[ -d $requested && -f $requested/manifest.tsv ]]; then
-            printf '%s\n' "$requested"
-            return 0
+        if [[ $requested == */* ]]; then
+            candidate=$requested
+        else
+            valid_name_token "$requested" || die "Invalid backup snapshot name: $requested"
+            candidate="$BACKUP_ROOT/$requested"
         fi
-        candidate="$BACKUP_ROOT/$requested"
-        if [[ -d $candidate && -f $candidate/manifest.tsv ]]; then
-            printf '%s\n' "$candidate"
-            return 0
+        [[ -d $BACKUP_ROOT && ! -L $BACKUP_ROOT ]] || die "Backup snapshot not found: $requested"
+        root_real=$(readlink -f -- "$BACKUP_ROOT") || die "Cannot resolve $BACKUP_ROOT"
+        candidate_real=$(readlink -f -- "$candidate" 2>/dev/null) ||
+            die "Backup snapshot not found: $requested"
+        rel=${candidate_real#"$root_real"/}
+        if [[ $candidate_real != "$root_real"/* || -z $rel || $rel == */* ||
+            -L $candidate || ! -d $candidate || ! -f $candidate/manifest.tsv ||
+            -L $candidate/manifest.tsv ]]; then
+            die "Backup snapshot must be a snapshot directory inside $BACKUP_ROOT: $requested"
         fi
-        die "Backup snapshot not found: $requested"
+        printf '%s\n' "$BACKUP_ROOT/$rel"
+        return 0
     fi
     if latest=$(backup_latest_normal); then
         printf '%s\n' "$latest"
@@ -81,12 +88,12 @@ restore_dotfiles() {
         print_conflict_summary
         pre_snap=$(next_snapshot_path "-pre-restore") || die "Could not prepare a pre-restore backup."
         if ! write_pending_manifest "$pre_snap"; then
-            rm -rf -- "$pre_snap"
+            rm -f -- "$pre_snap/manifest.tsv" 2>/dev/null || true
+            rmdir -- "$pre_snap" 2>/dev/null || true
             die "Could not write the pre-restore manifest."
         fi
         if ! move_pending_entries "$pre_snap"; then
-            rm -rf -- "$pre_snap"
-            die "Could not move current files into the pre-restore backup."
+            die "Could not move current files into the pre-restore backup. Snapshot kept at $pre_snap"
         fi
         ok "Current files backed up to $pre_snap"
     fi
@@ -96,7 +103,7 @@ restore_dotfiles() {
         source="$snap/$rel"
         dest="$HOME/$rel"
         mkdir -p -- "$(dirname -- "$dest")" || break
-        cp -a -- "$source" "$dest" || break
+        cp -aT -- "$source" "$dest" || break
         copied=$((copied + 1))
     done
 
@@ -110,8 +117,11 @@ restore_dotfiles() {
         prune_empty_dirs
         if [[ -n $pre_snap ]]; then
             if move_pending_entries_back "$pre_snap" "${#PENDING_RELS[@]}"; then
-                rm -rf -- "$pre_snap"
-                info "Current files restored from pre-restore backup."
+                if snapshot_cleanup_empty "$pre_snap"; then
+                    info "Current files restored from pre-restore backup."
+                else
+                    err "Current files restored. Pre-restore backup kept at $pre_snap"
+                fi
             else
                 err "Could not restore current files. Pre-restore backup kept at $pre_snap"
             fi

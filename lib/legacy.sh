@@ -54,13 +54,27 @@ legacy_remove_cli() {
 legacy_migrate() {
     LEGACY_REMOVED=0
     local file="$NOCTURNE_ROOT/data/integration/legacy.tsv"
-    local component rel prefix i removed
-    local -a split=()
+    local line component rel prefix i removed index
+    local -a split=() components=() rels=()
     [[ -r $file ]] || return 0
 
-    while IFS=$'\t' read -r component rel || [[ -n ${component:-} ]]; do
-        [[ -z ${component:-} || $component == \#* ]] && continue
-        rel=${rel%$'\r'}
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        [[ -z $line || $line == \#* ]] && continue
+        valid_tab_fields "$line" 2 ||
+            { err "Malformed legacy map row: $line"; return 1; }
+        IFS=$'\t' read -r component rel <<<"$line"
+        if ! valid_name_token "$component" || ! validate_rel_path "$rel"; then
+            err "Invalid legacy map entry: $component $rel"
+            return 1
+        fi
+        components+=("$component")
+        rels+=("$rel")
+    done <"$file"
+
+    for ((index = 0; index < ${#components[@]}; index++)); do
+        component=${components[$index]}
+        rel=${rels[$index]}
         removed=0
         if [[ ${rel%/*} == .config/* ]]; then
             if legacy_remove_link "$HOME/.config" "$component" ".config"; then
@@ -78,7 +92,7 @@ legacy_migrate() {
         fi
         ((removed)) && continue
         legacy_remove_link "$HOME/$rel" "$component" "$rel" || true
-    done <"$file"
+    done
     legacy_remove_cli || return 1
     return 0
 }

@@ -15,8 +15,11 @@ rollback_setup() {
     prune_empty_dirs
     if [[ -n $snap && -d $snap ]]; then
         if move_pending_entries_back "$snap" "${#PENDING_RELS[@]}"; then
-            rm -rf -- "$snap"
-            info "Previous configs restored from backup."
+            if snapshot_cleanup_empty "$snap"; then
+                info "Previous configs restored from backup."
+            else
+                err "Previous configs restored from backup. Backup kept at $snap"
+            fi
         else
             err "Could not restore every backup entry. Backup kept at $snap"
         fi

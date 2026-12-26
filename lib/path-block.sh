@@ -17,23 +17,35 @@ path_block_backup_name() {
 }
 
 path_block_state_record() {
-    local target=$1 created=$2 backup=$3 rel=${1#"$HOME/"} tmp
+    local target=$1 created=$2 backup=$3 rel tmp
     ((DRY_RUN)) && return 0
+    [[ $target == "$HOME/"* ]] || return 1
+    rel=${target#"$HOME/"}
+    validate_rel_path "$rel" || return 1
+    case "$created" in 0|1) ;; *) return 1 ;; esac
+    [[ -n $backup && $backup != *$'\t'* && $backup != *$'\n'* ]] || return 1
     mkdir -p -- "$STATE_DIR" || return 1
-    tmp=$(mktemp "$STATE_DIR/.path-state.XXXXXX") || return 1
+    tmp=$(mktemp -- "$STATE_DIR/.path-state.XXXXXX") || return 1
     if [[ -f $PATH_BLOCK_STATE ]]; then
         while IFS=$'\t' read -r line_rel line_created line_backup; do
             [[ $line_rel == "$rel" ]] && continue
-            printf '%s\t%s\t%s\n' "$line_rel" "$line_created" "$line_backup" >>"$tmp"
-        done <"$PATH_BLOCK_STATE"
+            validate_rel_path "$line_rel" || continue
+            [[ $line_created == 0 || $line_created == 1 ]] || continue
+            [[ -n $line_backup && $line_backup != *$'\t'* ]] || line_backup="-"
+            printf '%s\t%s\t%s\n' "$line_rel" "$line_created" "$line_backup" >>"$tmp" ||
+                { rm -f -- "$tmp"; return 1; }
+        done <"$PATH_BLOCK_STATE" || { rm -f -- "$tmp"; return 1; }
     fi
-    printf '%s\t%s\t%s\n' "$rel" "$created" "$backup" >>"$tmp"
-    mv -f -- "$tmp" "$PATH_BLOCK_STATE"
+    if ! printf '%s\t%s\t%s\n' "$rel" "$created" "$backup" >>"$tmp" ||
+        ! mv -fT -- "$tmp" "$PATH_BLOCK_STATE"; then
+        rm -f -- "$tmp"
+        return 1
+    fi
 }
 
 path_block_apply_file() {
     local shell=$1 target=$2
-    local block_tmp tmp line skip=0 found=0 created=0 backup="-"
+    local block tmp created=0 backup="-" existing_backup existing_created
 
     if [[ -L $target ]]; then
         warn "Skipping PATH block in $target: it is a symlink and is left untouched."
@@ -48,61 +60,48 @@ path_block_apply_file() {
         return 0
     fi
     mkdir -p -- "$(dirname -- "$target")" || return 1
-    block_tmp=$(mktemp) || return 1
-    tmp=$(mktemp) || { rm -f -- "$block_tmp"; return 1; }
-    path_block_text "$shell" >"$block_tmp"
+    block=$(path_block_text "$shell") || return 1
+    existing_backup=$(path_block_state_backup_for "$target")
+    existing_created=$(path_block_created_flag_for "$target")
+    [[ -n $existing_backup ]] || existing_backup="-"
+    if ! rc_block_stage_apply "$target" "$block" "$PATH_BLOCK_START" "$PATH_BLOCK_END"; then
+        return 1
+    fi
+    tmp=$RC_BLOCK_TMP
+    if ((RC_BLOCK_FOUND == 0)); then
+        if [[ -f $target ]]; then
+            backup=$(path_block_backup_name "$target")
+            mkdir -p -- "$PATH_BLOCK_BACKUP_DIR" || { rm -f -- "$tmp"; return 1; }
+            if [[ ! -e $backup && ! -L $backup ]]; then
+                cp -p -- "$target" "$backup" || { rm -f -- "$tmp"; return 1; }
+            fi
+            created=0
+        else
+            created=1
+            backup="-"
+        fi
+    else
+        backup=$existing_backup
+        created=$existing_created
+    fi
 
     if [[ -f $target ]]; then
-        backup=$(path_block_state_backup_for "$target")
-        created=$(path_block_created_flag_for "$target")
-        [[ -n $backup ]] || backup="-"
-        while IFS= read -r line || [[ -n $line ]]; do
-            if [[ $line == "$PATH_BLOCK_START" ]]; then
-                if ((skip)); then
-                    err "Incomplete Nocturne PATH block markers in $target."
-                    rm -f -- "$block_tmp" "$tmp"
-                    return 1
-                fi
-                cat -- "$block_tmp" >>"$tmp"
-                skip=1
-                found=1
-                continue
-            fi
-            if ((skip)); then
-                if [[ $line == "$PATH_BLOCK_END" ]]; then skip=0; fi
-                continue
-            fi
-            printf '%s\n' "$line" >>"$tmp"
-        done <"$target"
-        if ((skip)); then
-            err "Incomplete Nocturne PATH block markers in $target."
-            rm -f -- "$block_tmp" "$tmp"
-            return 1
-        fi
-        if ((found == 0)); then
-            cat -- "$block_tmp" >>"$tmp"
-            backup=$(path_block_backup_name "$target")
-            mkdir -p -- "$PATH_BLOCK_BACKUP_DIR" || return 1
-            cp -p -- "$target" "$backup" || return 1
-            created=0
-        fi
         if cmp -s -- "$tmp" "$target"; then
-            rm -f -- "$block_tmp" "$tmp"
+            rm -f -- "$tmp"
             return 0
         fi
         chmod --reference="$target" "$tmp" 2>/dev/null || true
     else
-        created=1
-        backup="-"
-        cat -- "$block_tmp" >>"$tmp"
         chmod 644 -- "$tmp"
     fi
 
-    if ! mv -f -- "$tmp" "$target"; then
-        rm -f -- "$block_tmp" "$tmp"
+    if ! mv -fT -- "$tmp" "$target"; then
+        rm -f -- "$tmp"
         return 1
     fi
-    rm -f -- "$block_tmp"
-    path_block_state_record "$target" "$created" "$backup"
+    if ! path_block_state_record "$target" "$created" "$backup"; then
+        err "Could not record PATH block state for $target."
+        return 1
+    fi
     info "PATH block ready in $target"
 }
