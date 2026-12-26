@@ -1,186 +1,179 @@
 <div align="center">
 
-# JS Runtime Visualizer
+# Nocturne - Monochrome Niri and Noctalia Dotfiles
 
-![Version](https://img.shields.io/badge/version-1.0.0-34d399?style=flat-square)
-![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)
-![Vue](https://img.shields.io/badge/Vue-3.x-4FC08D?style=flat-square&logo=vue.js)
-![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Niri](https://img.shields.io/badge/niri-26.04-lightgrey)
+![Noctalia](https://img.shields.io/badge/noctalia-5.x-lightgrey)
+
+A clean, keyboard driven Wayland desktop built on the Niri scrollable-tiling
+compositor and the Noctalia shell, tuned down to black, white, and grey.
 
 </div>
 
-An interactive, browser-based visualization of the JavaScript Event Loop. Write any JavaScript snippet and watch it execute step by step - the Call Stack, Web APIs, Microtask Queue, and Macrotask Queue all update in real time with animated state transitions.
-
----
-
 ## Table of Contents
 
-- [Overview](#overview)
-- [Features](#features)
+- [Documentation](#documentation)
+- [Architecture Overview](#architecture-overview)
 - [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
+- [Quick Start](#quick-start)
+- [Manual Setup](#manual-setup)
 - [Project Structure](#project-structure)
-- [How It Works](#how-it-works)
-- [Contributing](#contributing)
+- [Common Commands](#common-commands)
+- [Code Conventions](#code-conventions)
+- [Git Workflow](#git-workflow)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
 - [License](#license)
+- [Contact](#contact)
 
----
+## Documentation
 
-## Overview
+- [Setup](docs/setup.md) - dependencies, install, and first session
+- [Keybinds](docs/keybinds.md) - full shortcut reference
+- [Theming](docs/theming.md) - monochrome palette and blur notes
+- [History](docs/history.md) - where this repository came from
 
-Most developers learn about the JavaScript Event Loop through diagrams or text descriptions. This project makes it tangible - you write real JavaScript, and the visualizer shows exactly what the V8 runtime does with it: which function frames enter and exit the Call Stack, which async operations are delegated to Web APIs, and how Microtasks always flush before the next Macrotask runs.
+## Architecture Overview
 
-The engine uses a real AST parser (Acorn) rather than `eval()`, giving it structured control over execution timing so each step is clearly visible in the UI.
+Nocturne is a two-layer desktop setup:
 
----
+- **Niri** manages windows in scrollable columns and owns the keybinds.
+- **Noctalia** renders the shell layer: bar, launcher, control center,
+  notifications, lock screen, wallpaper, and OSD.
+- **GNU Stow** symlinks both config trees into `~/.config` without touching the
+  repository layout.
 
-## Features
-
-- Real-time Call Stack visualization with LIFO push/pop animations
-- Web APIs panel showing in-flight async operations with live countdown
-- Microtask Queue (Promises) and Macrotask Queue (setTimeout) displayed side by side
-- Console output panel showing execution order as it happens
-- AST-based interpreter - parses user code into a syntax tree before executing
-- Priority enforcement - Microtasks always drain before Macrotasks
-- Glassmorphism UI with neon glow accents on a dark background
-- GSAP entrance animations and spring-physics list transitions
-- Lenis smooth scroll
-- Fully responsive layout - works on mobile and desktop
-- Client-side only, no server required
-
----
+Everything talks over standard Wayland protocols plus Noctalia IPC messages
+bound from the Niri config, so the compositor and the shell stay separate and
+replaceable.
 
 ## Tech Stack
 
-| Technology | Role |
-|---|---|
-| Nuxt 4 | Application framework (CSR mode, compatibilityVersion: 4) |
-| Vue 3 | UI with Composition API and script setup |
-| Pinia | Reactive VM state (call stack, queues, logs) |
-| Acorn.js | JavaScript AST parser |
-| GSAP | Entrance timeline and item animations |
-| Lenis | Smooth scroll |
-| Tailwind CSS | Utility layout classes |
-| @lucide/vue | Icon set |
-| JetBrains Mono | Monospace font via Google Fonts |
+- Niri 26.04 - scrollable-tiling Wayland compositor, KDL config
+- Noctalia 5.x - native Wayland shell, TOML config
+- GNU Stow - dotfile symlink manager
+- Alacritty - default terminal (`Mod+T`)
+- Swaylock - default screen lock (`Super+Alt+L`)
 
----
+## Quick Start
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20 or higher
-- npm 9 or higher
-
-### Installation
-
-Clone the repository:
+Prerequisites on Arch Linux:
 
 ```bash
-git clone https://github.com/evreniel/Event-Loop-Visualizer.git
-cd Event-Loop-Visualizer
+sudo pacman -Syu
+sudo pacman -S --needed niri noctalia xwayland-satellite alacritty swaylock stow \
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk
 ```
 
-Install dependencies:
+Install the dotfiles:
 
 ```bash
-npm install
+git clone https://github.com/evreniel/nocturne.git ~/nocturne
+cd ~/nocturne
+./install.sh
 ```
 
-### Development
-
-Start the development server:
+Start the session:
 
 ```bash
-npm run dev
+# From a TTY, or pick Niri in your display manager
+uwsm start niri-session
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+## Manual Setup
 
-### Production Build
+Without Stow, symlink the two trees by hand:
 
 ```bash
-npm run build
-npm run preview
+mkdir -p ~/.config
+ln -sfn ~/nocturne/niri/.config/niri ~/.config/niri
+ln -sfn ~/nocturne/noctalia/.config/noctalia ~/.config/noctalia
 ```
 
-### Static Export
-
-```bash
-npm run generate
-```
-
-The output will be in the `.output/public` directory, ready to deploy to any static host (Vercel, Netlify, GitHub Pages, Cloudflare Pages).
-
----
+Back up any existing config first. Stow will refuse to overwrite a real file
+with a symlink, the manual commands above will not.
 
 ## Project Structure
 
+```text
+.
+├── README.md
+├── LICENSE
+├── install.sh
+├── docs/
+│   ├── setup.md
+│   ├── keybinds.md
+│   ├── theming.md
+│   └── history.md
+├── niri/
+│   └── .config/niri/config.kdl
+├── noctalia/
+│   └── .config/noctalia/config.toml
+└── .github/
+    ├── CODEOWNERS
+    ├── CODE_OF_CONDUCT.md
+    ├── CONTRIBUTING.md
+    ├── FUNDING.yml
+    ├── ISSUE_TEMPLATE/
+    ├── PULL_REQUEST_TEMPLATE.md
+    ├── SECURITY.md
+    ├── dependabot.yml
+    └── workflows/
 ```
-Event-Loop-Visualizer/
-- app/
-  - app.vue                 # Root layout - header, code input, visualizer grid
-  - components/
-    - AppLogo.vue           # SVG brand logo with theme gradient
-    - visualizer/
-      - Stack.vue           # Call Stack panel
-      - Queues.vue          # Microtask and Macrotask queue panels
-  - logic/
-    - engine.ts             # AST interpreter and event loop simulation
-  - stores/
-    - useVM.ts              # Pinia store - virtual machine state
-- public/
-  - logo.svg                # SVG favicon
-  - robots.txt
-- nuxt.config.ts            # Nuxt configuration, head meta, Google Fonts
-- tailwind.config.js        # Tailwind theme extensions
+
+## Common Commands
+
+```bash
+# Validate the configs
+niri validate -c niri/.config/niri/config.kdl
+noctalia config validate ./noctalia/.config/noctalia/config.toml
+bash -n install.sh
+
+# Apply after editing
+stow -t "$HOME" -R niri noctalia
+
+# Restore your own files, remove the symlinks
+stow -t "$HOME" -D niri noctalia
 ```
 
----
+## Code Conventions
 
-## How It Works
+- Niri config in KDL, Noctalia config in TOML, installer in Bash.
+- English only. No em dash, no emoji.
+- One concern per section, comments explain why, not what.
+- Machine-specific values use placeholders. Never commit personal data.
 
-### 1. Parsing
+## Git Workflow
 
-When you click Execute, the engine passes your code to `acorn.parse()`, which returns an AST - a structured JSON tree of every expression, statement, and declaration in your script.
+- Branch plus pull request, never commit to `main` directly.
+- Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`,
+  `perf:`, `security:`.
+- Every commit GPG signed as `Evren <contact@evreniel.com>`. No co-authors.
+- Merge commits only, no squash, no rebase merges.
 
-### 2. Node Processing
+## Security
 
-The interpreter walks the AST body and identifies three patterns:
+Report vulnerabilities privately, never through public issues. See
+[.github/SECURITY.md](.github/SECURITY.md). The CI pipeline runs a secret scan
+over the full history on every push.
 
-- `console.log(...)` - pushed and popped on the Call Stack synchronously with an 800ms visual delay per step
-- `setTimeout(fn, ms)` - registered in the Web APIs panel, then moved to the Macrotask Queue after the specified delay
-- `Promise.resolve().then(fn)` - added directly to the Microtask Queue
+## Troubleshooting
 
-### 3. Event Loop
-
-A background loop polls every 100ms. Whenever the Call Stack is empty, it checks the queues in priority order:
-
-1. Microtask Queue - drained completely before checking macrotasks
-2. Macrotask Queue - one task per loop tick
-
-This faithfully reproduces the actual V8 scheduling rules.
-
-### 4. Reactive UI
-
-All state mutations happen through the Pinia `useVMStore`. Vue's reactivity system binds the store directly to the animated components, so every push, pop, enqueue, and dequeue triggers the corresponding CSS transition automatically.
-
----
-
-## Contributing
-
-Contributions are welcome. Please open an issue first to discuss what you would like to change.
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes with a descriptive message
-4. Push to your branch and open a Pull Request
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full guidelines.
-
----
+| Symptom | Fix |
+| --- | --- |
+| `niri validate` fails | Read the error line and column, check the KDL syntax |
+| Noctalia bar missing | Confirm `spawn-at-startup "noctalia"` is active in `config.kdl` |
+| Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |
+| Screen sharing broken | Install `xdg-desktop-portal-gnome` and restart the session |
+| X11 apps do not start | Install `xwayland-satellite`, Niri launches it automatically |
+| Stow refuses to install | Back up the existing file, then rerun `./install.sh` |
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+[MIT](LICENSE), copyright Evren.
+
+## Contact
+
+- [Instagram](https://instagram.com/evreniel)
+- [Email](mailto:contact@evreniel.com)

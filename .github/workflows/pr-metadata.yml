@@ -1,0 +1,34 @@
+name: pr-metadata
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+      - labeled
+      - unlabeled
+      - assigned
+      - unassigned
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-metadata-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require assignee and type label
+        run: |
+          jq -e '
+            (.pull_request.assignees | length) > 0 and
+            ([.pull_request.labels[].name | select(test("^(feat|fix|docs|chore|refactor|perf|security|dependencies)$"))] | length) > 0
+          ' "$GITHUB_EVENT_PATH" > /dev/null || {
+            echo "Pull request needs an assignee and one type label (feat, fix, docs, chore, refactor, perf, security, dependencies)"
+            exit 1
+          }

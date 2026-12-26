@@ -1,28 +1,30 @@
-name: CI
+name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
+  validate:
     runs-on: ubuntu-latest
-
+    container:
+      image: archlinux/archlinux
+      options: --user root
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Type check
-        run: npx nuxi typecheck
-
-      - name: Build
-        run: npm run generate
+      - name: Install niri
+        run: pacman -Sy --noconfirm --needed git niri python
+      - name: Validate niri config
+        run: niri validate -c niri/.config/niri/config.kdl
+      - name: Validate noctalia config
+        run: python -c "import tomllib; tomllib.load(open('noctalia/.config/noctalia/config.toml', 'rb'))"
+      - name: Check install script syntax
+        run: bash -n install.sh
