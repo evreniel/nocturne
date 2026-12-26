@@ -29,70 +29,107 @@ compositor and the Noctalia shell, tuned down to black, white, and grey.
 
 ## Documentation
 
-- [Setup](docs/setup.md) - dependencies, install, and first session
+- [Setup](docs/setup.md) - packages, install, backup, restore, and first session
 - [Keybinds](docs/keybinds.md) - full shortcut reference
 - [Theming](docs/theming.md) - monochrome palette and blur notes
 - [History](docs/history.md) - where this repository came from
 
 ## Architecture Overview
 
-Nocturne is a two-layer desktop setup:
+Nocturne has three layers:
 
 - **Niri** manages windows in scrollable columns and owns the keybinds.
 - **Noctalia** renders the shell layer: bar, launcher, control center,
   notifications, lock screen, wallpaper, and OSD.
-- **GNU Stow** symlinks both config trees into `~/.config` without touching the
-  repository layout.
+- **The installer** checks packages, installs what is missing, backs up
+  conflicting files, and links both config trees with GNU Stow.
 
-Everything talks over standard Wayland protocols plus Noctalia IPC messages
-bound from the Niri config, so the compositor and the shell stay separate and
-replaceable.
+`./install.sh` handles a minimal Arch install or an existing desktop. It checks
+package state with commands and `pacman -T`, so a package installed under a
+different name, such as `noctalia-git` providing `noctalia`, is left alone.
+When packages are already present, no pacman install transaction is started and
+sudo is not invoked.
+
+The dotfile layer uses `stow --no-folding`: `~/.config/niri` and
+`~/.config/noctalia` stay real directories, and only managed files are
+symlinks. Real files and foreign symlinks are backed up before linking, and any
+stow or validation failure rolls the previous configs back.
 
 ## Tech Stack
 
 - Niri 26.04 - scrollable-tiling Wayland compositor, KDL config
 - Noctalia 5.x - native Wayland shell, TOML config
 - GNU Stow - dotfile symlink manager
+- Bash - installer and manager, strict mode, shellcheck clean
 - Alacritty - default terminal (`Mod+T`)
 - Swaylock - default screen lock (`Super+Alt+L`)
+- PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
 
 ## Quick Start
 
-Prerequisites on Arch Linux:
+Arch Linux, from a minimal install:
 
 ```bash
-sudo pacman -Syu
-sudo pacman -S --needed niri noctalia xwayland-satellite alacritty swaylock stow \
-  xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-```
-
-Install the dotfiles:
-
-```bash
+sudo pacman -S --needed git
 git clone https://github.com/evreniel/nocturne.git ~/nocturne
 cd ~/nocturne
 ./install.sh
 ```
 
-Start the session:
+`./install.sh` installs the missing packages from the list below, links the
+configs, and validates them. If any package is missing it runs one
+`sudo pacman -Syu --needed --noconfirm` transaction, which upgrades the full
+system as Arch requires. On an already provisioned machine the package step is
+skipped.
+
+Packages managed by the installer:
+
+- `niri`, `noctalia`, `stow`, `uwsm`
+- `alacritty`, `swaylock`, `xwayland-satellite`
+- `xdg-desktop-portal`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`
+- `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`
+- `noto-fonts`, only when no fonts are installed
+
+Start the session after setup:
 
 ```bash
 # From a TTY, or pick Niri in your display manager
 uwsm start niri-session
 ```
 
+Installer commands:
+
+```bash
+./install.sh                  # install packages, link configs, validate
+./install.sh doctor           # read-only status report
+./install.sh --dry-run        # show the plan without changing anything
+./install.sh --skip-packages  # dotfiles only
+./install.sh restore          # restore the latest backup snapshot
+./install.sh restore <name>   # restore a specific snapshot
+./install.sh uninstall        # remove Nocturne symlinks only
+```
+
+Existing conflicting configs are backed up under
+`~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`. The
+installer stops before changing anything if a target is not writable, if
+`XDG_CONFIG_HOME` is not the default `~/.config`, or if it runs as root.
+
 ## Manual Setup
 
-Without Stow, symlink the two trees by hand:
+Without the installer, install the packages with pacman and link the two
+trees by hand:
 
 ```bash
 mkdir -p ~/.config
-ln -sfn ~/nocturne/niri/.config/niri ~/.config/niri
-ln -sfn ~/nocturne/noctalia/.config/noctalia ~/.config/noctalia
+stow --no-folding -t "$HOME" -R niri noctalia
 ```
 
-Back up any existing config first. Stow will refuse to overwrite a real file
-with a symlink, the manual commands above will not.
+Back up any existing config first. Stow will refuse to replace real files.
+Remove the links with `stow -t "$HOME" -D niri noctalia`.
+
+On a non-Arch distribution the installer skips package installation
+automatically. Install the tools with your package manager, then run
+`./install.sh`, or `./install.sh --skip-packages` to manage configs only.
 
 ## Project Structure
 
@@ -101,6 +138,12 @@ with a symlink, the manual commands above will not.
 ├── README.md
 ├── LICENSE
 ├── install.sh
+├── lib/
+│   ├── common.sh
+│   ├── packages.sh
+│   └── dotfiles.sh
+├── tests/
+│   └── installer_test.sh
 ├── docs/
 │   ├── setup.md
 │   ├── keybinds.md
@@ -120,28 +163,36 @@ with a symlink, the manual commands above will not.
     ├── SECURITY.md
     ├── dependabot.yml
     └── workflows/
+        ├── ci.yml
+        ├── pr-metadata.yml
+        └── security.yml
 ```
 
 ## Common Commands
 
 ```bash
-# Validate the configs
+# Validate configs from the repository
 niri validate -c niri/.config/niri/config.kdl
 noctalia config validate ./noctalia/.config/noctalia/config.toml
-bash -n install.sh
 
-# Apply after editing
-stow -t "$HOME" -R niri noctalia
+# Check and test the installer
+bash -n install.sh lib/*.sh tests/installer_test.sh
+shellcheck -x install.sh lib/*.sh tests/installer_test.sh
+bash tests/installer_test.sh
 
-# Restore your own files, remove the symlinks
-stow -t "$HOME" -D niri noctalia
+# Inspect state, preview, or repair
+./install.sh doctor
+./install.sh --dry-run
+./install.sh
 ```
 
 ## Code Conventions
 
-- Niri config in KDL, Noctalia config in TOML, installer in Bash.
+- Niri config in KDL, Noctalia config in TOML, installer and libraries in Bash.
+- Bash uses `set -euo pipefail`, passes shellcheck, and is tested in
+  `tests/installer_test.sh` with a sandboxed HOME.
 - English only. No em dash, no emoji.
-- One concern per section, comments explain why, not what.
+- One concern per function or section, comments explain why, not what.
 - Machine-specific values use placeholders. Never commit personal data.
 
 ## Git Workflow
@@ -163,11 +214,15 @@ over the full history on every push.
 | Symptom | Fix |
 | --- | --- |
 | `niri validate` fails | Read the error line and column, check the KDL syntax |
+| Installer exits during pacman | Fix the pacman error, rerun `./install.sh`; configs were not touched |
+| Package still missing after install | Check the pacman output and repository mirror, then rerun |
+| Stow or permission error | Run `./install.sh doctor`; fix root-owned files, then rerun as your user |
+| Want old configs back | Run `./install.sh restore` or pick a snapshot from the backup list |
 | Noctalia bar missing | Confirm `spawn-at-startup "noctalia"` is active in `config.kdl` |
 | Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |
 | Screen sharing broken | Install `xdg-desktop-portal-gnome` and restart the session |
 | X11 apps do not start | Install `xwayland-satellite`, Niri launches it automatically |
-| Stow refuses to install | Back up the existing file, then rerun `./install.sh` |
+| No audio or OSD volume | Enable `pipewire.socket`, `pipewire-pulse.socket`, and `wireplumber.service` as user units |
 
 ## License
 
