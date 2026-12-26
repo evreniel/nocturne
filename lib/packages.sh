@@ -21,6 +21,8 @@ is_arch() { command -v pacman >/dev/null 2>&1; }
 package_command() {
     case "$1" in
         wireplumber) printf 'wpctl\n' ;;
+        neovim) printf 'nvim\n' ;;
+        zed) printf 'zeditor\n' ;;
         vscodium-bin) printf 'codium\n' ;;
         sublime-text-4) printf 'subl\n' ;;
         openssh) printf 'ssh\n' ;;

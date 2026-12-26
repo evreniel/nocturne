@@ -14,13 +14,15 @@ or an existing desktop.
    requirement is already present, pacman and sudo are not touched.
 2. **Dotfiles**: scans `~/.config` for conflicts, backs up anything in the
    way, links the selected config components with `stow --no-folding`, and
-   validates the configs. A stow or validation failure restores the previous
-   state. Setup also installs the `nocturne` wrapper, shell completions, and a
-   managed `~/.local/bin` PATH block.
-3. **Theme**: writes the generated Niri and Alacritty color files under
+   validates the Niri and Noctalia configs when those tools are present. A
+   stow or validation failure restores the previous state. Setup also installs
+   the `nocturne` wrapper, shell completions, and a managed `~/.local/bin` PATH
+   block.
+3. **Theme**: writes eight generated color files under
    `~/.local/state/nocturne/theme/` for the saved profile and mode, or
    `nocturne-crimson` dark on a fresh install, and applies the palette to a
-   running Noctalia shell.
+   running Noctalia shell. The generated set covers Niri, Alacritty, Kitty,
+   Ghostty, Foot, WezTerm, Neovim, and Vim.
 
 Run it as your normal user. The script refuses to run as root and only uses
 sudo or doas for the package step.
@@ -58,6 +60,31 @@ Core packages handled by the installer:
 already installed, `pacman -T noctalia` reports the dependency as satisfied
 and the installer leaves it alone.
 
+### Optional component configs
+
+`catalog/components.tsv` defines the core components and 18 optional config
+components. Core defaults select only `niri`, `noctalia`, and `alacritty`.
+Optional components are linked only when selected, and their packages are
+never selected automatically.
+
+| Group | Components | Package notes |
+| --- | --- | --- |
+| Terminals | `kitty`, `ghostty`, `foot`, `wezterm` | official packages |
+| Shells | `bash`, `zsh`, `fish` | `bash` needs no package entry; starters go to `~/.bashrc`, `~/.zshrc`, `~/.config/fish/config.fish` |
+| CLI tools | `starship`, `btop`, `fastfetch` | official packages |
+| Editors | `zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text` | `vscodium` uses the AUR `vscodium-bin` package and `sublime-text` uses AUR `sublime-text-4`; commands are `codium`, `nvim`, `zeditor`, and `subl` where they differ from package names |
+
+A component is available when its package is selected in the run, its package
+is installed (checked with its command or `pacman -T`), or its command is on
+`PATH`. `bash` has no package entry and is available whenever the `bash`
+command exists. Shipped optional configs are starter configs:
+- Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium use static Nocturne
+  Crimson dark themes or color customizations.
+- Terminal configs and Neovim/Vim include or import the generated files under
+  `~/.local/state/nocturne/theme/`.
+- JetBrains Toolbox has no managed config and no component entry.
+- Recommended extensions and plugins are listed in [Theming](theming.md).
+
 The installer enables `pipewire.socket`, `pipewire-pulse.socket`, and
 `wireplumber.service` for the current user on a best-effort basis. If that
 fails, enable them after logging in:
@@ -93,13 +120,17 @@ What happens after the selection is confirmed:
    `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`.
 4. `stow --no-folding -t "$HOME" -R ...` creates the symlinks for the selected
    component trees. `niri validate` and `noctalia config validate` check the
-   installed files. If either fails, links are removed and the backup is
-   restored.
+   installed files when those tools are available. If validation fails, links
+   are removed and the backup is restored.
 5. The `nocturne` wrapper and completions are linked, and the managed PATH
-   block is written to the selected shell rc files.
-6. Theme files are generated under `~/.local/state/nocturne/theme/` and
-   validated with `niri validate` when Niri is installed. A running Noctalia
-   shell receives the saved palette and mode; an existing saved theme is kept.
+   block is written to the selected shell rc files. Shipped bash and zsh rc
+   files are Stow symlinks with their own idempotent PATH setup, so the PATH
+   block helper leaves those symlinked files untouched; fish gets a separate
+   `~/.config/fish/conf.d/nocturne-path.fish` next to its starter config.
+6. Eight theme files are generated under `~/.local/state/nocturne/theme/` and
+   written atomically with mode 644. Generated Niri colors are validated with
+   `niri validate` when Niri is installed. A running Noctalia shell receives
+   the saved palette and mode; an existing saved theme is kept.
 
 ## Interactive wizard
 
@@ -115,9 +146,12 @@ The wizard opens by default on a TTY when no selection flags are passed.
   `search <text>` to filter by name or description, `groups` to show the group
   menu, or `done` to continue.
 - The component picker lists core and optional dotfile components with a
-  status. Components whose config files are not shipped yet are shown as
-  disabled and cannot be selected. Enter numbers, IDs, `all`, `core`, or
-  `none`; a blank answer selects all available components.
+  status. Every catalog component ships config files. Core components are
+  always ready; an optional component is ready when its package is installed
+  or was selected earlier in the wizard, and otherwise shows the reason, such
+  as `package ghostty is not installed or selected`. Enter numbers, IDs,
+  `all`, `core`, or `none`; `all` adds every available component, and a blank
+  answer also selects all available components.
 - If any AUR package is selected, choose `paru` (default) or `yay`. If the
   helper is missing, the wizard asks whether to bootstrap it from the AUR.
 - The wizard offers to save the selection as an install profile, prints the
@@ -142,22 +176,53 @@ entries. AUR entries are labeled `[AUR]` in the catalog and package lists.
 Headless selection flags:
 
 ```bash
-./install.sh --packages kitty,starship --dry-run
-./install.sh --groups cli-quality --components core
+./install.sh --packages kitty,starship --components core,kitty,starship --dry-run
+./install.sh --groups cli-quality --components core,btop,fastfetch
 ./install.sh --packages brave-bin --aur-helper yay
 ./install.sh --components niri,noctalia,alacritty
 ./install.sh --components all
+./install.sh --skip-packages --components core,kitty,starship
 ```
 
 - `--packages <list>` adds catalog packages by name.
 - `--groups <list>` adds every package in the listed groups.
 - `--components <list>` accepts component IDs, `core`, `all`, or `none`.
+  `core` selects `niri`, `noctalia`, and `alacritty`. Optional components must
+  be available: select their package in the same run with `--packages`, or
+  have the package or command installed already. `all` selects every available
+  component, which always includes the core components and `bash` and includes
+  other optional components when their package or command is available.
+  `--skip-packages` cannot make a missing package available; use it after
+  installing the optional tools yourself.
 - `--aur-helper <paru|yay>` chooses the AUR helper for selected AUR packages;
   the default is `paru`.
 - `--backup-retention <n>` sets how many backup snapshots to keep.
 - `--save-profile <name>` saves the final selection as a profile.
 - `--skip-packages` only sets up dotfiles, CLI, and theme; it cannot be
   combined with package, group, or AUR helper selection.
+
+Optional components and their config paths:
+
+| Component | Packages | Managed config paths |
+| --- | --- | --- |
+| `kitty` | `kitty` | `~/.config/kitty/kitty.conf` |
+| `ghostty` | `ghostty` | `~/.config/ghostty/config` |
+| `foot` | `foot` | `~/.config/foot/foot.ini` |
+| `wezterm` | `wezterm` | `~/.config/wezterm/wezterm.lua` |
+| `bash` | none | `~/.bashrc` |
+| `zsh` | `zsh` | `~/.zshrc` |
+| `fish` | `fish` | `~/.config/fish/config.fish` |
+| `starship` | `starship` | `~/.config/starship.toml` |
+| `btop` | `btop` | `~/.config/btop/btop.conf`, `~/.config/btop/themes/nocturne.theme` |
+| `fastfetch` | `fastfetch` | `~/.config/fastfetch/config.jsonc` |
+| `zed` | `zed` | `~/.config/zed/settings.json`, `keymap.json`, `themes/nocturne-crimson.json` |
+| `code` | `code` | `~/.config/Code/User/settings.json`, `keybindings.json` |
+| `vscodium` | `vscodium-bin` | `~/.config/VSCodium/User/settings.json`, `keybindings.json` |
+| `neovim` | `neovim` | `~/.config/nvim/init.lua` |
+| `helix` | `helix` | `~/.config/helix/config.toml`, `themes/nocturne.toml` |
+| `vim` | `vim` | `~/.config/vim/vimrc` |
+| `emacs` | `emacs` | `~/.config/emacs/init.el`, `themes/nocturne-crimson-theme.el` |
+| `sublime-text` | `sublime-text-4` | `~/.config/sublime-text/Packages/User/Preferences.sublime-settings`, `Nocturne.sublime-color-scheme` |
 
 AUR packages remain optional and are never selected by default. Headless AUR
 installation checks for `git`, `make`, `gcc`, and `fakeroot` before building
@@ -192,11 +257,38 @@ Stow manages these config files for the core components:
 - `~/.config/noctalia/palettes/NocturneMonochrome.json`
 - `~/.config/alacritty/alacritty.toml`
 
-With `--no-folding`, `~/.config/niri`, `~/.config/noctalia`, and
-`~/.config/alacritty` are real directories, so extra files or app-generated
-configs in those directories stay outside the repository. Generated theme
-files live outside `~/.config` under `~/.local/state/nocturne/theme/` and are
-not symlinks into the repository.
+With `--no-folding`, `~/.config/niri`, `~/.config/noctalia`,
+`~/.config/alacritty`, and selected optional config directories are real
+directories, so extra files or app-generated configs in those directories stay
+outside the repository. Generated theme files live outside `~/.config` under
+`~/.local/state/nocturne/theme/` and are not symlinks into the repository.
+They cover Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm, Neovim, and Vim, and
+are regenerated by `./install.sh theme set` or setup.
+
+Editor-specific notes:
+
+- **Zed** discovers `~/.config/zed/themes/nocturne-crimson.json` from
+  `~/.config/zed/settings.json`. Its theme mode is `system` and both light and
+  dark resolve to Nocturne Crimson. The dictionary includes `author`, `name`,
+  `themes`, and `$schema` for Zed theme schema v0.2.0.
+- **VS Code and VSCodium** use the built-in `Default Dark Modern` theme with
+  `workbench.colorCustomizations` and `editor.tokenColorCustomizations`; no
+  local theme extension is required.
+- **Neovim** reads `~/.config/nvim/init.lua` and loads
+  `~/.local/state/nocturne/theme/nvim.lua` with `dofile`; `:NocturneTheme`
+  reloads it.
+- **Vim** reads `~/.config/vim/vimrc` when `~/.vimrc` and `~/.vim/vimrc` are
+  absent, and sources `~/.local/state/nocturne/theme/vim.vim` when present.
+- **Helix** loads the static dark theme from
+  `~/.config/helix/themes/nocturne.toml` through `config.toml`.
+- **Emacs** uses `~/.config/emacs/init.el` when `~/.emacs.el`, `~/.emacs`, and
+  `~/.emacs.d/init.el` are absent. It adds `themes/` to
+  `custom-theme-load-path` and loads the `nocturne-crimson` deftheme.
+- **Sublime Text 4** uses `Preferences.sublime-settings` to select
+  `Nocturne.sublime-color-scheme` with `Default Dark.sublime-theme`.
+- **Shell starters** source optional local files: `~/.bashrc.local`,
+  `~/.zshrc.local`, and `~/.config/fish/config.local.fish`. They integrate
+  Starship, fzf, and zoxide only when those commands exist.
 
 Setup also links:
 
@@ -254,10 +346,13 @@ planned actions without writing them.
 ### Existing configs and backups
 
 When `~/.config/niri/config.kdl`, `~/.config/noctalia/config.toml`,
-`~/.config/alacritty/alacritty.toml`, or a parent path inside `~/.config` is a
-real file, a directory, or a symlink not pointing into this clone, setup moves
-it into a timestamped snapshot before linking. A real `~/.config/niri`
-directory with other files is kept; only the conflicting file is moved.
+`~/.config/alacritty/alacritty.toml`, a selected optional component file such
+as `~/.config/kitty/kitty.conf`, `~/.bashrc`, `~/.zshrc`, or a parent path
+inside `~/.config` is a real file, a directory, or a symlink not pointing into
+this clone, setup moves it into a timestamped snapshot before linking. A real
+`~/.config/niri` directory with other files is kept; only the conflicting file
+is moved. Shell starters at `~/.bashrc` and `~/.zshrc` follow the same backup
+rule, so selecting `bash` or `zsh` never overwrites an existing rc file.
 
 Backups live at:
 
@@ -380,6 +475,7 @@ niri validate               # config check
 nocturne doctor             # package, config, service, theme, and PATH status
 nocturne theme              # saved theme and Noctalia runtime status
 nocturne theme set nocturne-crimson dark
+ls ~/.local/state/nocturne/theme
 ```
 
 Noctalia log when something is off: `~/.cache/noctalia/noctalia.log`.
@@ -410,15 +506,25 @@ git pull --ff-only
 ```
 
 Noctalia hot reloads its TOML files, and setup regenerates the saved theme
-files. Niri normally reloads config changes live; save `config.kdl` once or
-restart the session if colors do not refresh.
+files for all eight generated targets. Niri normally reloads config changes
+live; save `config.kdl` once or restart the session if colors do not refresh.
+Neovim can reload the generated theme with `:NocturneTheme`; terminal and Vim
+configs normally need a new instance or reload command.
 
 ## Tests
 
 ```bash
-bash -n install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
-shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh
-fish -n completions/nocturne.fish
+for file in install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc; do
+  bash -n "$file"
+done
+shellcheck -x install.sh lib/*.sh bin/nocturne completions/nocturne.bash tests/installer_test.sh bash/.bashrc
+for file in completions/nocturne.fish fish/.config/fish/config.fish; do
+  fish -n "$file"
+done
+for file in completions/_nocturne zsh/.zshrc; do
+  zsh -n "$file"
+done
+luac -p wezterm/.config/wezterm/wezterm.lua neovim/.config/nvim/init.lua
 python3 tests/theme_assets_test.py
 bash tests/installer_test.sh
 ```
@@ -427,13 +533,21 @@ The installer suite uses a temporary HOME and a sandboxed PATH with command
 stubs. It exercises fresh minimal setup, preinstalled packages, partial and
 stale symlinks, backups, rollback, uninstall, restore ownership, dry-run,
 non-Arch fallback, doctor reports, catalog parsing and search, scripted wizard
-flow, component picker, AUR helper selection and bootstrap, install profiles,
+flow, component picker, optional component linking for all 18 trees, shell
+starter PATH behavior, AUR helper selection and bootstrap, install profiles,
 backup rotation, PATH blocks, theme switching, preview, auto fallback,
 Noctalia IPC failures, and theme state validation. GNU Stow is used when
 available; local runs can point `PATH` at a Stow installation, and CI runs
-against the real Stow package. `tests/theme_assets_test.py` validates token
-files, Noctalia palette JSON, shipped TOML configs, palette contrast, and
-repository formatting rules.
+against the real Stow package.
+
+`tests/theme_assets_test.py` validates token files and contrast, Noctalia
+palette JSON, static config syntax and wiring for all components, and renders
+all eight generated theme files for every profile and variant in a temporary
+HOME. When local tools are present it also runs `niri validate`, `luac -p`,
+headless Neovim loads, and `foot --check-config` against generated files. CI
+additionally runs `starship print-config`, `fastfetch --format json`, btop
+config key checks, shell syntax checks, and a generated theme pass after
+`./install.sh theme set`.
 
 ## Troubleshooting
 
@@ -450,6 +564,16 @@ repository formatting rules.
   the driver for your GPU (`mesa` covers Intel and AMD).
 - **`XDG_CONFIG_HOME` warning**: unset it so Niri and Noctalia use
   `~/.config`, or apply the configs manually.
+- **Optional component is skipped or disabled**: its package is not installed
+  or selected in the same run. Pass `--packages <pkg>` with `--components
+  <id>`, or install the package first and rerun. `--skip-packages` cannot add
+  a missing package.
+- **A terminal or editor still uses default colors**: run
+  `./install.sh theme set <profile> <mode>` to generate all eight files, check
+  `./install.sh theme` for their paths, and confirm the shipped include,
+  import, or load line is present. Zed, Helix, Emacs, Sublime Text, VS Code,
+  and VSCodium use static Nocturne Crimson dark files, so they do not follow
+  light or monochrome profiles.
 - **Theme command fails**: confirm the checkout is intact with
   `python3 tests/theme_assets_test.py`. Theme state lives under
   `~/.local/state/nocturne/theme/`; an invalid state file is reported by

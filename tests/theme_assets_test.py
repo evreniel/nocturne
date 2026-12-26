@@ -1,259 +1,112 @@
 #!/usr/bin/env python3
-"""Validate Nocturne theme tokens, Noctalia palettes, and shipped configs."""
+"""Validate Nocturne theme tokens, palettes, generated files, and configs."""
 
 from __future__ import annotations
 
-import json
 import re
 import sys
-import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-HEX_RE = re.compile(r"^#[0-9A-F]{6}$")
+from theme_config_checks import validate_static_configs
+from theme_generated_checks import validate_generated_files
+from theme_palette_checks import validate_palette
+from theme_token_checks import PROFILES, ROOT, VARIANTS, load_tokens, required_tokens
 
-PROFILES = {
-    "nocturne-crimson": "NocturneCrimson",
-    "nocturne-monochrome": "NocturneMonochrome",
+EXPECTED_OPTIONAL = {
+    "kitty", "ghostty", "foot", "wezterm", "bash", "zsh", "fish",
+    "starship", "btop", "fastfetch", "zed", "code", "vscodium", "neovim",
+    "helix", "vim", "emacs", "sublime-text",
 }
-VARIANTS = ("dark", "light")
-UI_KEYS = (
-    "primary",
-    "on_primary",
-    "secondary",
-    "on_secondary",
-    "tertiary",
-    "on_tertiary",
-    "error",
-    "on_error",
-    "surface",
-    "on_surface",
-    "surface_container",
-    "on_surface_variant",
-    "outline_variant",
-    "hover",
-    "on_hover",
-    "shadow",
-)
-ANSI_COLORS = (
-    "black",
-    "red",
-    "green",
-    "yellow",
-    "blue",
-    "magenta",
-    "cyan",
-    "white",
-)
-TERMINAL_KEYS = {
-    "background": "term_background",
-    "foreground": "term_foreground",
-    "cursor": "term_cursor",
-    "cursor_text": "term_cursor_text",
-    "selection_bg": "term_selection_bg",
-    "selection_fg": "term_selection_fg",
-}
-CONTRAST_PAIRS = (
-    ("primary", "on_primary"),
-    ("secondary", "on_secondary"),
-    ("tertiary", "on_tertiary"),
-    ("error", "on_error"),
-    ("surface", "on_surface"),
-    ("surface_container", "on_surface_variant"),
-    ("hover", "on_hover"),
-    ("surface", "primary"),
-    ("surface_container", "primary"),
-    ("hover", "primary"),
-    ("surface", "error"),
-    ("term_selection_bg", "term_selection_fg"),
-    ("term_cursor", "term_cursor_text"),
-)
-ANSI_CONTRAST_KEYS = (
-    "ansi_red",
-    "ansi_green",
-    "ansi_yellow",
-    "ansi_blue",
-    "ansi_magenta",
-    "ansi_cyan",
-    "bright_black",
-    "bright_red",
-    "bright_green",
-    "bright_yellow",
-    "bright_blue",
-    "bright_magenta",
-    "bright_cyan",
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+WINDOWS_HOME_RE = re.compile(r"C:\\+Users\\+")
+FORBIDDEN = (
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("GitHub token", re.compile(r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}")),
+    ("GitHub PAT", re.compile(r"github_pat_[A-Za-z0-9_]{20,}")),
+    ("AWS key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("Slack token", re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}")),
+    ("API secret key", re.compile(r"\bsk-[A-Za-z0-9]{20,}")),
 )
 
 
-def luminance(color: str) -> float:
-    channels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
-
-    def linear(value: float) -> float:
-        if value <= 0.04045:
-            return value / 12.92
-        return ((value + 0.055) / 1.055) ** 2.4
-
-    red, green, blue = (linear(value) for value in channels)
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+def iter_texts():
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or ".git" in path.parts:
+            continue
+        try:
+            yield path, path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
 
 
-def contrast(first: str, second: str) -> float:
-    high, low = sorted((luminance(first), luminance(second)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
-def load_tokens(profile: str, variant: str, errors: list[str]) -> dict[str, str]:
-    path = ROOT / "themes" / profile / f"{variant}.theme"
-    tokens: dict[str, str] = {}
-    if not path.is_file():
-        errors.append(f"missing token file: {path.relative_to(ROOT)}")
-        return tokens
-    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        line = raw.strip()
+def validate_catalog(errors: list[str]) -> list[str]:
+    rows = []
+    path = ROOT / "catalog/components.tsv"
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
-        if "=" not in line:
-            errors.append(f"{path.relative_to(ROOT)}:{number}: expected key=value")
+        row = line.split("\t")
+        if len(row) != 6:
+            errors.append(f"catalog/components.tsv: malformed row {line!r}")
             continue
-        key, value = (part.strip() for part in line.split("=", 1))
-        if not HEX_RE.fullmatch(value):
-            errors.append(f"{path.relative_to(ROOT)}:{number}: invalid color {value!r}")
-        if key in tokens:
-            errors.append(f"{path.relative_to(ROOT)}:{number}: duplicate token {key}")
-        tokens[key] = value.upper()
-    return tokens
+        rows.append(row)
+        tree = ROOT / row[3]
+        if not tree.is_dir():
+            errors.append(f"component {row[0]}: missing directory {row[3]}")
+        elif not any(item.is_file() for item in tree.rglob("*")):
+            errors.append(f"component {row[0]}: empty directory {row[3]}")
+    optional = {row[0] for row in rows if row[1] != "core"}
+    if optional != EXPECTED_OPTIONAL:
+        errors.append(f"optional components mismatch: {sorted(optional)}")
+    return [row[3] for row in rows if row[1] != "core"]
 
 
-def validate_palette(
-    profile: str, tokens_by_variant: dict[str, dict[str, str]], errors: list[str]
-) -> None:
-    path = ROOT / "noctalia/.config/noctalia/palettes" / f"{PROFILES[profile]}.json"
-    if not path.is_file():
-        errors.append(f"missing Noctalia palette: {path.relative_to(ROOT)}")
-        return
-    label = path.relative_to(ROOT)
-    try:
-        palette = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        errors.append(f"{label}: invalid JSON: {exc}")
-        return
-    if not isinstance(palette, dict):
-        errors.append(f"{label}: top level must be a JSON object")
-        return
-
-    if palette.get("version") != 2:
-        errors.append(f"{label}: version must be 2")
-    if palette.get("base") != "Nocturne":
-        errors.append(f"{label}: base must be Nocturne")
-    if set(palette) != {"version", "base", "dark", "light"}:
-        errors.append(f"{label}: unexpected top-level keys {sorted(palette)}")
-
-    for variant in VARIANTS:
-        tokens = tokens_by_variant[variant]
-        palette_variant = palette.get(variant)
-        if not isinstance(palette_variant, dict):
-            errors.append(f"{label}: missing {variant} variant")
-            continue
-        expected_keys = set(UI_KEYS) | {"terminal"}
-        if set(palette_variant) != expected_keys:
-            errors.append(f"{label}: {variant} keys do not match the palette schema")
-            continue
-
-        for key in UI_KEYS:
-            palette_value = palette_variant[key]
-            token_value = tokens.get(key)
-            if not isinstance(palette_value, str) or not HEX_RE.fullmatch(palette_value):
-                errors.append(f"{label}: {key} is not a six digit hex color")
-            elif palette_value.upper() != token_value:
-                errors.append(
-                    f"{label}: {key} is {palette_value}, token file has {token_value}"
-                )
-
-        terminal = palette_variant["terminal"]
-        expected_terminal = set(TERMINAL_KEYS) | {"normal", "bright"}
-        if not isinstance(terminal, dict) or set(terminal) != expected_terminal:
-            errors.append(f"{label}: {variant} terminal keys do not match the schema")
-            continue
-        for palette_key, token_suffix in TERMINAL_KEYS.items():
-            value = terminal[palette_key]
-            token_value = tokens.get(token_suffix)
-            if not isinstance(value, str) or not HEX_RE.fullmatch(value):
-                errors.append(f"{label}: terminal.{palette_key} is not a six digit hex color")
-            elif value.upper() != token_value:
-                errors.append(
-                    f"{label}: terminal.{palette_key} is {value}, token file has {token_value}"
-                )
-
-        for group, token_prefix in (("normal", "ansi_"), ("bright", "bright_")):
-            colors = terminal[group]
-            if not isinstance(colors, dict) or set(colors) != set(ANSI_COLORS):
-                errors.append(f"{label}: terminal.{group} is missing ANSI colors")
-                continue
-            for color in ANSI_COLORS:
-                value = colors[color]
-                token_value = tokens.get(f"{token_prefix}{color}")
-                if not isinstance(value, str) or not HEX_RE.fullmatch(value):
-                    errors.append(
-                        f"{label}: terminal.{group}.{color} is not a six digit hex color"
-                    )
-                elif value.upper() != token_value:
-                    errors.append(
-                        f"{label}: terminal.{group}.{color} is {value}, token file has {token_value}"
-                    )
-
-        for first, second in CONTRAST_PAIRS:
-            if first not in tokens or second not in tokens:
-                errors.append(f"{label}: missing contrast tokens {first}/{second}")
-                continue
-            ratio = contrast(tokens[first], tokens[second])
-            if ratio < 4.5:
-                errors.append(
-                    f"{label}: {variant} {first}/{second} contrast {ratio:.2f} is below 4.5"
-                )
-        for key in ANSI_CONTRAST_KEYS:
-            if key not in tokens:
-                errors.append(f"{label}: missing contrast token {key}")
-                continue
-            ratio = contrast(tokens[key], tokens["term_background"])
-            if ratio < 4.5:
-                errors.append(
-                    f"{label}: {variant} {key} on term_background contrast "
-                    f"{ratio:.2f} is below 4.5"
-                )
+def source_limited(relative: Path, component_dirs: list[str]) -> bool:
+    parts = relative.parts
+    if parts[0] in component_dirs or parts[0] in ("completions", "themes"):
+        return True
+    if relative == Path("install.sh") or relative == Path("bin/nocturne"):
+        return True
+    if parts[0] == "lib" and relative.suffix == ".sh":
+        return True
+    return (
+        parts[0] == "tests"
+        and relative.name.startswith("theme_")
+        and relative.suffix == ".py"
+    )
 
 
-def validate_configs(errors: list[str]) -> None:
-    noctalia_path = ROOT / "noctalia/.config/noctalia/config.toml"
-    alacritty_path = ROOT / "alacritty/.config/alacritty/alacritty.toml"
-    noctalia = tomllib.loads(noctalia_path.read_text(encoding="utf-8"))
-    alacritty = tomllib.loads(alacritty_path.read_text(encoding="utf-8"))
-
-    theme = noctalia.get("theme", {})
-    expected_theme = {
-        "mode": "dark",
-        "shell_mode": "follow",
-        "source": "custom",
-        "custom_palette": "NocturneCrimson",
-        "terminal_colors": "palette",
-        "sync_color_scheme": True,
-    }
-    if theme != expected_theme:
-        errors.append("Noctalia config theme table does not match the Nocturne default")
-
-    imports = alacritty.get("general", {}).get("import", [])
-    if imports != ["~/.local/state/nocturne/theme/alacritty.toml"]:
-        errors.append("Alacritty config does not import the generated theme file")
+def scan_repo(component_dirs: list[str], errors: list[str]) -> None:
+    for path, text in iter_texts():
+        label = str(path.relative_to(ROOT))
+        if "\u2014" in text:
+            errors.append(f"{label}: contains an em dash")
+        if any(ord(char) > 0x1F000 for char in text):
+            errors.append(f"{label}: contains an emoji")
+        if re.search(r"/home/(?!tester\b)[A-Za-z0-9._-]+/", text):
+            errors.append(f"{label}: contains a real home path")
+        if WINDOWS_HOME_RE.search(text):
+            errors.append(f"{label}: contains a user home path")
+        for email in EMAIL_RE.findall(text):
+            lowered = email.lower()
+            allowed = (
+                lowered in {"contact@evreniel.com", "git@github.com"}
+                or lowered.endswith(("@example.com", "@example.org"))
+            )
+            if not allowed:
+                errors.append(f"{label}: unexpected email {email}")
+        for description, pattern in FORBIDDEN:
+            if pattern.search(text):
+                errors.append(f"{label}: contains {description}")
+        if source_limited(path.relative_to(ROOT), component_dirs):
+            lines = len(text.splitlines())
+            if lines > 150:
+                errors.append(f"{label}: {lines} lines exceeds the 150 line limit")
 
 
 def main() -> int:
     errors: list[str] = []
-    required = (
-        set(UI_KEYS)
-        | set(TERMINAL_KEYS.values())
-        | {f"ansi_{color}" for color in ANSI_COLORS}
-        | {f"bright_{color}" for color in ANSI_COLORS}
-    )
-
+    required = required_tokens()
     for profile in PROFILES:
         tokens_by_variant: dict[str, dict[str, str]] = {}
         for variant in VARIANTS:
@@ -262,30 +115,30 @@ def main() -> int:
             missing = sorted(required - set(tokens))
             extra = sorted(set(tokens) - required)
             if missing:
-                errors.append(f"themes/{profile}/{variant}.theme: missing {', '.join(missing)}")
+                errors.append(
+                    f"themes/{profile}/{variant}.theme: missing {', '.join(missing)}"
+                )
             if extra:
-                errors.append(f"themes/{profile}/{variant}.theme: unexpected {', '.join(extra)}")
+                errors.append(
+                    f"themes/{profile}/{variant}.theme: unexpected {', '.join(extra)}"
+                )
         validate_palette(profile, tokens_by_variant, errors)
+        validate_generated_files(profile, tokens_by_variant, errors)
 
-    validate_configs(errors)
-
-    for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or ".git" in path.parts:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-        if "\u2014" in text:
-            errors.append(f"{path.relative_to(ROOT)}: contains an em dash")
-        if any(ord(char) > 0x1F000 for char in text):
-            errors.append(f"{path.relative_to(ROOT)}: contains an emoji")
+    dark = load_tokens("nocturne-crimson", "dark", errors)
+    validate_static_configs(dark, errors)
+    component_dirs = validate_catalog(errors)
+    scan_repo(component_dirs, errors)
 
     if errors:
         for error in errors:
             print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(f"theme assets valid: {len(PROFILES)} profiles, {len(PROFILES) * len(VARIANTS)} variants")
+    print(
+        f"theme assets valid: {len(PROFILES)} profiles, "
+        f"{len(PROFILES) * len(VARIANTS)} variants, "
+        f"{len(EXPECTED_OPTIONAL)} optional components"
+    )
     return 0
 
 

@@ -12,7 +12,7 @@ for module in \
     selection-components selection-query profiles profiles-command summary \
     wizard wizard-packages wizard-search wizard-components wizard-aur \
     doctor-packages doctor update usage cli-args cli-setup cli \
-    theme-core theme-state theme-render theme-runtime theme-setup \
+    theme-core theme-state theme-render-terminals theme-render-editors theme-render theme-runtime theme-setup \
     theme-preview theme-command; do
     # shellcheck source=/dev/null
     source "$NOCTURNE_ROOT/lib/$module.sh"
