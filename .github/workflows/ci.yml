@@ -45,7 +45,8 @@ jobs:
           tmp=$(mktemp -d)
           HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" foot --check-config -c "$PWD/foot/.config/foot/foot.ini"
           HOME="$tmp" XDG_STATE_HOME="$tmp/.local/state" nvim --headless --clean -u "$PWD/vim/.config/vim/vimrc" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
-          btop --default-config >"$tmp/btop-default.conf"
+          cp "$(command -v btop)" "$tmp/btop"
+          "$tmp/btop" --default-config >"$tmp/btop-default.conf"
           python - "$tmp/btop-default.conf" <<'PY'
           import re
           import sys
