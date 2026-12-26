@@ -36,6 +36,10 @@ wizard_read_line() {
 
 wizard_confirm() {
     local prompt=$1 default=${2:-y} answer
+    if wizard_tui_available; then
+        wizard_tui_confirm "$prompt" "$default"
+        return $?
+    fi
     while true; do
         wizard_read_line "$prompt" "$default"
         if ((WIZARD_EOF)); then
@@ -51,20 +55,32 @@ wizard_confirm() {
 }
 
 wizard_maybe_load_profile() {
-    local names=() name line
+    local names=() name line candidate
     [[ -r $PROFILES_FILE ]] || return 0
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         if [[ $line =~ ^\[profile\ ([^]]+)\]$ ]]; then
-            profile_valid_name "${BASH_REMATCH[1]}" && names+=("${BASH_REMATCH[1]}")
+            candidate=${BASH_REMATCH[1]}
+            if profile_valid_name "$candidate"; then
+                names+=("$candidate")
+            fi
         fi
     done <"$PROFILES_FILE"
     ((${#names[@]} > 0)) || return 0
 
-    info "Saved install profiles: ${names[*]}"
-    wizard_read_line "Load an install profile (name, or blank for new selection): " ""
-    [[ -n $WIZARD_REPLY ]] || return 0
-    name=$WIZARD_REPLY
+    if wizard_tui_available; then
+        if ! wizard_tui_pick_profile "${names[@]}"; then
+            WIZARD_ABORTED=1
+            return 0
+        fi
+        [[ -n $WIZARD_REPLY ]] || return 0
+        name=$WIZARD_REPLY
+    else
+        info "Saved install profiles: ${names[*]}"
+        wizard_read_line "Load an install profile (name, or blank for new selection): " ""
+        [[ -n $WIZARD_REPLY ]] || return 0
+        name=$WIZARD_REPLY
+    fi
     profile_load "$name"
     ok "Loaded install profile: $name"
     WIZARD_LOADED_PROFILE=$name
@@ -76,21 +92,31 @@ wizard_run() {
     WIZARD_PROFILE_SAVE=${SAVE_PROFILE_NAME:-}
     selection_apply_defaults
 
-    section "Nocturne Installer Wizard"
-    info "Core packages are always checked. Optional packages start unselected."
+    if ! wizard_tui_available; then
+        section "Nocturne Installer Wizard"
+        info "Core packages are always checked. Optional packages start unselected."
+    fi
     wizard_maybe_load_profile
+    ((WIZARD_ABORTED)) && return 0
     if [[ -z $WIZARD_LOADED_PROFILE ]]; then
         selection_clear_packages
         selection_clear_components
         wizard_select_packages
+        ((WIZARD_ABORTED)) && return 0
         wizard_select_components
+        ((WIZARD_ABORTED)) && return 0
         wizard_select_aur_helper
+        ((WIZARD_ABORTED)) && return 0
     fi
 
     if [[ -z ${SAVE_PROFILE_NAME:-} ]]; then
-        wizard_read_line "Save selection as install profile (name, blank to skip): " ""
-        if [[ -n $WIZARD_REPLY ]]; then
-            WIZARD_PROFILE_SAVE=$WIZARD_REPLY
+        if wizard_tui_available; then
+            wizard_tui_prompt_save_profile
+        else
+            wizard_read_line "Save selection as install profile (name, blank to skip): " ""
+            if [[ -n $WIZARD_REPLY ]]; then
+                WIZARD_PROFILE_SAVE=$WIZARD_REPLY
+            fi
         fi
     fi
     if [[ -n $WIZARD_PROFILE_SAVE ]]; then

@@ -39,6 +39,10 @@ wizard_add_component_checked() {
 }
 
 wizard_select_components() {
+    if wizard_tui_available; then
+        wizard_tui_select_components
+        return 0
+    fi
     section "Dotfile Components"
     wizard_print_component_menu
     wizard_read_line "Select components (numbers/IDs, comma-separated, 'all', 'core', 'none'; blank = all available): " "all"
