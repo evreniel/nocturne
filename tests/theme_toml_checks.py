@@ -43,7 +43,7 @@ def _check_style_refs(label: str, value: object, palette: dict, errors: list[str
 
 
 def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
-    noctalia = _load_toml("stow/noctalia/.config/noctalia/config.toml", errors)
+    noctalia = _load_toml("stow/noctalia/.config/nocturne/noctalia/config.toml", errors)
     expected_theme = {
         "mode": "dark", "shell_mode": "follow", "source": "custom",
         "custom_palette": "NocturneCrimson", "terminal_colors": "palette",
@@ -51,7 +51,7 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     }
     if noctalia.get("theme") != expected_theme:
         errors.append("Noctalia config theme table does not match the Nocturne default")
-    alacritty = _load_toml("stow/alacritty/.config/alacritty/alacritty.toml", errors)
+    alacritty = _load_toml("stow/alacritty/.config/nocturne/alacritty/alacritty.toml", errors)
     if alacritty.get("general", {}).get("import") != [
         "~/.local/state/nocturne/theme/alacritty.toml"
     ]:
@@ -59,7 +59,7 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
 
 
 def _validate_starship(dark: dict[str, str], errors: list[str]) -> None:
-    starship = _load_toml("stow/starship/.config/starship.toml", errors)
+    starship = _load_toml("stow/starship/.config/nocturne/starship/starship.toml", errors)
     if starship.get("palette") != "nocturne":
         errors.append("starship config: palette must be nocturne")
     colors = starship.get("palettes", {}).get("nocturne", {})
@@ -76,7 +76,7 @@ def _validate_starship(dark: dict[str, str], errors: list[str]) -> None:
 
 
 def _validate_helix(dark: dict[str, str], errors: list[str]) -> None:
-    helix = _load_toml("stow/helix/.config/helix/config.toml", errors)
+    helix = _load_toml("stow/helix/.config/nocturne/helix/config.toml", errors)
     if helix.get("theme") != "nocturne":
         errors.append("helix config: theme must be nocturne")
     editor = helix.get("editor", {})
@@ -86,7 +86,7 @@ def _validate_helix(dark: dict[str, str], errors: list[str]) -> None:
         "normal": "block", "insert": "bar", "select": "underline"
     }:
         errors.append("helix config: unexpected cursor-shape settings")
-    theme = _load_toml("stow/helix/.config/helix/themes/nocturne.toml", errors)
+    theme = _load_toml("stow/helix/.config/nocturne/helix/themes/nocturne.toml", errors)
     palette = theme.get("palette", {})
     for name, token in HELIX_PALETTE.items():
         if str(palette.get(name, "")).upper() != dark[token]:

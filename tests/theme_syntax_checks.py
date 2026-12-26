@@ -60,19 +60,19 @@ def _check_elisp(relative: str, errors: list[str]) -> None:
 
 def validate_syntax(errors: list[str]) -> None:
     for tool, relative in (
-        ("bash", "stow/bash/.bashrc"),
-        ("zsh", "stow/zsh/.zshrc"),
-        ("fish", "stow/fish/.config/fish/config.fish"),
+        ("bash", "stow/bash/.config/nocturne/bash/bashrc"),
+        ("zsh", "stow/zsh/.config/nocturne/zsh/zshrc"),
+        ("fish", "stow/fish/.config/nocturne/fish/config.fish"),
     ):
         _check_command(relative, [tool, "-n", str(ROOT / relative)], errors)
     for relative in (
-        "stow/wezterm/.config/wezterm/wezterm.lua",
-        "stow/neovim/.config/nvim/init.lua",
+        "stow/wezterm/.config/nocturne/wezterm/wezterm.lua",
+        "stow/neovim/.config/nocturne/neovim/init.lua",
     ):
         _check_command(relative, ["luac", "-p", str(ROOT / relative)], errors)
     for relative in (
-        "stow/emacs/.config/emacs/init.el",
-        "stow/emacs/.config/emacs/themes/nocturne-crimson-theme.el",
+        "stow/emacs/.config/nocturne/emacs/init.el",
+        "stow/emacs/.config/nocturne/emacs/themes/nocturne-crimson-theme.el",
     ):
         _check_elisp(relative, errors)
     if shutil.which("nvim"):
@@ -84,10 +84,10 @@ def validate_syntax(errors: list[str]) -> None:
                 "XDG_STATE_HOME": f"{home}/.local/state",
             }
             _check_command(
-                "stow/vim/.config/vim/vimrc",
+                "stow/vim/.config/nocturne/vim/vimrc",
                 [
                     "nvim", "--headless", "--clean", "-u",
-                    str(ROOT / "stow/vim/.config/vim/vimrc"),
+                    str(ROOT / "stow/vim/.config/nocturne/vim/vimrc"),
                     "-c", 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end',
                     "-c", "qa!",
                 ],

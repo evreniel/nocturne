@@ -10,6 +10,7 @@ setup_dotfiles() {
     section "Dotfiles"
     check_xdg_config_home
     load_managed_paths
+    legacy_migrate || die "Could not remove legacy Nocturne links."
     scan_setup_conflicts
     check_target_writability
 
@@ -76,11 +77,13 @@ uninstall_dotfiles() {
     section "Uninstall"
     check_xdg_config_home
     load_managed_paths
+    legacy_migrate || die "Could not remove legacy Nocturne links."
 
     if ((DRY_RUN)); then
         info "[dry-run] remove Nocturne symlinks from $HOME"
         remove_owned_links 1
         path_block_remove_all 1
+        source_block_remove_all 1
         return 0
     fi
 
@@ -93,6 +96,7 @@ uninstall_dotfiles() {
         prune_empty_dirs
         ok "Removed $REMOVED_COUNT Nocturne symlink(s)."
     fi
-    path_block_remove_all 0
+    path_block_remove_all 0 || die "Could not remove some shell PATH blocks."
+    source_block_remove_all 0 || die "Could not remove some shell source blocks."
     info "User files and backups in $BACKUP_ROOT were left untouched."
 }

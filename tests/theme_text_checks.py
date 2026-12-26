@@ -7,69 +7,69 @@ import re
 from theme_token_checks import ROOT
 
 TEXT_CHECKS = {
-    "stow/kitty/.config/kitty/kitty.conf": [
+    "stow/kitty/.config/nocturne/kitty/kitty.conf": [
         "include ~/.local/state/nocturne/theme/kitty-colors.conf",
         "font_family JetBrainsMono Nerd Font",
     ],
-    "stow/ghostty/.config/ghostty/config": [
+    "stow/ghostty/.config/nocturne/ghostty/config": [
         "config-file = ?~/.local/state/nocturne/theme/ghostty-colors",
     ],
-    "stow/foot/.config/foot/foot.ini": [
+    "stow/foot/.config/nocturne/foot/foot.ini": [
         "include=-~/.local/state/nocturne/theme/foot-colors.ini",
     ],
-    "stow/wezterm/.config/wezterm/wezterm.lua": [
+    "stow/wezterm/.config/nocturne/wezterm/wezterm.lua": [
         "/.local/state/nocturne/theme/wezterm-colors.lua",
         "pcall(dofile, theme_path)",
         "config.colors = generated",
     ],
-    "stow/neovim/.config/nvim/init.lua": [
+    "stow/neovim/.config/nocturne/neovim/init.lua": [
         "~/.local/state/nocturne/theme/nvim.lua",
         "dofile(theme_file)",
     ],
-    "stow/vim/.config/vim/vimrc": [
+    "stow/vim/.config/nocturne/vim/vimrc": [
         "~/.local/state/nocturne/theme/vim.vim",
         "source ",
     ],
-    "stow/emacs/.config/emacs/init.el": [
+    "stow/emacs/.config/nocturne/emacs/init.el": [
         '"themes"',
         "nocturne-crimson-theme.el",
         "(load-theme 'nocturne-crimson t)",
     ],
-    "stow/bash/.bashrc": [
+    "stow/bash/.config/nocturne/bash/bashrc": [
         'export PATH="$HOME/.local/bin:$PATH"',
         "starship init bash",
         "zoxide init bash",
         "fzf --bash",
     ],
-    "stow/zsh/.zshrc": [
+    "stow/zsh/.config/nocturne/zsh/zshrc": [
         'path=("$HOME/.local/bin" $path)',
         "starship init zsh",
         "zoxide init zsh",
         "fzf --zsh",
     ],
-    "stow/fish/.config/fish/config.fish": [
+    "stow/fish/.config/nocturne/fish/config.fish": [
         "fish_add_path --global $HOME/.local/bin",
         "starship init fish | source",
         "zoxide init fish | source",
         "fzf --fish | source",
     ],
-    "stow/niri/.config/niri/config.kdl": [
+    "stow/niri/.config/nocturne/niri/config.kdl": [
         'include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"',
     ],
-    "stow/alacritty/.config/alacritty/alacritty.toml": [
+    "stow/alacritty/.config/nocturne/alacritty/alacritty.toml": [
         "~/.local/state/nocturne/theme/alacritty.toml",
     ],
 }
 
 
 def _validate_btop(errors: list[str]) -> None:
-    btop = (ROOT / "stow/btop/.config/btop/btop.conf").read_text(encoding="utf-8")
+    btop = (ROOT / "stow/btop/.config/nocturne/btop/btop.conf").read_text(encoding="utf-8")
     for line in btop.splitlines():
         if line and not line.startswith("#") and not re.fullmatch(r"[a-z_]+ = .+", line):
             errors.append(f"btop config: malformed line {line!r}")
     if 'color_theme = "nocturne"' not in btop:
         errors.append("btop config: color_theme must be nocturne")
-    theme = (ROOT / "stow/btop/.config/btop/themes/nocturne.theme").read_text(encoding="utf-8")
+    theme = (ROOT / "stow/btop/.config/nocturne/btop/themes/nocturne.theme").read_text(encoding="utf-8")
     theme_keys = []
     for line in theme.splitlines():
         if not line or line.startswith("#"):
