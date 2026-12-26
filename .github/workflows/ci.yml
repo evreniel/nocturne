@@ -19,7 +19,7 @@ jobs:
       image: archlinux/archlinux
       options: --user root
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install niri
         run: pacman -Sy --noconfirm --needed git niri python
       - name: Validate niri config
