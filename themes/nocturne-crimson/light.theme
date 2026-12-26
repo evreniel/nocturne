@@ -1,5 +1,5 @@
 # Nocturne Crimson, light variant.
-# Source of truth for generated Niri and Alacritty colors.
+# Source of truth for generated theme colors across desktop, terminals, and editors.
 # The matching Noctalia palette is in noctalia/.config/noctalia/palettes/.
 
 primary=#B01E2F

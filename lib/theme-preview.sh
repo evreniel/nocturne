@@ -54,16 +54,24 @@ theme_show() {
     else
         info "State: not generated ($THEME_STATE_FILE)"
     fi
-    if [[ -f $THEME_NIRI_FILE ]]; then
-        info "Niri colors: $THEME_NIRI_FILE"
-    else
-        info "Niri colors: not generated ($THEME_NIRI_FILE)"
-    fi
-    if [[ -f $THEME_ALACRITTY_FILE ]]; then
-        info "Alacritty colors: $THEME_ALACRITTY_FILE"
-    else
-        info "Alacritty colors: not generated ($THEME_ALACRITTY_FILE)"
-    fi
+    local entry label file
+    for entry in \
+        "Niri colors=$THEME_NIRI_FILE" \
+        "Alacritty colors=$THEME_ALACRITTY_FILE" \
+        "Kitty colors=$THEME_KITTY_FILE" \
+        "Ghostty colors=$THEME_GHOSTTY_FILE" \
+        "Foot colors=$THEME_FOOT_FILE" \
+        "WezTerm colors=$THEME_WEZTERM_FILE" \
+        "Neovim colors=$THEME_NVIM_FILE" \
+        "Vim colors=$THEME_VIM_FILE"; do
+        label=${entry%%=*}
+        file=${entry#*=}
+        if [[ -f $file ]]; then
+            info "$label: $file"
+        else
+            info "$label: not generated ($file)"
+        fi
+    done
 
     if command -v noctalia >/dev/null 2>&1; then
         local scheme

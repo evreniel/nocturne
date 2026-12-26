@@ -1,0 +1,19 @@
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-k ctrl-t": "theme_selector::Toggle",
+      "ctrl-k ctrl-e": "project_panel::ToggleFocus",
+      "ctrl-k ctrl-b": "workspace::ToggleLeftDock"
+    }
+  },
+  {
+    "context": "Editor && mode == full",
+    "bindings": {
+      "ctrl-shift-d": "editor::DuplicateLineDown",
+      "alt-shift-up": "editor::MoveLineUp",
+      "alt-shift-down": "editor::MoveLineDown",
+      "ctrl-shift-i": "editor::Format"
+    }
+  }
+]

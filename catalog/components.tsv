@@ -11,10 +11,10 @@ fish	shells	Fish	fish	fish	fish
 starship	cli-tools	Starship	starship	starship	starship
 btop	cli-tools	btop	btop	btop	btop
 fastfetch	cli-tools	fastfetch	fastfetch	fastfetch	fastfetch
-zed	editors	Zed	zed	zed	zed
+zed	editors	Zed	zed	zed	zeditor
 code	editors	Visual Studio Code	code	code	code
-vscodium	editors	VSCodium	vscodium	vscodium-bin	vscodium
-neovim	editors	Neovim	neovim	neovim	neovim
+vscodium	editors	VSCodium	vscodium	vscodium-bin	codium
+neovim	editors	Neovim	neovim	neovim	nvim
 helix	editors	Helix	helix	helix	helix
 vim	editors	Vim	vim	vim	vim
 emacs	editors	Emacs	emacs	emacs	emacs

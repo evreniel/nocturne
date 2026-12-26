@@ -7,12 +7,18 @@ if [[ -n ${NOCTURNE_THEME_CORE_LOADED:-} ]]; then
 fi
 NOCTURNE_THEME_CORE_LOADED=1
 
-# Niri and Alacritty configs import these exact paths, so they stay under
-# ~/.local/state regardless of XDG_STATE_HOME.
+# Shipped configs import these exact paths, so they stay under ~/.local/state
+# regardless of XDG_STATE_HOME.
 THEME_STATE_DIR="$HOME/.local/state/nocturne/theme"
 THEME_STATE_FILE="$THEME_STATE_DIR/state"
 THEME_NIRI_FILE="$THEME_STATE_DIR/niri-colors.kdl"
 THEME_ALACRITTY_FILE="$THEME_STATE_DIR/alacritty.toml"
+THEME_KITTY_FILE="$THEME_STATE_DIR/kitty-colors.conf"
+THEME_GHOSTTY_FILE="$THEME_STATE_DIR/ghostty-colors"
+THEME_FOOT_FILE="$THEME_STATE_DIR/foot-colors.ini"
+THEME_WEZTERM_FILE="$THEME_STATE_DIR/wezterm-colors.lua"
+THEME_NVIM_FILE="$THEME_STATE_DIR/nvim.lua"
+THEME_VIM_FILE="$THEME_STATE_DIR/vim.vim"
 
 THEME_PROFILES=(nocturne-crimson nocturne-monochrome)
 THEME_MODES=(dark light auto)

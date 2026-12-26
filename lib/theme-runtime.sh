@@ -57,11 +57,11 @@ theme_apply() {
                 noctalia_synced=1
             else
                 resolved=$(theme_time_fallback)
-                warn "Noctalia did not resolve auto mode; using the local fallback ($resolved) for Niri and Alacritty."
+                warn "Noctalia did not resolve auto mode; using the local fallback ($resolved) for generated theme files."
             fi
         else
             resolved=$(theme_time_fallback)
-            warn "Noctalia is not running; auto uses the local fallback ($resolved) for Niri and Alacritty."
+            warn "Noctalia is not running; auto uses the local fallback ($resolved) for generated theme files."
         fi
     else
         resolved=$mode
@@ -93,12 +93,12 @@ theme_apply() {
     if ((noctalia_synced)); then
         ok "Noctalia palette updated: $(theme_palette_name "$profile"), mode $mode."
     elif ((noctalia_reachable)); then
-        warn "Noctalia runtime was not updated; generated Niri and Alacritty colors are ready."
+        warn "Noctalia runtime was not updated; generated theme files are ready."
     else
-        warn "Noctalia is not running; only generated Niri and Alacritty colors were updated. Rerun this command inside the session to update Noctalia."
+        warn "Noctalia is not running; only generated theme files were updated. Rerun this command inside the session to update Noctalia."
     fi
     if [[ $mode == auto ]]; then
-        info "Auto mode: Noctalia follows its day/night schedule. Niri and Alacritty use the resolved $resolved palette; rerun ./install.sh theme mode auto after a schedule change to refresh them."
+        info "Auto mode: Noctalia follows its day/night schedule. Generated theme files use the resolved $resolved palette; rerun ./install.sh theme mode auto after a schedule change to refresh them."
     fi
     return 0
 }

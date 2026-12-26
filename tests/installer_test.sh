@@ -17,7 +17,9 @@ mkdir -p "$SANDBOX_BIN"
 BLOCKED_COMMANDS=(
     pacman sudo doas stow niri noctalia alacritty swaylock uwsm
     xwayland-satellite playerctl wpctl pipewire pipewire-pulse systemctl fc-list
-    paru yay
+    paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
+    vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
+    starship btop fastfetch fzf zoxide lua luac
 )
 
 for file in /usr/bin/*; do
@@ -91,6 +93,23 @@ command_for_package() {
         pipewire-pulse) printf 'pipewire-pulse\n' ;;
         wireplumber) printf 'wpctl\n' ;;
         playerctl) printf 'playerctl\n' ;;
+        kitty) printf 'kitty\n' ;;
+        ghostty) printf 'ghostty\n' ;;
+        foot) printf 'foot\n' ;;
+        wezterm) printf 'wezterm\n' ;;
+        zsh) printf 'zsh\n' ;;
+        fish) printf 'fish\n' ;;
+        starship) printf 'starship\n' ;;
+        btop) printf 'btop\n' ;;
+        fastfetch) printf 'fastfetch\n' ;;
+        zed) printf 'zeditor\n' ;;
+        code) printf 'code\n' ;;
+        vscodium-bin) printf 'codium\n' ;;
+        neovim) printf 'nvim\n' ;;
+        helix) printf 'helix\n' ;;
+        vim) printf 'vim\n' ;;
+        emacs) printf 'emacs\n' ;;
+        sublime-text-4) printf 'subl\n' ;;
         *) printf '\n' ;;
     esac
 }
@@ -174,6 +193,23 @@ install_for_package() {
         pipewire-pulse) cmd=pipewire-pulse ;;
         wireplumber) cmd=wpctl ;;
         playerctl) cmd=playerctl ;;
+        kitty) cmd=kitty ;;
+        ghostty) cmd=ghostty ;;
+        foot) cmd=foot ;;
+        wezterm) cmd=wezterm ;;
+        zsh) cmd=zsh ;;
+        fish) cmd=fish ;;
+        starship) cmd=starship ;;
+        btop) cmd=btop ;;
+        fastfetch) cmd=fastfetch ;;
+        zed) cmd=zeditor ;;
+        code) cmd=code ;;
+        vscodium-bin) cmd=codium ;;
+        neovim) cmd=nvim ;;
+        helix) cmd=helix ;;
+        vim) cmd=vim ;;
+        emacs) cmd=emacs ;;
+        sublime-text-4) cmd=subl ;;
     esac
     [[ -n $cmd ]] || return 0
     [[ -e $TEST_STUB_DIR/$cmd || -L $TEST_STUB_DIR/$cmd ]] && return 0
@@ -321,7 +357,9 @@ EOF
     chmod +x "$T_TEMPLATES/stow"
 
     local name
-    for name in uwsm alacritty swaylock xwayland-satellite pipewire pipewire-pulse wpctl playerctl; do
+    for name in uwsm alacritty swaylock xwayland-satellite pipewire pipewire-pulse \
+        wpctl playerctl kitty ghostty foot wezterm zsh fish starship btop fastfetch \
+        zeditor code codium nvim vim helix emacs subl; do
         write_template "$name" '#!/usr/bin/env bash
 exit 0'
     done
@@ -635,6 +673,22 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
 
+    local theme_dir="$T_HOME/.local/state/nocturne/theme" file
+    for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim; do
+        assert_file "$theme_dir/$file"
+        assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
+    done
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background "#0B0E13"'
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'color1 "#F05A68"'
+    assert_contains "$(cat "$theme_dir/ghostty-colors")" 'background = #0B0E13'
+    assert_contains "$(cat "$theme_dir/ghostty-colors")" 'palette = 1=#F05A68'
+    assert_contains "$(cat "$theme_dir/foot-colors.ini")" 'background=0B0E13'
+    assert_contains "$(cat "$theme_dir/foot-colors.ini")" 'regular1=F05A68'
+    assert_contains "$(cat "$theme_dir/wezterm-colors.lua")" 'background = "#0B0E13"'
+    assert_contains "$(cat "$theme_dir/nvim.lua")" 'set(0, "Normal", { fg = "#E8E4DD", bg = "#0B0E13" })'
+    assert_contains "$(cat "$theme_dir/vim.vim")" 'highlight Normal guifg=#E8E4DD guibg=#0B0E13'
+
     : >"$T_PACMAN/noctalia.log"
     TEST_NOCTALIA_RUNNING=1 run_installer theme set nocturne-monochrome light
     assert_eq "$LAST_RC" 0 "theme set exit code"
@@ -644,6 +698,8 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#F2F1EE"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'foreground = "#15171A"'
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background "#F2F1EE"'
+    assert_contains "$(cat "$theme_dir/wezterm-colors.lua")" 'background = "#F2F1EE"'
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
     assert_contains "$log" "theme-mode-set light"
@@ -784,7 +840,7 @@ test_theme_rollback_and_invalid_state() {
 
     run_installer theme mode light
     assert_eq "$LAST_RC" 0 "theme mode light"
-    assert_contains "$LAST_OUT" "Noctalia is not running; only generated Niri and Alacritty colors were updated"
+    assert_contains "$LAST_OUT" "Noctalia is not running; only generated theme files were updated"
     assert_contains "$(cat "$theme_dir/state")" "mode=light"
     assert_contains "$(cat "$theme_dir/state")" "resolved=light"
     assert_contains "$(cat "$theme_dir/alacritty.toml")" 'background = "#F4EFE8"'
@@ -814,7 +870,7 @@ test_theme_dry_run_and_set_failure() {
     TEST_NOCTALIA_RUNNING=1 TEST_NOCTALIA_SET_FAIL=1 run_installer theme set nocturne-monochrome light
     assert_eq "$LAST_RC" 0 "theme set should succeed when Noctalia set fails"
     assert_contains "$LAST_OUT" "Could not update the Noctalia runtime palette."
-    assert_contains "$LAST_OUT" "Noctalia runtime was not updated; generated Niri and Alacritty colors are ready."
+    assert_contains "$LAST_OUT" "Noctalia runtime was not updated; generated theme files are ready."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "state saved despite IPC failure"
 }
 
@@ -900,14 +956,124 @@ test_catalog_parsing_and_cli() {
     assert_contains "$LAST_OUT" "No packages match: no-such-package"
 }
 
+test_optional_components_link_and_theme_files() {
+    export TEST_FONTS=1
+    preinstall_all
+    local pkg file theme_dir
+    for pkg in kitty ghostty foot wezterm zsh fish starship btop fastfetch \
+        zed code vscodium-bin neovim helix vim emacs sublime-text-4; do
+        preinstall "$pkg"
+    done
+    run_installer --skip-packages --components all
+    assert_eq "$LAST_RC" 0 "all components setup exit code"
+    assert_contains "$LAST_OUT" "Selected components: niri,noctalia,alacritty,kitty,ghostty,foot,wezterm,bash,zsh,fish,starship,btop,fastfetch,zed,code,vscodium,neovim,helix,vim,emacs,sublime-text"
+
+    assert_link_to "$T_HOME/.config/kitty/kitty.conf" "$REPO_ROOT/kitty/.config/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.config/ghostty/config" "$REPO_ROOT/ghostty/.config/ghostty/config"
+    assert_link_to "$T_HOME/.config/foot/foot.ini" "$REPO_ROOT/foot/.config/foot/foot.ini"
+    assert_link_to "$T_HOME/.config/wezterm/wezterm.lua" "$REPO_ROOT/wezterm/.config/wezterm/wezterm.lua"
+    assert_link_to "$T_HOME/.bashrc" "$REPO_ROOT/bash/.bashrc"
+    assert_link_to "$T_HOME/.zshrc" "$REPO_ROOT/zsh/.zshrc"
+    assert_link_to "$T_HOME/.config/fish/config.fish" "$REPO_ROOT/fish/.config/fish/config.fish"
+    assert_link_to "$T_HOME/.config/starship.toml" "$REPO_ROOT/starship/.config/starship.toml"
+    assert_link_to "$T_HOME/.config/btop/btop.conf" "$REPO_ROOT/btop/.config/btop/btop.conf"
+    assert_link_to "$T_HOME/.config/btop/themes/nocturne.theme" "$REPO_ROOT/btop/.config/btop/themes/nocturne.theme"
+    assert_link_to "$T_HOME/.config/fastfetch/config.jsonc" "$REPO_ROOT/fastfetch/.config/fastfetch/config.jsonc"
+    assert_link_to "$T_HOME/.config/zed/settings.json" "$REPO_ROOT/zed/.config/zed/settings.json"
+    assert_link_to "$T_HOME/.config/zed/keymap.json" "$REPO_ROOT/zed/.config/zed/keymap.json"
+    assert_link_to "$T_HOME/.config/zed/themes/nocturne-crimson.json" "$REPO_ROOT/zed/.config/zed/themes/nocturne-crimson.json"
+    assert_link_to "$T_HOME/.config/Code/User/settings.json" "$REPO_ROOT/code/.config/Code/User/settings.json"
+    assert_link_to "$T_HOME/.config/Code/User/keybindings.json" "$REPO_ROOT/code/.config/Code/User/keybindings.json"
+    assert_link_to "$T_HOME/.config/VSCodium/User/settings.json" "$REPO_ROOT/vscodium/.config/VSCodium/User/settings.json"
+    assert_link_to "$T_HOME/.config/VSCodium/User/keybindings.json" "$REPO_ROOT/vscodium/.config/VSCodium/User/keybindings.json"
+    assert_link_to "$T_HOME/.config/nvim/init.lua" "$REPO_ROOT/neovim/.config/nvim/init.lua"
+    assert_link_to "$T_HOME/.config/helix/config.toml" "$REPO_ROOT/helix/.config/helix/config.toml"
+    assert_link_to "$T_HOME/.config/helix/themes/nocturne.toml" "$REPO_ROOT/helix/.config/helix/themes/nocturne.toml"
+    assert_link_to "$T_HOME/.config/vim/vimrc" "$REPO_ROOT/vim/.config/vim/vimrc"
+    assert_link_to "$T_HOME/.config/emacs/init.el" "$REPO_ROOT/emacs/.config/emacs/init.el"
+    assert_link_to "$T_HOME/.config/emacs/themes/nocturne-crimson-theme.el" "$REPO_ROOT/emacs/.config/emacs/themes/nocturne-crimson-theme.el"
+    assert_link_to "$T_HOME/.config/sublime-text/Packages/User/Preferences.sublime-settings" "$REPO_ROOT/sublime-text/.config/sublime-text/Packages/User/Preferences.sublime-settings"
+    assert_link_to "$T_HOME/.config/sublime-text/Packages/User/Nocturne.sublime-color-scheme" "$REPO_ROOT/sublime-text/.config/sublime-text/Packages/User/Nocturne.sublime-color-scheme"
+
+    theme_dir="$T_HOME/.local/state/nocturne/theme"
+    for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim; do
+        assert_file "$theme_dir/$file"
+        assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
+    done
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background "#0B0E13"'
+    assert_contains "$(cat "$theme_dir/ghostty-colors")" 'background = #0B0E13'
+    assert_contains "$(cat "$theme_dir/foot-colors.ini")" 'background=0B0E13'
+    assert_contains "$(cat "$theme_dir/wezterm-colors.lua")" 'background = "#0B0E13"'
+    assert_contains "$(cat "$theme_dir/nvim.lua")" 'set(0, "Normal", { fg = "#E8E4DD", bg = "#0B0E13" })'
+    assert_contains "$(cat "$theme_dir/vim.vim")" 'highlight Normal guifg=#E8E4DD guibg=#0B0E13'
+
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall optional components exit code"
+    assert_absent "$T_HOME/.config/kitty/kitty.conf"
+    assert_absent "$T_HOME/.config/wezterm/wezterm.lua"
+    assert_absent "$T_HOME/.bashrc"
+    assert_absent "$T_HOME/.config/nvim/init.lua"
+    assert_absent "$T_HOME/.config/sublime-text/Packages/User/Nocturne.sublime-color-scheme"
+}
+
+test_shell_starter_configs_and_path() {
+    export TEST_FONTS=1
+    preinstall_all
+    preinstall zsh
+    preinstall fish
+    run_installer --skip-packages --components bash,zsh,fish
+    assert_eq "$LAST_RC" 0 "shell components setup exit code"
+    assert_link_to "$T_HOME/.bashrc" "$REPO_ROOT/bash/.bashrc"
+    assert_link_to "$T_HOME/.zshrc" "$REPO_ROOT/zsh/.zshrc"
+    assert_link_to "$T_HOME/.config/fish/config.fish" "$REPO_ROOT/fish/.config/fish/config.fish"
+    assert_absent "$T_HOME/.config/niri/config.kdl"
+    assert_contains "$(cat "$T_HOME/.bashrc")" "export PATH=\"\$HOME/.local/bin:\$PATH\""
+    assert_contains "$(cat "$T_HOME/.bashrc")" 'starship init bash'
+    assert_contains "$(cat "$T_HOME/.bashrc")" 'zoxide init bash'
+    assert_contains "$(cat "$T_HOME/.bashrc")" 'fzf --bash'
+    assert_contains "$(cat "$T_HOME/.zshrc")" "path=(\"\$HOME/.local/bin\" \$path)"
+    assert_contains "$(cat "$T_HOME/.zshrc")" 'starship init zsh'
+    assert_contains "$(cat "$T_HOME/.zshrc")" 'zoxide init zsh'
+    assert_contains "$(cat "$T_HOME/.zshrc")" 'fzf --zsh'
+    assert_contains "$(cat "$T_HOME/.config/fish/config.fish")" "fish_add_path --global \$HOME/.local/bin"
+    assert_contains "$(cat "$T_HOME/.config/fish/config.fish")" 'starship init fish | source'
+    assert_contains "$(cat "$T_HOME/.config/fish/config.fish")" 'zoxide init fish | source'
+    assert_contains "$(cat "$T_HOME/.config/fish/config.fish")" 'fzf --fish | source'
+    assert_contains "$LAST_OUT" "Skipping PATH block in $T_HOME/.bashrc: it is a symlink and is left untouched."
+    assert_contains "$LAST_OUT" "Skipping PATH block in $T_HOME/.zshrc: it is a symlink and is left untouched."
+    assert_file "$T_HOME/.config/fish/conf.d/nocturne-path.fish"
+    assert_contains "$(cat "$T_HOME/.config/fish/conf.d/nocturne-path.fish")" "fish_add_path --global \$HOME/.local/bin"
+    local state_file="$T_HOME/.local/state/nocturne/path-blocks.tsv"
+    assert_file "$state_file"
+    assert_eq "$(wc -l <"$state_file")" 1 "PATH block state records only fish"
+    assert_contains "$(cat "$state_file")" ".config/fish/conf.d/nocturne-path.fish"
+
+    run_installer --skip-packages --components bash,zsh,fish
+    assert_eq "$LAST_RC" 0 "shell components rerun exit code"
+}
+
+test_component_requires_package_or_selection() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --skip-packages --components ghostty
+    [[ $LAST_RC -ne 0 ]] || fail "unavailable component should fail"
+    assert_contains "$LAST_OUT" "Component ghostty is not available: package ghostty is not installed or selected"
+    assert_absent "$T_HOME/.config/ghostty"
+
+    run_installer --packages kitty --components kitty --dry-run
+    assert_eq "$LAST_RC" 0 "selected package makes component available"
+    assert_contains "$LAST_OUT" "Selected components: kitty"
+}
+
 test_scripted_wizard_component_picker() {
-    printf '%s\n' '' '+kitty' 'done' 'core,kitty' '' 'y' >"$T_PACMAN/wizard.in"
+    printf '%s\n' '' '+kitty' 'done' 'core,kitty,ghostty' '' 'y' >"$T_PACMAN/wizard.in"
     run_installer --wizard --skip-packages --dry-run <"$T_PACMAN/wizard.in"
     assert_eq "$LAST_RC" 0 "wizard exit code"
     assert_contains "$LAST_OUT" "Nocturne Installer Wizard"
     assert_contains "$LAST_OUT" "Optional official packages: kitty"
-    assert_contains "$LAST_OUT" "Skipping component kitty: config files are not shipped yet"
-    assert_contains "$LAST_OUT" "Dotfile components: niri,noctalia,alacritty"
+    assert_contains "$LAST_OUT" "Skipping component ghostty: package ghostty is not installed or selected"
+    assert_contains "$LAST_OUT" "Dotfile components: niri,noctalia,alacritty,kitty"
     assert_contains "$LAST_OUT" "Dry run: no packages, files, or profiles will be changed."
     assert_absent "$T_HOME/.config"
 }
@@ -1197,6 +1363,9 @@ run_test "theme argument errors" test_theme_argument_errors
 run_test "theme rollback and invalid state" test_theme_rollback_and_invalid_state
 run_test "theme dry-run and Noctalia failure" test_theme_dry_run_and_set_failure
 run_test "catalog parsing and CLI" test_catalog_parsing_and_cli
+run_test "optional components link and theme files" test_optional_components_link_and_theme_files
+run_test "shell starter configs and PATH blocks" test_shell_starter_configs_and_path
+run_test "component requires package or selection" test_component_requires_package_or_selection
 run_test "scripted wizard component picker" test_scripted_wizard_component_picker
 run_test "AUR wizard selection" test_aur_wizard_selection
 run_test "AUR default paru bootstrap dry-run" test_aur_default_paru_bootstrap_dry_run

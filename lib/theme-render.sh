@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated Niri and Alacritty theme color files.
+# Generated theme color files for Niri, terminals, and editors.
 
 if [[ -n ${NOCTURNE_THEME_RENDER_LOADED:-} ]]; then
     return 0
@@ -71,11 +71,27 @@ white = "${THEME_TOKENS[bright_white]}"
 EOF
 }
 
+theme_render_all() {
+    local dir=$1 profile=$2 resolved=$3
+    theme_render_niri "$dir/niri-colors.kdl" "$profile" "$resolved" &&
+        theme_render_alacritty "$dir/alacritty.toml" "$profile" "$resolved" &&
+        theme_render_kitty "$dir/kitty-colors.conf" "$profile" "$resolved" &&
+        theme_render_ghostty "$dir/ghostty-colors" "$profile" "$resolved" &&
+        theme_render_foot "$dir/foot-colors.ini" "$profile" "$resolved" &&
+        theme_render_wezterm "$dir/wezterm-colors.lua" "$profile" "$resolved" &&
+        theme_render_nvim "$dir/nvim.lua" "$profile" "$resolved" &&
+        theme_render_vim "$dir/vim.vim" "$profile" "$resolved"
+}
+
 theme_write_state_files() {
     local profile=$1 mode=$2 resolved=$3
+    local -a files=(
+        niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim
+    )
     if ((DRY_RUN)); then
         info "[dry-run] write $THEME_STATE_FILE ($profile, mode $mode, resolved $resolved)"
-        info "[dry-run] generate $THEME_NIRI_FILE and $THEME_ALACRITTY_FILE"
+        info "[dry-run] generate ${#files[@]} theme files under $THEME_STATE_DIR"
         return 0
     fi
 
@@ -85,8 +101,7 @@ theme_write_state_files() {
     mkdir -p -- "$THEME_STATE_DIR" || return 1
     local tmp
     tmp=$(mktemp -d "$THEME_STATE_DIR/.render.XXXXXX") || return 1
-    if ! theme_render_niri "$tmp/niri-colors.kdl" "$profile" "$resolved" ||
-        ! theme_render_alacritty "$tmp/alacritty.toml" "$profile" "$resolved" ||
+    if ! theme_render_all "$tmp" "$profile" "$resolved" ||
         ! printf 'profile=%s\nmode=%s\nresolved=%s\n' "$profile" "$mode" "$resolved" >"$tmp/state"; then
         rm -rf -- "$tmp"
         return 1
@@ -102,13 +117,18 @@ theme_write_state_files() {
         fi
     fi
 
-    if ! chmod 644 -- "$tmp/niri-colors.kdl" "$tmp/alacritty.toml" "$tmp/state"; then
+    if ! (cd "$tmp" && chmod 644 -- "${files[@]}" state); then
         rm -rf -- "$tmp"
         return 1
     fi
-    if ! mv -f -- "$tmp/niri-colors.kdl" "$THEME_NIRI_FILE" ||
-        ! mv -f -- "$tmp/alacritty.toml" "$THEME_ALACRITTY_FILE" ||
-        ! mv -f -- "$tmp/state" "$THEME_STATE_FILE"; then
+    local file
+    for file in "${files[@]}"; do
+        if ! mv -f -- "$tmp/$file" "$THEME_STATE_DIR/$file"; then
+            rm -rf -- "$tmp"
+            return 1
+        fi
+    done
+    if ! mv -f -- "$tmp/state" "$THEME_STATE_FILE"; then
         rm -rf -- "$tmp"
         return 1
     fi

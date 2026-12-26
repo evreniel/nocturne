@@ -1,0 +1,87 @@
+# Nocturne: Starship prompt configuration.
+# Palette matches the Nocturne Crimson dark tokens.
+
+palette = "nocturne"
+add_newline = true
+command_timeout = 1000
+
+format = "$username$hostname$directory$git_branch$git_status$python$nodejs$rust$golang$docker_context$cmd_duration$line_break$character"
+
+[palettes.nocturne]
+primary = "#EA5367"
+secondary = "#8FA3B8"
+tertiary = "#3FA7B2"
+error = "#FF6B6B"
+on_surface = "#E8E4DD"
+on_surface_variant = "#9AA3B2"
+surface = "#0B0E13"
+surface_container = "#141922"
+
+[username]
+show_always = false
+style_user = "bold primary"
+style_root = "bold error"
+format = "[$user]($style) "
+disabled = false
+
+[hostname]
+ssh_only = true
+style = "bold secondary"
+format = "[at $hostname]($style) "
+disabled = false
+
+[directory]
+style = "bold tertiary"
+repo_root_style = "bold primary"
+read_only = " ro"
+truncation_length = 3
+truncate_to_repo = true
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+style = "bold secondary"
+symbol = "branch "
+format = "on [$symbol$branch]($style) "
+
+[git_status]
+style = "bold error"
+format = "([$all_status$ahead_behind]($style) ) "
+
+[python]
+style = "bold secondary"
+symbol = "py "
+format = "[$symbol($version )]($style)"
+
+[nodejs]
+style = "bold secondary"
+symbol = "node "
+format = "[$symbol($version )]($style)"
+
+[rust]
+style = "bold secondary"
+symbol = "rust "
+format = "[$symbol($version )]($style)"
+
+[golang]
+style = "bold secondary"
+symbol = "go "
+format = "[$symbol($version )]($style)"
+
+[docker_context]
+style = "bold tertiary"
+symbol = "docker "
+format = "[$symbol$context]($style) "
+
+[cmd_duration]
+min_time = 2000
+style = "bold secondary"
+format = "took [$duration]($style) "
+
+[line_break]
+disabled = false
+
+[character]
+success_symbol = "[>](bold primary)"
+error_symbol = "[>](bold error)"
+vimcmd_symbol = "[<](bold tertiary)"
+disabled = false
