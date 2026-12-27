@@ -24,10 +24,10 @@ jobs:
         run: pacman -Sy --noconfirm --needed git niri python stow shellcheck shadow fish zsh neovim foot btop fastfetch starship lua jq
       - name: Check shell scripts
         run: |
-          for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh; do
+          for file in install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
             bash -n "$file"
           done
-          shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh
+          shellcheck -x install.sh lib/*.sh cli/bin/nocturne cli/completions/nocturne.bash tests/installer_test.sh stow/bash/.config/nocturne/bash/bashrc data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
           for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
             fish -n "$file"
           done
@@ -79,7 +79,7 @@ jobs:
           files = (
               "niri-colors.kdl", "alacritty.toml", "kitty-colors.conf",
               "ghostty-colors", "foot-colors.ini", "wezterm-colors.lua",
-              "nvim.lua", "vim.vim",
+              "nvim.lua", "vim.vim", "gtk.css", "thunar.css",
           )
           state = (theme_dir / "state").read_text(encoding="utf-8")
           assert "profile=nocturne-crimson" in state, state
