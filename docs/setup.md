@@ -16,13 +16,13 @@ or an existing desktop.
    for the SDDM theme and login shell setup.
 2. **Dotfiles**: removes historical Nocturne layout symlinks and legacy v0.1.0
    shell blocks, scans the isolated config targets and integration paths for
-   conflicts, backs up anything in the way, links the `niri`, `noctalia`,
-   `kitty`, `fish`, and `starship` config components with `stow --no-folding`,
-   and validates the Niri and Noctalia configs when those tools are present. A
-   stow or validation failure restores the previous state. Setup also installs
-   application wrappers for Noctalia, Kitty, and Starship, the Niri systemd
-   drop-in, the UWSM Niri environment file, the `nocturne` CLI wrapper, the
-   Fish completion, and the Fish conf.d loader.
+   conflicts, backs up anything in the way, copies the `niri`, `noctalia`,
+   `kitty`, `fish`, `starship`, and `fastfetch` config components as regular
+   files, and validates the Niri and Noctalia configs when those tools are
+   present. A copy or validation failure restores the previous state. Setup
+   also installs application wrappers for Noctalia, Kitty, Starship, and
+   Fastfetch, the Niri systemd drop-in, the UWSM Niri environment file, the
+   `nocturne` CLI wrapper, the Fish completion, and the Fish conf.d loader.
 3. **Theme, wallpaper, login manager, and login shell**: writes six generated
    theme files under `~/.local/state/nocturne/theme/` for the saved profile and
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
@@ -53,7 +53,6 @@ Core packages handled by the installer:
 
 - `niri`: scrollable-tiling Wayland compositor
 - `noctalia`: shell, bar, launcher, notifications, OSD, and lock helpers
-- `stow`: symlink manager
 - `uwsm`: session launcher; reads `NIRI_CONFIG` and
   `NOCTALIA_CONFIG_HOME` from `~/.config/uwsm/env-niri.d/nocturne`
 - `sddm`: display manager; Nocturne installs and enables its login theme
@@ -61,6 +60,8 @@ Core packages handled by the installer:
 - `kitty`: default terminal on `Mod+T`
 - `fish`: default login and interactive shell, with Starship, fzf, and zoxide
   integration
+- `fastfetch`: required startup summary with the Ellen Joe portrait and
+  Nocturne Crimson info card, launched automatically by the Fish greeting
 - `swaylock`: screen lock on `Super+Alt+L`
 - `xwayland-satellite`: X11 application support
 - `xdg-desktop-portal`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`:
@@ -69,12 +70,12 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (101):
+Mandatory official packages (100):
 
 ```text
 age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
 curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
-fastfetch fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
+fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
 gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
 kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
 mitmproxy mpv mtr nikto nmap noto-fonts-emoji obs-studio obsidian
@@ -125,20 +126,26 @@ Setup runs non-interactively:
    before conflict scanning. Existing files or symlinks at the isolated
    targets (`~/.config/nocturne/<component>/...`), integration paths
    (`~/.local/bin/noctalia`, `~/.local/bin/kitty`, `~/.local/bin/starship`,
-   `~/.config/fish/conf.d/nocturne.fish`, the Niri drop-in, and the UWSM
-   environment file), and parent paths along those routes are copied to
-   `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`.
-   Native config locations such as `~/.config/niri` are never touched.
-4. `stow --no-folding -d stow -t "$HOME" -R niri noctalia kitty fish starship`
-   creates the symlinks under `~/.config/nocturne/<component>/`. Application
-   wrappers for Noctalia, Kitty, and Starship link to
-   `data/integration/wrapper.sh`; Niri gets
+   `~/.local/bin/fastfetch`, `~/.config/fish/conf.d/nocturne.fish`, the Niri
+   drop-in, and the UWSM environment file), and parent paths along those
+   routes are copied to `~/.local/state/nocturne/backups/<timestamp>/` with a
+   `manifest.tsv`. Old symlinks pointing into the repository are backed up and
+   replaced with regular file copies. Native config locations such as
+   `~/.config/niri` are never touched.
+4. The six config components are copied as regular files under
+   `~/.config/nocturne/<component>/`. Application wrappers for Noctalia,
+   Kitty, Starship, and Fastfetch are copied from
+   `data/integration/wrapper.sh`; Niri gets copies of
    `~/.config/systemd/user/niri.service.d/nocturne.conf` and
-   `~/.config/uwsm/env-niri.d/nocturne`; Fish gets
-   `~/.config/fish/conf.d/nocturne.fish`; and the `nocturne` wrapper and Fish
-   completion are linked. `niri validate` and `noctalia config validate` check
-   the installed files when those tools are available. If validation fails,
-   installed links are removed and the backup snapshot is restored.
+   `~/.config/uwsm/env-niri.d/nocturne`; Fish gets a copy at
+   `~/.config/fish/conf.d/nocturne.fish` that loads its config and runs the
+   Fastfetch greeting; and the `nocturne` CLI wrapper and Fish completion are
+   copied as regular files. Installed file hashes are recorded in
+   `~/.local/state/nocturne/managed-files.tsv`, and the repository path is
+   saved in `~/.local/state/nocturne/root` for the CLI wrapper. `niri validate`
+   and `noctalia config validate` check the installed files when those tools
+   are available. If copying or validation fails, installed copies are
+   removed and the backup snapshot is restored.
 5. Six theme files are generated under `~/.local/state/nocturne/theme/` and
    written atomically with mode 644. They cover Niri, Kitty, Neovim, Vim, and
    the GTK/Thunar CSS pair. Generated Niri colors are validated with
@@ -166,8 +173,10 @@ Setup runs non-interactively:
    `--skip-packages` is used and the `sddm` command is absent, this step is
    skipped with a message.
 8. Fish loads its isolated configuration from
-   `~/.config/fish/conf.d/nocturne.fish` and adds `~/.local/bin` to `PATH`
-   with `fish_add_path --global`. Setup does not append PATH or source blocks
+   `~/.config/fish/conf.d/nocturne.fish`, adds `~/.local/bin` to `PATH` with
+   `fish_add_path --global`, and defines `fish_greeting` to run
+   `fastfetch --key-padding-left 5` on every interactive startup. Setup does
+   not append PATH or source blocks
    to `~/.bashrc`, `~/.zshrc`, or Fish conf files. It removes legacy v0.1.0
    Nocturne-marked PATH and source blocks, old `path-blocks.tsv` and
    `source-blocks.tsv` state files, and old `shell-backups/`; other rc content
@@ -189,27 +198,28 @@ package catalog were removed, along with the `catalog` command and the
 `--packages`, `--groups`, `--components`, `--wizard`, and `--no-wizard` flags.
 Unknown options and commands fail with an error.
 
-Linked dotfile components:
+Installed dotfile components:
 
 | Component | Managed config paths and integration |
 | --- | --- |
 | `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf`; UWSM `~/.config/uwsm/env-niri.d/nocturne` |
 | `noctalia` | `~/.config/nocturne/noctalia/config.toml` and palettes; wrapper `~/.local/bin/noctalia` |
 | `kitty` | `~/.config/nocturne/kitty/kitty.conf`; wrapper `~/.local/bin/kitty`; `KITTY_CONFIG_DIRECTORY` in the Niri drop-in, UWSM environment, and `Mod+T` bind |
-| `fish` | `~/.config/nocturne/fish/config.fish`; loader `~/.config/fish/conf.d/nocturne.fish`; adds `~/.local/bin` with `fish_add_path`; setup sets the login shell to Fish |
+| `fish` | `~/.config/nocturne/fish/config.fish`; loader `~/.config/fish/conf.d/nocturne.fish`; adds `~/.local/bin` with `fish_add_path`; runs the Fastfetch greeting; setup sets the login shell to Fish |
 | `starship` | `~/.config/nocturne/starship/starship.toml`; wrapper `~/.local/bin/starship` exporting `STARSHIP_CONFIG` |
+| `fastfetch` | `~/.config/nocturne/fastfetch/config.jsonc` and `ellen-joe.ans`; wrapper `~/.local/bin/fastfetch` passing `--config ~/.config/nocturne/fastfetch/config.jsonc` |
 
-Optional starter config trees for CLI tools and editors (`btop`, `fastfetch`,
-`zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text`)
-remain in `stow/` for reference, but the installer does not link them and their
-applications are not configured. The theme renderer still generates the six
-theme files, including Neovim and Vim colors, so those optional configs work if
-used manually.
+Optional starter config trees for CLI tools and editors (`btop`, `zed`, `code`,
+`vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text`) remain in `stow/`
+for reference, but the installer does not copy them and their applications are
+not configured. The theme renderer still generates the six theme files,
+including Neovim and Vim colors, so those optional configs work if used
+manually.
 
 `data/wallpapers/Ellen.png` is the shipped default wallpaper asset. Setup
 copies it to `~/Pictures/Wallpapers/Ellen.png` on every run, replacing any
-existing file at that destination. The file is a plain copy, not a Stow
-symlink, and `uninstall` leaves it in place. The same image is installed as
+existing file at that destination. The file is a plain copy independent of the
+repository, and `uninstall` leaves it in place. The same image is installed as
 `Ellen.png` inside the Nocturne SDDM theme and shown beside the login form.
 
 SDDM uses an original static Qt 6 theme in `data/sddm/nocturne/`. It places
@@ -247,7 +257,8 @@ otherwise uses the default retention.
 
 ## Managed files
 
-Stow manages these config files for the core components:
+The installer copies these config files as regular files for the installed
+components:
 
 - `~/.config/nocturne/niri/config.kdl`
 - `~/.config/nocturne/noctalia/config.toml`
@@ -256,16 +267,21 @@ Stow manages these config files for the core components:
 - `~/.config/nocturne/kitty/kitty.conf`
 - `~/.config/nocturne/fish/config.fish`
 - `~/.config/nocturne/starship/starship.toml`
+- `~/.config/nocturne/fastfetch/config.jsonc`
+- `~/.config/nocturne/fastfetch/ellen-joe.ans`
 
-With `--no-folding`, `~/.config/nocturne/<component>` directories are real
-directories, so extra files or app-generated state stay outside the
-repository. Native locations such as `~/.config/niri`, `~/.config/noctalia`,
-`~/.config/kitty`, and `~/.config/fish/config.fish` are never modified.
-Generated theme files live outside `~/.config` under
-`~/.local/state/nocturne/theme/` and are not symlinks into the repository. They
-cover Niri, Kitty, Neovim, Vim, and the GTK/Thunar CSS pair, and are regenerated
-by `./install.sh theme set` or setup. The default wallpaper is copied to
-`~/Pictures/Wallpapers/Ellen.png` and is not managed as a symlink.
+Managed files are regular files, not symlinks into the repository, so deleting
+or moving the local checkout leaves the installed configs working.
+`~/.config/nocturne/<component>` directories are real directories, so extra
+files or app-generated state stay outside the repository. Native locations
+such as `~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
+`~/.config/fish/config.fish` are never modified. Generated theme files live
+outside `~/.config` under `~/.local/state/nocturne/theme/` and are regular
+generated files. They cover Niri, Kitty, Neovim, Vim, and the GTK/Thunar CSS
+pair, and are regenerated by `./install.sh theme set` or setup. The default
+wallpaper is copied to `~/Pictures/Wallpapers/Ellen.png` as a regular file.
+Installed file hashes are recorded in
+`~/.local/state/nocturne/managed-files.tsv`.
 `~/.local/state/noctalia/settings.toml` is app-managed state; setup only
 removes stale wallpaper path keys from it, leaving other settings intact.
 GTK and Thunar CSS is copied as regular files to
@@ -275,7 +291,7 @@ files are backed up before replacement. The SDDM theme and configuration are
 installed under `/usr/share/sddm/themes/nocturne` and `/etc/sddm.conf.d` with
 their own backup under `~/.local/state/nocturne/sddm-backups/`.
 
-Each linked component points its application at the isolated tree through
+Each installed component points its application at the isolated tree through
 `data/integration/links.tsv`:
 
 - **Niri** uses `~/.config/systemd/user/niri.service.d/nocturne.conf`, which
@@ -284,11 +300,12 @@ Each linked component points its application at the isolated tree through
   `KITTY_CONFIG_DIRECTORY=%h/.config/nocturne/kitty`, and `TERMINAL=kitty` for
   the user `niri.service`, and `~/.config/uwsm/env-niri.d/nocturne`, which
   exports the same variables for UWSM Niri session units.
-- **Wrappers** in `~/.local/bin` are symlinks to
+- **Wrappers** in `~/.local/bin` are regular file copies of
   `data/integration/wrapper.sh`. The wrapper derives the real command from its
   own name, finds the real binary outside `~/.local/bin`, and applies the
   isolated config path. Kitty uses `KITTY_CONFIG_DIRECTORY`, Noctalia receives
-  `NOCTALIA_CONFIG_HOME`, and Starship receives `STARSHIP_CONFIG`. The wrapper
+  `NOCTALIA_CONFIG_HOME`, Starship receives `STARSHIP_CONFIG`, and Fastfetch
+  receives `--config ~/.config/nocturne/fastfetch/config.jsonc`. The wrapper
   still supports other application names for manual use with optional trees.
 - **Noctalia** reads its config and palettes from
   `~/.config/nocturne/noctalia/`.
@@ -296,14 +313,18 @@ Each linked component points its application at the isolated tree through
   `~/.local/state/nocturne/theme/kitty-colors.conf`; `Mod+T` launches Kitty
   with `KITTY_CONFIG_DIRECTORY` set to `~/.config/nocturne/kitty`.
 - **Fish** loads `~/.config/nocturne/fish/config.fish` through
-  `~/.config/fish/conf.d/nocturne.fish`, adds `~/.local/bin` to `PATH`, and
-  initializes Starship, direnv, zoxide, and fzf when installed.
+  `~/.config/fish/conf.d/nocturne.fish`, adds `~/.local/bin` to `PATH`,
+  defines the Fastfetch greeting, and initializes Starship, direnv, zoxide,
+  and fzf when installed.
 - **Starship** uses named ANSI colors in its `nocturne` palette so the prompt
   follows the active terminal theme.
+- **Fastfetch** is required and runs automatically from the Fish greeting with
+  `--key-padding-left 5`. Its config defines the colored ANSI ASCII Ellen Joe
+  portrait (`ellen-joe.ans`) and the bordered Nocturne Crimson info card.
 
-Setup also links:
+Setup also copies:
 
-- `~/.local/bin/nocturne` to the repository CLI wrapper
+- `~/.local/bin/nocturne` from the repository CLI wrapper
 - `~/.local/share/fish/completions/nocturne.fish`
 
 Setup does not write shell PATH blocks or source blocks. Fish configures
@@ -326,13 +347,13 @@ choice in place and removes the state file.
 ## Installer commands
 
 ```bash
-./install.sh                  # install fixed packages, link core configs, reset theme and wallpaper
+./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
 ./install.sh --skip-packages  # skip package checks and pacman; install configs, theme, wallpaper, login shell, and SDDM when available
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
-./install.sh uninstall        # remove symlinks, restore GTK/SDDM backups and login shell
+./install.sh uninstall        # remove managed files, restore GTK/SDDM backups and login shell
 ./install.sh update           # pull fast-forward updates and reapply configs
 ./install.sh prune            # rotate backups using the configured retention
 ./install.sh prune 5          # keep the latest 5 backup snapshots
@@ -346,7 +367,7 @@ choice in place and removes the state file.
 ./install.sh --help
 ```
 
-Once the wrapper is linked and `~/.local/bin` is on Fish's `PATH`, the same
+Once the wrapper is installed and `~/.local/bin` is on Fish's `PATH`, the same
 commands work through `nocturne` from any directory:
 
 ```bash
@@ -366,8 +387,10 @@ When a file at a managed isolated path such as
 `~/.config/nocturne/niri/config.kdl`, an integration target such as
 `~/.local/bin/kitty` or
 `~/.config/systemd/user/niri.service.d/nocturne.conf`, or a parent path along
-those routes is a real file, a directory, or a symlink not pointing into this
-clone, setup moves it into a timestamped snapshot before linking. A real
+those routes is a real file, a directory, or a symlink, setup moves it into a
+timestamped snapshot before installing regular file copies. This includes old
+Nocturne symlinks that point into the repository, so migration back to the
+previous symlink layout is possible on rollback or restore. A real
 `~/.config/nocturne/niri` directory with other files is kept; only the
 conflicting file is moved. A native `~/.config/niri` file is left alone. Setup
 does not append to native shell rc files; legacy Nocturne-marked shell blocks
@@ -385,13 +408,17 @@ Backups live at:
 
 `manifest.tsv` stores the entry type, relative path, and original symlink
 target for each moved path. Running setup again after a successful install is
-idempotent and creates no new backup.
+idempotent and creates no new backup because existing copies match their
+sources. Files in `~/.config/nocturne/<component>/` that are not managed by
+Nocturne are left alone.
 
 Historical symlinks created by older Nocturne layouts (for example
 `~/.config/niri/config.kdl`, `~/.config/noctalia`, `~/.config/alacritty`, or
 `~/.config/fish/config.fish` pointing into this repository) are removed before
 conflict scanning and replaced with the isolated layout. They are not treated
-as user conflicts. Retired trees under `~/.config/nocturne/alacritty`,
+as user conflicts. Current-layout symlinks under `~/.config/nocturne/` and
+`~/.local/bin/` pointing into the repository are backed up and replaced with
+regular file copies. Retired trees under `~/.config/nocturne/alacritty`,
 `ghostty`, `foot`, `wezterm`, `bash`, and `zsh` lose only owned symlinks and
 empty directories; user files are left alone. Legacy v0.1.0 PATH and source
 blocks, their old state files and shell backups, and retired generated terminal
@@ -421,24 +448,28 @@ pre-restore snapshot. `./install.sh restore <name>` accepts a directory name
 under `~/.local/state/nocturne/backups/` or a direct path to a snapshot
 directory containing `manifest.tsv`.
 
-Restore removes current Nocturne symlinks, then copies snapshot entries back.
-If a real file or foreign symlink currently sits at a restore target, it is
-moved to a `<timestamp>-pre-restore` snapshot first, so current data is never
-overwritten. The original snapshot is kept and can be restored again. Restore
-leaves shell rc files and the saved login shell state untouched; missing
-sourced configs are skipped by their `[ -r ... ]` guards. Rerun
-`./install.sh --skip-packages` to reinstall Nocturne after restoring. After a
-successful restore, old snapshots are rotated while protecting both the
-restored source snapshot and the new pre-restore snapshot.
+Restore copies snapshot entries back. If a current file, symlink, or directory
+sits at a restore target, it is moved to a `<timestamp>-pre-restore` snapshot
+first, so current data is never overwritten. The managed file state is cleared
+because the restored snapshot becomes user-owned configuration. The original
+snapshot is kept and can be restored again. Restore leaves shell rc files and
+the saved login shell state untouched; missing sourced configs are skipped by
+their `[ -r ... ]` guards. Rerun `./install.sh --skip-packages` to reinstall
+Nocturne after restoring. After a successful restore, old snapshots are rotated
+while protecting both the restored source snapshot and the new pre-restore
+snapshot.
 
 ### Uninstall
 
-`./install.sh uninstall` removes only symlinks that point into the current
-clone, including the CLI wrapper, Fish completion, application wrappers, the
-Fish conf.d loader, the Niri drop-in, and the UWSM Niri environment file, plus
-folded directory symlinks from older Stow invocations. Legacy cleanup also
-removes retired owned links, retired generated terminal theme files, and any
-legacy v0.1.0 shell blocks. Generated GTK and Thunar CSS files are removed and
+`./install.sh uninstall` removes managed files that are unchanged since setup,
+verified against the hashes in `~/.local/state/nocturne/managed-files.tsv` or
+the current source file. This covers the config copies, CLI wrapper, Fish
+completion, application wrappers, the Fish conf.d loader, the Niri drop-in, and
+the UWSM Niri environment file. Files edited by the user are preserved, and old
+symlinks pointing into the repository plus folded directory symlinks from older
+installs are removed. Legacy cleanup also removes retired owned links, retired
+generated terminal theme files, and any legacy v0.1.0 shell blocks. Generated
+GTK and Thunar CSS files are removed and
 backed-up CSS files are restored. The Nocturne SDDM theme and configuration
 are removed and their backup, when present, is restored; `sddm.service` stays
 enabled. If the recorded login shell is still the one setup applied, uninstall
@@ -457,7 +488,7 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 - core package status, package satisfaction counts, missing packages, and
   font availability
 - installed AUR helpers
-- managed symlink status, conflicts, backup count, latest snapshot, and
+- managed file status, conflicts, backup count, latest snapshot, and
   retention
 - PipeWire socket and user service process state
 - saved theme state, resolved variant, generated files, and Noctalia runtime
@@ -470,9 +501,10 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 ./install.sh --skip-packages
 ```
 
-This skips pacman and AUR entirely and only requires `stow`. Missing runtime
-commands such as `niri`, `noctalia`, `kitty`, `fish`, or `starship` produce
-warnings, not failures. The theme layer still generates the local theme files,
+This skips pacman and AUR entirely and does not require `stow` or any package
+manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
+`fastfetch`, or `starship` produce warnings, not failures. The theme layer
+still generates the local theme files,
 installs GTK and Thunar CSS, copies the default wallpaper, and clears saved
 overrides. Noctalia is updated when it is running. If `sddm` is installed, its
 Nocturne theme and service are still applied; otherwise the SDDM step is
@@ -482,17 +514,17 @@ required privilege path are available.
 ## Other distributions
 
 The installer checks for `pacman`. Without pacman it skips package
-installation automatically. Install `niri`, `noctalia`, `stow`, `kitty`,
-`fish`, `starship`, and the other tools from your distribution, then run:
+installation automatically. Install `niri`, `noctalia`, `kitty`, `fish`,
+`fastfetch`, `starship`, and the other tools from your distribution, then run:
 
 ```bash
 ./install.sh
 ```
 
-If any of `niri`, `noctalia`, `stow`, `kitty`, `fish`, or `starship` is
+If any of `niri`, `noctalia`, `kitty`, `fish`, `fastfetch`, or `starship` is
 missing, setup stops with the list of missing commands. `--skip-packages`
-only requires `stow` and warns about missing runtime commands. AUR packages
-are skipped with a warning when pacman is unavailable.
+skips that check and warns about missing runtime commands. AUR packages are
+skipped with a warning when pacman is unavailable.
 
 ## First session
 
@@ -540,7 +572,7 @@ nocturne update
 ```
 
 This runs `git pull --ff-only` in the repository checkout, then reapplies the
-dotfiles, CLI links, theme, and login shell with packages skipped. It reloads
+managed file copies, theme, and login shell with packages skipped. It reloads
 the `default` install profile when one is saved, otherwise it uses the default
 retention. If the pull fails, nothing is reapplied. The equivalent manual
 sequence is:
@@ -554,12 +586,13 @@ git pull --ff-only
 If you are updating from a revision with older Nocturne symlink layouts,
 existing links still point to the old repository paths. Run
 `./install.sh setup` after pulling, or `./install.sh --skip-packages`. Setup
-removes only symlinks that match known historical Nocturne targets, replaces
-them with links under `~/.config/nocturne/`, and adds the matching wrappers,
-Fish loader, and systemd drop-ins. Retired Alacritty, Ghostty, Foot, WezTerm,
-Bash, and Zsh trees and their shell blocks are cleaned up in the same pass.
-Native configs and real user files are left alone and backed up only if they
-conflict with a new isolated target.
+removes historical symlinks that match known older targets, backs up
+current-layout symlinks under `~/.config/nocturne/` and `~/.local/bin/`, and
+replaces them with regular file copies. The matching wrappers, Fish loader,
+and systemd drop-ins are copied as regular files as well. Retired Alacritty,
+Ghostty, Foot, WezTerm, Bash, and Zsh trees and their shell blocks are cleaned
+up in the same pass. Native configs and real user files are left alone and
+backed up only if they conflict with a new isolated target.
 
 Noctalia hot reloads its TOML files, and setup resets the theme to default
 `nocturne-crimson` dark, regenerates all six generated targets, reinstalls the
@@ -585,18 +618,19 @@ bash tests/installer_test.sh
 ```
 
 The installer suite uses a temporary HOME and a sandboxed PATH with command
-stubs. It exercises fresh minimal setup, preinstalled packages, partial and
-stale symlinks, backups, rollback, uninstall, restore ownership, dry-run,
-non-Arch fallback, doctor reports, fixed package and component lists, removed
-CLI flags, legacy layout migration, legacy shell block cleanup, integration
-wrappers and drop-ins, native config preservation, default login shell setup
-and restore, AUR helper auto-detection and bootstrap, retention-only install
-profiles, backup rotation, theme switching, preview, auto fallback, Noctalia
-IPC failures, theme state validation, default wallpaper copy, overwrite, and
-Noctalia sync, UWSM environment delivery, GTK and Thunar CSS installation and
-restore, and SDDM theme installation, backup, rollback, and uninstall.
-GNU Stow is used when available; local runs can point `PATH` at a Stow
-installation, and CI runs against the real Stow package.
+stubs and no `stow` command. It exercises fresh minimal setup, preinstalled
+packages, stale and folded symlinks, current-layout repository symlink
+migration to regular copies, backups, rollback, uninstall ownership for
+modified files, restore ownership, dry-run, non-Arch fallback, doctor reports,
+fixed package and component lists, removed CLI flags, Fastfetch config and
+automatic Fish greeting, legacy layout migration, legacy shell block cleanup,
+integration wrappers and drop-ins, native config preservation, default login
+shell setup and restore, AUR helper auto-detection and bootstrap,
+retention-only install profiles, backup rotation, theme switching, preview,
+auto fallback, Noctalia IPC failures, theme state validation, default
+wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
+and Thunar CSS installation and restore, and SDDM theme installation, backup,
+rollback, and uninstall.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
@@ -626,16 +660,21 @@ after `./install.sh theme set`.
 - **A terminal or editor still uses default colors**: run
   `./install.sh theme set <profile> <mode>` to generate all six files, check
   `./install.sh theme` for their paths, and confirm the shipped include or
-  load line is present. Optional editor config trees are not linked by the
+  load line is present. Optional editor config trees are not copied by the
   installer.
 - **Login shell is still Bash**: setup warns when `chsh` is missing or the
   non-interactive privilege call fails. Check `getent passwd "$USER"` and run
   `chsh -s "$(command -v fish)" "$USER"` (with sudo or doas when needed), then
   log out and back in.
 - **Fish cannot find `~/.local/bin`**: confirm
-  `~/.config/fish/conf.d/nocturne.fish` links to `data/integration/fish-nocturne.fish`
-  and `~/.config/nocturne/fish/config.fish` calls `fish_add_path`, then open a
-  new Fish session.
+  `~/.config/fish/conf.d/nocturne.fish` exists as a copy of
+  `data/integration/fish-nocturne.fish` and
+  `~/.config/nocturne/fish/config.fish` calls `fish_add_path`, then open a new
+  Fish session.
+- **Fastfetch greeting does not appear**: confirm the `fastfetch` package is
+  installed, `~/.local/bin/fastfetch` exists, and
+  `~/.config/nocturne/fish/config.fish` defines `fish_greeting` with
+  `fastfetch --key-padding-left 5`.
 - **Legacy Nocturne shell blocks remain**: rerun `./install.sh --skip-packages`
   to clean up v0.1.0 path and source blocks and legacy state files.
 - **Thunar ignores the Nocturne theme**: run `./install.sh theme set

@@ -16,13 +16,14 @@ doctor_dotfiles() {
     load_managed_paths
     scan_setup_conflicts
 
-    local rel target
+    local rel target source
     for rel in "${MANAGED_RELS[@]}"; do
         target="$HOME/$rel"
-        if is_owned_link "$target" "$(managed_source_for "$rel")"; then
-            ok "linked $rel"
+        source=$(managed_source_for "$rel")
+        if [[ -f $target && ! -L $target ]] && cmp -s -- "$target" "$source"; then
+            ok "installed $rel"
         elif [[ -e $target || -L $target ]]; then
-            info "not linked by this clone: $rel"
+            info "not installed by this checkout: $rel"
         else
             info "not installed: $rel"
         fi

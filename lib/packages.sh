@@ -7,7 +7,7 @@ fi
 NOCTURNE_PACKAGES_LOADED=1
 
 CORE_PACKAGES=(
-    niri noctalia stow uwsm sddm thunar kitty fish swaylock xwayland-satellite
+    niri noctalia uwsm sddm thunar kitty fish fastfetch swaylock xwayland-satellite
     xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk
     pipewire pipewire-pulse wireplumber playerctl
 )
@@ -15,7 +15,7 @@ CORE_PACKAGES=(
 OFFICIAL_PACKAGES=(
     age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
     curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
-    fastfetch fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
+    fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
     gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
     kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
     mitmproxy mpv mtr nikto nmap noto-fonts-emoji obs-studio obsidian

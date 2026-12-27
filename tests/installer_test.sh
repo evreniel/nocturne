@@ -8,8 +8,6 @@ source "$REPO_ROOT/lib/packages.sh"
 TEST_BASE=$(mktemp -d "${TMPDIR:-/tmp}/nocturne-test.XXXXXX")
 trap 'rm -rf -- "$TEST_BASE"' EXIT
 
-REAL_STOW=$(command -v stow 2>/dev/null || true)
-
 TOTAL=0
 FAILED=0
 
@@ -69,12 +67,10 @@ assert_absent() {
     [[ ! -e $1 && ! -L $1 ]] || fail "expected absent: $1"
 }
 
-assert_link_to() {
-    local link=$1 source=$2 resolved source_real
-    [[ -L $link ]] || fail "expected symlink: $link"
-    resolved=$(readlink -f -- "$link")
-    source_real=$(readlink -f -- "$source")
-    [[ $resolved == "$source_real" ]] || fail "link $link -> $resolved, expected $source_real"
+assert_copy_of() {
+    local target=$1 source=$2
+    [[ -f $target && ! -L $target ]] || fail "expected regular file copy: $target"
+    cmp -s -- "$target" "$source" || fail "file $target does not match $source"
 }
 
 assert_no_install_call() {
@@ -87,7 +83,6 @@ command_for_package() {
     case "$1" in
         niri) printf 'niri\n' ;;
         noctalia) printf 'noctalia\n' ;;
-        stow) printf 'stow\n' ;;
         uwsm) printf 'uwsm\n' ;;
         sddm) printf 'sddm\n' ;;
         thunar) printf 'thunar\n' ;;
@@ -118,12 +113,8 @@ install_command_stub() {
     local cmd=$1
     [[ -n $cmd ]] || return 0
     [[ -e $T_STUB/$cmd || -L $T_STUB/$cmd ]] && return 0
-    if [[ $cmd == stow && -n $REAL_STOW ]]; then
-        ln -s "$REAL_STOW" "$T_STUB/$cmd"
-    else
-        cp "$T_TEMPLATES/$cmd" "$T_STUB/$cmd"
-        chmod +x "$T_STUB/$cmd"
-    fi
+    cp "$T_TEMPLATES/$cmd" "$T_STUB/$cmd"
+    chmod +x "$T_STUB/$cmd"
 }
 
 preinstall() {
@@ -243,7 +234,6 @@ install_for_package() {
     case "$pkg" in
         niri) cmd=niri ;;
         noctalia) cmd=noctalia ;;
-        stow) cmd=stow ;;
         uwsm) cmd=uwsm ;;
         sddm) cmd=sddm ;;
         thunar) cmd=thunar ;;
@@ -269,12 +259,8 @@ install_for_package() {
     esac
     [[ -n $cmd ]] || return 0
     [[ -e $TEST_STUB_DIR/$cmd || -L $TEST_STUB_DIR/$cmd ]] && return 0
-    if [[ $cmd == stow && -n ${TEST_REAL_STOW:-} ]]; then
-        ln -s "$TEST_REAL_STOW" "$TEST_STUB_DIR/$cmd"
-    else
-        cp "$TEST_TEMPLATES/$cmd" "$TEST_STUB_DIR/$cmd"
-        chmod +x "$TEST_STUB_DIR/$cmd"
-    fi
+    cp "$TEST_TEMPLATES/$cmd" "$TEST_STUB_DIR/$cmd"
+    chmod +x "$TEST_STUB_DIR/$cmd"
 }
 
 case "${1:-}" in
@@ -382,49 +368,6 @@ exit 0
 EOF
     chmod +x "$T_TEMPLATES/noctalia"
 
-    cat >"$T_TEMPLATES/stow" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-stow_dir=""
-target=""
-packages=()
-while (($#)); do
-    case "$1" in
-        -d)
-            stow_dir=$2
-            shift 2
-            ;;
-        -t)
-            target=$2
-            shift 2
-            ;;
-        --no-folding|-R|--restow)
-            shift
-            ;;
-        -*)
-            shift
-            ;;
-        *)
-            packages+=("$1")
-            shift
-            ;;
-    esac
-done
-[[ -n $target ]] || exit 1
-for pkg in "${packages[@]}"; do
-    root="$pkg"
-    if [[ -n $stow_dir ]]; then
-        root="$stow_dir/$pkg"
-    fi
-    while IFS= read -r -d '' src; do
-        rel=${src#"$root"/}
-        dest="$target/$rel"
-        mkdir -p "$(dirname "$dest")"
-        ln -sfn "$(readlink -f "$src")" "$dest"
-    done < <(find "$root" -type f -print0)
-done
-EOF
-    chmod +x "$T_TEMPLATES/stow"
 
     local name
     for name in uwsm sddm thunar swaylock xwayland-satellite pipewire pipewire-pulse \
@@ -443,7 +386,6 @@ run_installer() {
         "TEST_PACMAN_STATE=$T_PACMAN"
         "TEST_STUB_DIR=$T_STUB"
         "TEST_TEMPLATES=$T_TEMPLATES"
-        "TEST_REAL_STOW=$REAL_STOW"
         "TEST_FONTS=${TEST_FONTS:-1}"
         "TEST_NIRI_FAIL=${TEST_NIRI_FAIL:-0}"
         "TEST_NOCTALIA_FAIL=${TEST_NOCTALIA_FAIL:-0}"
@@ -517,16 +459,18 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "noctalia"
     assert_contains "$install_line" "kitty"
     assert_contains "$install_line" "fish"
-    assert_contains "$install_line" "stow"
+    assert_contains "$install_line" "fastfetch"
     assert_contains "$install_line" "noto-fonts"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
-    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
-    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
-    assert_link_to "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
-    assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
-    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/config.jsonc" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/config.jsonc"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/ellen-joe.ans" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/ellen-joe.ans"
+    assert_copy_of "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
+    assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
+    assert_copy_of "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
     # shellcheck disable=SC2016 # Assert the literal export written to the env file.
     assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export NIRI_CONFIG="${HOME}/.config/nocturne/niri/config.kdl"'
     # shellcheck disable=SC2016 # Assert the literal export written to the env file.
@@ -537,11 +481,12 @@ test_fresh_minimal_arch() {
     assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export TERMINAL="kitty"'
     assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" '@import "thunar.css";'
     assert_contains "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" '@define-color accent_color #EA5367;'
-    assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
+    assert_copy_of "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/fastfetch" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/alacritty"
     assert_absent "$T_HOME/.local/bin/ghostty"
     assert_absent "$T_HOME/.local/bin/foot"
@@ -567,11 +512,17 @@ test_fresh_minimal_arch() {
     assert_absent "$T_HOME/.local/state/nocturne/theme/ghostty-colors"
     assert_absent "$T_HOME/.local/state/nocturne/theme/foot-colors.ini"
     assert_absent "$T_HOME/.local/state/nocturne/theme/wezterm-colors.lua"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/palettes/NocturneCrimson.json" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/palettes/NocturneCrimson.json"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/palettes/NocturneCrimson.json" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/palettes/NocturneCrimson.json"
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/default-shell.tsv")" "$(printf '/usr/bin/bash\t%s' "$T_STUB/fish")" "saved login shell state"
     assert_eq "$(cat "$T_PACMAN/login-shell")" "$T_STUB/fish" "applied login shell"
     assert_contains "$(cat "$T_PACMAN/chsh.log")" "-s $T_STUB/fish $(id -un)"
     assert_contains "$LAST_OUT" "Login shell: $T_STUB/fish (fish: $T_STUB/fish)"
+    assert_file "$T_HOME/.local/state/nocturne/managed-files.tsv"
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/root")" "$REPO_ROOT" "install root state"
+    local cli_out
+    cli_out=$(env -i HOME="$T_HOME" XDG_STATE_HOME="$T_HOME/.local/state" \
+        PATH="$SANDBOX_BIN" "$T_HOME/.local/bin/nocturne" help 2>&1)
+    assert_contains "$cli_out" "Usage: ./install.sh"
 }
 
 test_default_wallpaper_install_and_sync() {
@@ -638,11 +589,11 @@ test_all_installed_skips_pacman() {
     assert_eq "$LAST_RC" 0 "setup exit code"
     assert_no_install_call
     assert_contains "$(cat "$T_PACMAN/sudo.log")" "systemctl enable sddm.service"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
-    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
-    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
 }
 
 test_backup_idempotent_uninstall_restore() {
@@ -667,8 +618,8 @@ test_backup_idempotent_uninstall_restore() {
     assert_file "$snap/.config/nocturne/kitty/kitty.conf"
     assert_contains "$(cat "$snap/.config/nocturne/niri/config.kdl")" "old niri"
     assert_contains "$(cat "$snap/.config/nocturne/kitty/kitty.conf")" "old kitty"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
     assert_file "$T_HOME/.config/nocturne/niri/extra.conf"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
 
@@ -712,14 +663,60 @@ test_stale_and_folded_symlinks() {
     run_installer
     assert_eq "$LAST_RC" 0 "setup exit code"
     [[ -d $T_HOME/.config/nocturne/noctalia && ! -L $T_HOME/.config/nocturne/noctalia ]] || fail "folded symlink should be replaced by a real directory"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
     assert_contains "$(cat "$T_HOME/.config/noctalia/config.toml")" "native noctalia"
 
     local snap
     snap=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
     assert_contains "$(cat "$snap/manifest.tsv")" "/tmp/foreign-nocturne-niri"
     [[ -L $snap/.config/nocturne/noctalia ]] || fail "folded directory symlink should be preserved in backup"
+}
+
+test_current_repo_symlinks_migrate_to_copies() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/nocturne/niri" "$T_HOME/.config/nocturne/fastfetch" \
+        "$T_HOME/.local/bin"
+    ln -s "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl" \
+        "$T_HOME/.config/nocturne/niri/config.kdl"
+    ln -s "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/config.jsonc" \
+        "$T_HOME/.config/nocturne/fastfetch/config.jsonc"
+    ln -s "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/ellen-joe.ans" \
+        "$T_HOME/.config/nocturne/fastfetch/ellen-joe.ans"
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/.local/bin/kitty"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "migration exit code"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/config.jsonc" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/config.jsonc"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/ellen-joe.ans" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/ellen-joe.ans"
+    assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    local snap
+    snap=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    [[ -L $snap/.config/nocturne/niri/config.kdl ]] || fail "old repo symlink should be preserved in backup"
+    [[ -L $snap/.local/bin/kitty ]] || fail "old wrapper symlink should be preserved in backup"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "idempotent rerun exit code"
+    local count
+    count=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    assert_eq "$count" 1 "idempotent rerun creates no new backups"
+}
+
+test_uninstall_preserves_modified_files() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    printf '\n# user edit\n' >>"$T_HOME/.config/nocturne/kitty/kitty.conf"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall exit code"
+    assert_contains "$(cat "$T_HOME/.config/nocturne/kitty/kitty.conf")" "# user edit"
+    assert_absent "$T_HOME/.config/nocturne/niri/config.kdl"
+    assert_absent "$T_HOME/.local/bin/fastfetch"
+    assert_absent "$T_HOME/.local/state/nocturne/managed-files.tsv"
+    assert_absent "$T_HOME/.local/state/nocturne/root"
 }
 
 test_legacy_layout_symlinks_migrate() {
@@ -753,7 +750,7 @@ test_legacy_layout_symlinks_migrate() {
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "legacy layout migration exit code"
-    [[ $LAST_OUT != *"Existing configs to back up before linking"* ]] || fail "legacy symlinks should be removed before conflict scanning"
+    [[ $LAST_OUT != *"Existing configs to back up before installing"* ]] || fail "legacy symlinks should be removed before conflict scanning"
     assert_absent "$T_HOME/.config/niri/config.kdl"
     assert_absent "$T_HOME/.config/noctalia"
     assert_absent "$T_HOME/.config/alacritty/alacritty.toml"
@@ -770,13 +767,13 @@ test_legacy_layout_symlinks_migrate() {
     assert_file "$theme_dir/ghostty-colors"
     assert_contains "$(cat "$theme_dir/ghostty-colors")" "user owned terminal theme"
     assert_file "$T_HOME/.config/niri/native.conf"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
-    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
-    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
-    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
     assert_absent "$T_HOME/.local/state/nocturne/shell-backups"
 }
@@ -851,7 +848,7 @@ test_dry_run_makes_no_changes() {
     assert_absent "$T_HOME/Pictures"
     assert_contains "$LAST_OUT" "[dry-run] install default wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.png"
     [[ ! -e $T_STUB/niri ]] || fail "dry-run should not install package commands"
-    [[ ! -e $T_STUB/stow ]] || fail "dry-run should not install stow"
+    [[ ! -e $T_STUB/fastfetch ]] || fail "dry-run should not install fastfetch"
 }
 
 test_custom_xdg_config_home_rejected() {
@@ -872,15 +869,15 @@ test_non_arch_fallback_with_commands() {
     rm -- "$T_STUB/pacman"
     preinstall niri
     preinstall noctalia
-    preinstall stow
     preinstall kitty
     preinstall fish
+    preinstall fastfetch
     preinstall starship
     preinstall swaylock
     run_installer
     assert_eq "$LAST_RC" 0 "non-Arch setup exit code"
     assert_contains "$LAST_OUT" "pacman not found"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
 test_non_arch_missing_core_fails() {
@@ -894,20 +891,23 @@ test_non_arch_missing_core_fails() {
 
 test_skip_packages_installs_dotfiles() {
     export TEST_FONTS=1
-    preinstall stow
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "skip-packages exit code"
     assert_no_install_call
     assert_absent "$T_PACMAN/sudo.log"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
-test_skip_packages_requires_stow() {
+test_skip_packages_installs_fastfetch_without_stow() {
     export TEST_FONTS=1
     run_installer --skip-packages
-    [[ $LAST_RC -ne 0 ]] || fail "skip-packages should fail without stow"
-    assert_contains "$LAST_OUT" "stow is required"
-    assert_absent "$T_HOME/.config/nocturne"
+    assert_eq "$LAST_RC" 0 "skip-packages exit code without stow"
+    assert_absent "$T_STUB/stow"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/config.jsonc" \
+        "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/config.jsonc"
+    assert_copy_of "$T_HOME/.config/nocturne/fastfetch/ellen-joe.ans" \
+        "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/ellen-joe.ans"
+    assert_copy_of "$T_HOME/.local/bin/fastfetch" "$REPO_ROOT/data/integration/wrapper.sh"
 }
 
 test_doctor_is_read_only() {
@@ -1160,7 +1160,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 101 4"
+    assert_contains "$out" "counts 17 100 4"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1180,23 +1180,23 @@ test_fixed_core_components_and_theme() {
     preinstall_all
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 101 required"
-    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship"
+    assert_contains "$LAST_OUT" "Official packages: 100 required"
+    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf suricata"
 
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
-    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
-    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
-    assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
-    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
-    assert_link_to "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
-    assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
+    assert_copy_of "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+    assert_copy_of "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
+    assert_copy_of "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/alacritty"
     assert_absent "$T_HOME/.local/bin/ghostty"
     assert_absent "$T_HOME/.local/bin/foot"
@@ -1271,7 +1271,7 @@ test_gtk_thunar_sddm_and_uwsm_setup() {
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "setup exit code"
-    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+    assert_copy_of "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
 
     local rel
     for rel in gtk-3.0/gtk.css gtk-3.0/thunar.css gtk-4.0/gtk.css gtk-4.0/thunar.css; do
@@ -1454,7 +1454,7 @@ EOF
     assert_contains "$LAST_OUT" "AUR packages ready."
     assert_file "$T_PACMAN/yay.log"
     assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin feroxbuster ffuf suricata"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
 test_aur_prefers_paru_when_both_installed() {
@@ -1531,7 +1531,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 105 of 105"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 104 of 104"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -1557,7 +1557,7 @@ test_update_reapplies_profile() {
 test_non_tty_setup_dry_run() {
     run_installer --dry-run </dev/null
     assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 101 required"
+    assert_contains "$LAST_OUT" "Official packages: 100 required"
     assert_contains "$LAST_OUT" "Next steps:"
     assert_absent "$T_HOME/.config"
 }
@@ -1594,8 +1594,8 @@ test_legacy_shell_blocks_and_uninstall_ownership() {
     assert_absent "$state_dir/source-blocks.tsv"
     assert_absent "$state_dir/shell-backups"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
-    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" \
+    assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" \
         "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
     assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
@@ -1724,7 +1724,6 @@ test_prune_rotation() {
 
 test_restore_retention_and_ownership() {
     export TEST_FONTS=1
-    preinstall stow
     mkdir -p "$T_HOME/.config/nocturne/niri" "$T_HOME/.config/nocturne/kitty"
     printf 'old niri\n' >"$T_HOME/.config/nocturne/niri/config.kdl"
     run_installer --skip-packages --backup-retention 1
@@ -1774,12 +1773,12 @@ test_integration_wrappers_and_conflicts() {
     assert_contains "$(cat "$T_HOME/.config/noctalia/config.toml")" "native noctalia"
     assert_contains "$(cat "$T_HOME/.config/kitty/kitty.conf")" "native kitty config"
     assert_eq "$(cat "$T_HOME/.bashrc")" "alias keep='true'" "user bashrc preserved"
-    assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
-    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
+    assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
+    assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
 
     local snap
     snap=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
@@ -1791,7 +1790,7 @@ test_integration_wrappers_and_conflicts() {
     assert_absent "$T_HOME/.local/state/nocturne/shell-backups"
 
     local cmd
-    for cmd in kitty noctalia starship; do
+    for cmd in kitty noctalia starship fastfetch; do
         cat >"$T_STUB/$cmd" <<'EOF'
 #!/usr/bin/env bash
 {
@@ -1821,6 +1820,8 @@ EOF
     assert_contains "$out" "NOCTALIA_CONFIG_HOME=$root"
     out=$(wrapper_run starship --version)
     assert_contains "$out" "STARSHIP_CONFIG=$root/starship/starship.toml"
+    out=$(wrapper_run fastfetch --logo-only)
+    assert_contains "$out" "args=--config $root/fastfetch/config.jsonc --logo-only"
 
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "integration uninstall exit code"
@@ -2536,6 +2537,8 @@ run_test "default wallpaper install, overwrite, and Noctalia sync" test_default_
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
 run_test "stale symlink and folded directory symlink" test_stale_and_folded_symlinks
+run_test "current repo symlinks migrate to copies" test_current_repo_symlinks_migrate_to_copies
+run_test "uninstall preserves modified files" test_uninstall_preserves_modified_files
 run_test "legacy layout symlinks migrate" test_legacy_layout_symlinks_migrate
 run_test "validation failure rolls back" test_validation_failure_rolls_back
 run_test "restore preserves current files" test_restore_preserves_current_files
@@ -2545,7 +2548,7 @@ run_test "custom XDG_CONFIG_HOME rejected" test_custom_xdg_config_home_rejected
 run_test "non-Arch fallback works with commands" test_non_arch_fallback_with_commands
 run_test "non-Arch fallback fails without core commands" test_non_arch_missing_core_fails
 run_test "skip-packages installs dotfiles only" test_skip_packages_installs_dotfiles
-run_test "skip-packages requires stow" test_skip_packages_requires_stow
+run_test "skip-packages installs fastfetch without stow" test_skip_packages_installs_fastfetch_without_stow
 run_test "doctor is read-only" test_doctor_is_read_only
 run_test "theme set syncs Noctalia and setup resets state" test_theme_set_syncs_noctalia
 run_test "theme auto mode uses Noctalia and local fallback" test_theme_auto_mode

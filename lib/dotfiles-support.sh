@@ -9,8 +9,8 @@ NOCTURNE_DOTFILES_SUPPORT_LOADED=1
 rollback_setup() {
     local snap=${1:-}
     info "Rolling back changes..."
-    if ! remove_owned_links 0; then
-        err "Could not remove installed links during rollback."
+    if ! rollback_installed_files; then
+        err "Could not remove installed files during rollback."
     fi
     prune_empty_dirs
     if [[ -n $snap && -d $snap ]]; then
@@ -61,7 +61,7 @@ validate_installed_configs() {
 }
 
 print_next_steps() {
-    info "Configs linked into $HOME/.config/nocturne."
+    info "Configs installed into $HOME/.config/nocturne."
     if [[ -n ${NIRI_SOCKET:-} ]]; then
         info "Inside a Niri session: Noctalia hot reloads. Restart the session for startup or Niri config changes."
     elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then

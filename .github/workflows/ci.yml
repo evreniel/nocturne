@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: pacman -Sy --noconfirm --needed git diffutils niri python stow shellcheck shadow fish kitty neovim btop fastfetch starship lua jq
+        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty neovim btop fastfetch starship lua jq
       - name: Check shell scripts
         run: |
           for file in install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do

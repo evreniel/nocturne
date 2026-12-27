@@ -1,6 +1,6 @@
 #!/bin/sh
 # Nocturne command wrapper.
-# Each ~/.local/bin symlink is named after the real command. This script finds
+# Each ~/.local/bin copy is named after the real command. This script finds
 # the real binary outside ~/.local/bin and applies the isolated config path.
 set -u
 

@@ -21,20 +21,32 @@ Changelog and versions follow Semantic Versioning.
   shell on uninstall only when the login shell still matches.
 - Legacy cleanup for retired Nocturne symlinks, trees, generated terminal theme
   files, and v0.1.0 PATH and source shell blocks.
-- Fastfetch starter config with a colored ANSI ASCII Ellen Joe portrait and a
-  bordered Nocturne Crimson info card.
+- Fastfetch as a required core component with a colored ANSI ASCII Ellen Joe
+  portrait, a bordered Nocturne Crimson info card, and automatic startup from
+  the Fish greeting.
+- Installer state for managed file copies under
+  `~/.local/state/nocturne/managed-files.tsv`, preserving user-modified files
+  on uninstall.
 
 ### Changed
 
+- Managed configs are installed as regular file copies under
+  `~/.config/nocturne/<component>/`, and integration wrappers, drop-ins, the
+  Fish loader, completion, and CLI wrapper are installed as regular files under
+  `~/.config` and `~/.local`. Old symlinks pointing into the repository are
+  backed up and replaced, so deleting the local checkout no longer breaks the
+  installed configuration.
 - Theme rendering emits six files: Niri, Kitty, Neovim, Vim, GTK, and Thunar
   CSS.
-- Core package set is now 17 packages, including Kitty and Fish.
-- Linked dotfile components are now five: `niri`, `noctalia`, `kitty`, `fish`,
-  and `starship`.
-- Installer test suite expanded to 48 tests.
+- Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
+  the mandatory official set is 100 packages.
+- Installed dotfile components are now six: `niri`, `noctalia`, `kitty`,
+  `fish`, `starship`, and `fastfetch`.
+- Installer test suite expanded to 50 tests.
 
 ### Removed
 
+- GNU Stow dependency and symlink-based dotfile deployment.
 - Alacritty, Ghostty, Foot, WezTerm, Bash, and Zsh starter config trees,
   wrappers, shell completions, and generated theme outputs.
 - Bash and Zsh PATH and source block modules and their managed completion

@@ -8,7 +8,7 @@ NOCTURNE_CONFLICTS_LOADED=1
 
 scan_setup_conflicts() {
     pending_reset
-    local rel target parent_rel prefix ancestor segment skip_leaf
+    local rel target parent_rel prefix ancestor segment skip_leaf source
     local -a parts
 
     for rel in "${MANAGED_RELS[@]}"; do
@@ -52,13 +52,14 @@ scan_setup_conflicts() {
 
         ((skip_leaf)) && continue
         if [[ -L $target ]]; then
-            if is_owned_link "$target" "$(managed_source_for "$rel")"; then
-                continue
-            fi
             pending_add "$rel" symlink "$(readlink -- "$target" 2>/dev/null || true)"
         elif [[ -d $target ]]; then
             pending_add "$rel" dir "-"
         elif [[ -e $target ]]; then
+            source=$(managed_source_for "$rel") || return 1
+            if [[ -f $target ]] && cmp -s -- "$target" "$source"; then
+                continue
+            fi
             pending_add "$rel" file "-"
         fi
     done
@@ -95,7 +96,7 @@ check_target_writability() {
         path="$HOME/$rel"
         parent=$(dirname -- "$path")
         if [[ -d $parent && ! -L $parent && ! -w $parent ]]; then
-            die "Cannot create link $path: parent directory is not writable."
+            die "Cannot install $path: parent directory is not writable."
         fi
     done
 

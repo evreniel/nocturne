@@ -9,201 +9,45 @@
   },
   "display": {
     "separator": "",
-    "color": {
-      "keys": "#EA5367",
-      "title": "#E8E4DD"
-    },
-    "constants": [
-      "\u001b[38;2;232;228;221m",
-      "\u001b[38;2;234;83;103m",
-      "\u001b[38;2;143;163;184m",
-      "\u001b[38;2;63;167;178m",
-      "\u001b[38;2;59;68;84m",
-      "\u001b[38;2;154;163;178m",
-      "\u001b[38;2;217;146;190m",
-      "\u001b[38;2;217;181;109m",
-      "\u001b[38;2;127;186;142m",
-      "\u001b[38;2;122;29;43m",
-      "\u001b[38;2;125;134;149m",
-      "\u001b[38;2;255;247;245m"
-    ]
+    "color": { "keys": "#EA5367", "title": "#E8E4DD" },
+    "constants": ["\u001b[38;2;232;228;221m", "\u001b[38;2;234;83;103m", "\u001b[38;2;143;163;184m", "\u001b[38;2;63;167;178m", "\u001b[38;2;59;68;84m", "\u001b[38;2;154;163;178m", "\u001b[38;2;217;146;190m", "\u001b[38;2;217;181;109m", "\u001b[38;2;127;186;142m", "\u001b[38;2;122;29;43m", "\u001b[38;2;125;134;149m", "\u001b[38;2;255;247;245m"]
   },
   "modules": [
-    {
-      "type": "custom",
-      "key": "{$5}╭──────────────────────────────────────────────╮"
-    },
-    {
-      "type": "title",
-      "key": "{$5}│ {$2}{$1} ",
-      "format": "{$1}{user-name}@{host-name<25}{$5}  {$2}◆ crimson{$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}├─ {$3} system {$5}───────────────────────────────────┤"
-    },
-    {
-      "type": "os",
-      "key": "{$5}│ {$2}{$2} os        ",
-      "format": "{$1}{pretty-name>24} {arch>7}{$5} │"
-    },
-    {
-      "type": "kernel",
-      "key": "{$5}│ {$3}{$2} kernel    ",
-      "format": "{$1}{release>32}{$5} │"
-    },
-    {
-      "type": "host",
-      "key": "{$5}│ {$7}{$2} host      ",
-      "format": "{$1}{name>24} ({version}){$5} │"
-    },
-    {
-      "type": "board",
-      "key": "{$5}│ {$3}{$2} board     ",
-      "format": "{$1}{name>24} ({version}){$5} │"
-    },
-    {
-      "type": "bios",
-      "key": "{$5}│ {$4}{$2} bios      ",
-      "format": "{$1}{vendor>21} {version<5} {type<4}{$5} │"
-    },
-    {
-      "type": "packages",
-      "key": "{$5}│ {$8}{$2} packages  ",
-      "format": "{$1}{all>18} ({pacman} pacman){$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}├─ {$3} hardware {$5}─────────────────────────────────┤"
-    },
-    {
-      "type": "cpu",
-      "key": "{$5}│ {$2}{$2} cpu       ",
-      "format": "{$1}{code-name>32}{$5} │"
-    },
-    {
-      "type": "cpu",
-      "key": "{$5}│ {$4}{$2} cores     ",
-      "format": "{$1}{core-types>21} @ {freq-max<8}{$5} │"
-    },
-    {
-      "type": "gpu",
-      "key": "{$5}│ {$2}{$2} dgpu      ",
-      "format": "{$1}{name>32}{$5} │",
-      "hideType": "integrated"
-    },
-    {
-      "type": "gpu",
-      "key": "{$5}│ {$3}{$2} igpu      ",
-      "format": "{$1}{name>24} ({vendor<5}){$5} │",
-      "hideType": "discrete"
-    },
-    {
-      "type": "memory",
-      "key": "{$5}│ {$7}{$2} memory    ",
-      "format": "{$1}{used>15} / {total>9} {percentage>4}{$5} │"
-    },
-    {
-      "type": "swap",
-      "key": "{$5}│ {$4}{$2} swap      ",
-      "format": "{$1}{used>16} / {total>8} {percentage>4}{$5} │"
-    },
-    {
-      "type": "disk",
-      "key": "{$5}│ {$3}{$2} disk      ",
-      "format": "{$1}{size-used>10} / {size-total>10} {size-percentage>3} {filesystem}{$5} │",
-      "folders": "/"
-    },
-    {
-      "type": "display",
-      "key": "{$5}│ {$4}{$2} display   ",
-      "format": "{$1}{name>11} {width}x{height} {refresh-rate>3} Hz {inch}\"{$5} │"
-    },
-    {
-      "type": "battery",
-      "key": "{$5}│ {$9}{$2} battery   ",
-      "format": "{$1}{model-name>14} {capacity>4} {status<12}{$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}├─ {$3} network {$5}──────────────────────────────────┤"
-    },
-    {
-      "type": "localip",
-      "key": "{$5}│ {$4}{$2} ip        ",
-      "format": "{$1}{ipv4>20} ({ifname<9}){$5} │"
-    },
-    {
-      "type": "wifi",
-      "key": "{$5}│ {$7}{$2} wifi      ",
-      "format": "{$1}{ssid>9} {protocol>17} {signal-quality>4}{$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}├─ {$3} session {$5}──────────────────────────────────┤"
-    },
-    {
-      "type": "shell",
-      "key": "{$5}│ {$3}{$2} shell     ",
-      "format": "{$1}{pretty-name>25} {version>6}{$5} │"
-    },
-    {
-      "type": "terminal",
-      "key": "{$5}│ {$2}{$2} terminal  ",
-      "format": "{$1}{pretty-name>25} {version<6}{$5} │"
-    },
-    {
-      "type": "wm",
-      "key": "{$5}│ {$4}{$2} wm        ",
-      "format": "{$1}{pretty-name>16} {version>5} ({protocol-name>7}){$5} │"
-    },
-    {
-      "type": "theme",
-      "key": "{$5}│ {$7}{$2} theme     ",
-      "format": "{$1}{theme2>32}{$5} │"
-    },
-    {
-      "type": "icons",
-      "key": "{$5}│ {$8}{$2} icons     ",
-      "format": "{$1}{icons2>32}{$5} │"
-    },
-    {
-      "type": "cursor",
-      "key": "{$5}│ {$3}{$2} cursor    ",
-      "format": "{$1}{theme>25} ({size>2}px){$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}├─ {$3} status {$5}───────────────────────────────────┤"
-    },
-    {
-      "type": "uptime",
-      "key": "{$5}│ {$3}{$2} uptime    ",
-      "format": "{$1}{days>23}d {hours>2}h {minutes>2}m{$5} │"
-    },
-    {
-      "type": "loadavg",
-      "key": "{$5}│ {$2}{$2} load      ",
-      "format": "{$1}{loadavg1>22} {loadavg2>4} {loadavg3>4}{$5} │"
-    },
-    {
-      "type": "processes",
-      "key": "{$5}│ {$4}{$2} processes ",
-      "format": "{$1}{result>8} processes, {threads>4} threads{$5} │"
-    },
-    {
-      "type": "datetime",
-      "key": "{$5}│ {$7}{$2} date      ",
-      "format": "{$1}{weekday-short>13} {day-pretty>2} {month-name-short} {year}  {hour-pretty>2}:{minute-pretty>2}{$5} │"
-    },
-    {
-      "type": "custom",
-      "key": "{$5}╰──────────────────────────────────────────────╯"
-    },
-    {
-      "type": "colors",
-      "key": "  {$2} palette                      ",
-      "symbol": "circle"
-    }
+    { "type": "custom", "key": "{$5}╭──────────────────────────────────────────────╮" },
+    { "type": "title", "key": "{$5}│ {$2}{$1} ", "format": "{$1}{user-name}@{host-name<25}{$5}  {$2}◆ crimson{$5} │" },
+    { "type": "custom", "key": "{$5}├─ {$3} system {$5}───────────────────────────────────┤" },
+    { "type": "os", "key": "{$5}│ {$2}{$2} os        ", "format": "{$1}{pretty-name>24} {arch>7}{$5} │" },
+    { "type": "kernel", "key": "{$5}│ {$3}{$2} kernel    ", "format": "{$1}{release>32}{$5} │" },
+    { "type": "host", "key": "{$5}│ {$7}{$2} host      ", "format": "{$1}{name>24} ({version}){$5} │" },
+    { "type": "board", "key": "{$5}│ {$3}{$2} board     ", "format": "{$1}{name>24} ({version}){$5} │" },
+    { "type": "bios", "key": "{$5}│ {$4}{$2} bios      ", "format": "{$1}{vendor>21} {version<5} {type<4}{$5} │" },
+    { "type": "packages", "key": "{$5}│ {$8}{$2} packages  ", "format": "{$1}{all>18} ({pacman} pacman){$5} │" },
+    { "type": "custom", "key": "{$5}├─ {$3} hardware {$5}─────────────────────────────────┤" },
+    { "type": "cpu", "key": "{$5}│ {$2}{$2} cpu       ", "format": "{$1}{code-name>32}{$5} │" },
+    { "type": "cpu", "key": "{$5}│ {$4}{$2} cores     ", "format": "{$1}{core-types>21} @ {freq-max<8}{$5} │" },
+    { "type": "gpu", "key": "{$5}│ {$2}{$2} dgpu      ", "format": "{$1}{name>32}{$5} │", "hideType": "integrated" },
+    { "type": "gpu", "key": "{$5}│ {$3}{$2} igpu      ", "format": "{$1}{name>24} ({vendor<5}){$5} │", "hideType": "discrete" },
+    { "type": "memory", "key": "{$5}│ {$7}{$2} memory    ", "format": "{$1}{used>15} / {total>9} {percentage>4}{$5} │" },
+    { "type": "swap", "key": "{$5}│ {$4}{$2} swap      ", "format": "{$1}{used>16} / {total>8} {percentage>4}{$5} │" },
+    { "type": "disk", "key": "{$5}│ {$3}{$2} disk      ", "format": "{$1}{size-used>10} / {size-total>10} {size-percentage>3} {filesystem}{$5} │", "folders": "/" },
+    { "type": "display", "key": "{$5}│ {$4}{$2} display   ", "format": "{$1}{name>11} {width}x{height} {refresh-rate>3} Hz {inch}\"{$5} │" },
+    { "type": "battery", "key": "{$5}│ {$9}{$2} battery   ", "format": "{$1}{model-name>14} {capacity>4} {status<12}{$5} │" },
+    { "type": "custom", "key": "{$5}├─ {$3} network {$5}──────────────────────────────────┤" },
+    { "type": "localip", "key": "{$5}│ {$4}{$2} ip        ", "format": "{$1}{ipv4>20} ({ifname<9}){$5} │" },
+    { "type": "wifi", "key": "{$5}│ {$7}{$2} wifi      ", "format": "{$1}{ssid>9} {protocol>17} {signal-quality>4}{$5} │" },
+    { "type": "custom", "key": "{$5}├─ {$3} session {$5}──────────────────────────────────┤" },
+    { "type": "shell", "key": "{$5}│ {$3}{$2} shell     ", "format": "{$1}{pretty-name>25} {version>6}{$5} │" },
+    { "type": "terminal", "key": "{$5}│ {$2}{$2} terminal  ", "format": "{$1}{pretty-name>25} {version<6}{$5} │" },
+    { "type": "wm", "key": "{$5}│ {$4}{$2} wm        ", "format": "{$1}{pretty-name>16} {version>5} ({protocol-name>7}){$5} │" },
+    { "type": "theme", "key": "{$5}│ {$7}{$2} theme     ", "format": "{$1}{theme2>32}{$5} │" },
+    { "type": "icons", "key": "{$5}│ {$8}{$2} icons     ", "format": "{$1}{icons2>32}{$5} │" },
+    { "type": "cursor", "key": "{$5}│ {$3}{$2} cursor    ", "format": "{$1}{theme>25} ({size>2}px){$5} │" },
+    { "type": "custom", "key": "{$5}├─ {$3} status {$5}───────────────────────────────────┤" },
+    { "type": "uptime", "key": "{$5}│ {$3}{$2} uptime    ", "format": "{$1}{days>23}d {hours>2}h {minutes>2}m{$5} │" },
+    { "type": "loadavg", "key": "{$5}│ {$2}{$2} load      ", "format": "{$1}{loadavg1>22} {loadavg2>4} {loadavg3>4}{$5} │" },
+    { "type": "processes", "key": "{$5}│ {$4}{$2} processes ", "format": "{$1}{result>8} processes, {threads>4} threads{$5} │" },
+    { "type": "datetime", "key": "{$5}│ {$7}{$2} date      ", "format": "{$1}{weekday-short>13} {day-pretty>2} {month-name-short} {year}  {hour-pretty>2}:{minute-pretty>2}{$5} │" },
+    { "type": "custom", "key": "{$5}╰──────────────────────────────────────────────╯" },
+    { "type": "colors", "key": "  {$2} palette                      ", "symbol": "circle" }
   ]
 }

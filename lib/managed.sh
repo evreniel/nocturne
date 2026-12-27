@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Managed path discovery and ownership helpers for Nocturne.
+# Managed path discovery and path ownership helpers for Nocturne.
 
 if [[ -n ${NOCTURNE_MANAGED_LOADED:-} ]]; then
     return 0
 fi
 NOCTURNE_MANAGED_LOADED=1
 
-DOTFILES_PACKAGES=(niri noctalia kitty fish starship)
+DOTFILES_PACKAGES=(niri noctalia kitty fish starship fastfetch)
 MANAGED_RELS=()
 MANAGED_SOURCES=()
 EXTRA_MANAGED_RELS=()
@@ -110,12 +110,12 @@ is_extra_managed_rel() {
     array_contains "$1" "${EXTRA_MANAGED_RELS[@]:-}"
 }
 
-is_owned_link() {
-    local target=$1 source=$2 resolved source_real
-    [[ -L $target ]] || return 1
-    resolved=$(readlink -f -- "$target" 2>/dev/null) || return 1
-    source_real=$(readlink -f -- "$source" 2>/dev/null) || return 1
-    [[ $resolved == "$source_real" ]]
+is_repo_link() {
+    local link=$1 resolved root_real
+    [[ -L $link ]] || return 1
+    resolved=$(readlink -m -- "$link" 2>/dev/null) || return 1
+    root_real=$(readlink -m -- "$NOCTURNE_ROOT") || return 1
+    [[ $resolved == "$root_real"/* ]]
 }
 
 is_link_to_dir() {
