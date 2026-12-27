@@ -486,12 +486,14 @@ test_fresh_minimal_arch() {
     assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
     assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
     assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" "export NIRI_CONFIG=\"\${HOME}/.config/nocturne/niri/config.kdl\""
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" "export NOCTALIA_CONFIG_HOME=\"\${HOME}/.config/nocturne\""
     assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" '@import "thunar.css";'
     assert_contains "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" '@define-color accent_color #EA5367;'
     assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_absent "$T_HOME/.local/bin/kitty"
     assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl'
+    assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'NOCTALIA_CONFIG_HOME=%h/.config/nocturne'
     assert_absent "$T_HOME/.config/niri"
     assert_absent "$T_HOME/.config/noctalia"
     assert_absent "$T_HOME/.config/alacritty"

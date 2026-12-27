@@ -17,7 +17,7 @@ theme_render_thunar() {
 }
 .thunar .titlebar,
 .thunar headerbar {
-    background: transparent;
+    background-color: ${THEME_TOKENS[surface]};
     color: ${THEME_TOKENS[on_surface]};
     border: none;
     box-shadow: none;
@@ -71,7 +71,7 @@ theme_render_thunar() {
     border: 1px solid ${THEME_TOKENS[primary]};
 }
 .thunar header.top {
-    background: transparent;
+    background-color: ${THEME_TOKENS[surface]};
     padding: 0 8px 0 0;
     margin: 2px 0 -2px -2px;
 }
