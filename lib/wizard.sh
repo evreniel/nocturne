@@ -105,8 +105,6 @@ wizard_run() {
         ((WIZARD_ABORTED)) && return 0
         wizard_select_components
         ((WIZARD_ABORTED)) && return 0
-        wizard_select_aur_helper
-        ((WIZARD_ABORTED)) && return 0
     fi
 
     if [[ -z ${SAVE_PROFILE_NAME:-} ]]; then

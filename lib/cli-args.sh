@@ -17,14 +17,12 @@ WIZARD_DISABLE=0
 FLAG_PACKAGES=""
 FLAG_GROUPS=""
 FLAG_COMPONENTS=""
-FLAG_AUR_HELPER=""
 FLAG_PROFILE=""
 FLAG_SAVE_PROFILE=""
 FLAG_BACKUP_RETENTION=""
 HAS_PACKAGES=0
 HAS_GROUPS=0
 HAS_COMPONENTS=0
-HAS_AUR_HELPER=0
 HAS_PROFILE=0
 HAS_SAVE_PROFILE=0
 HAS_RETENTION=0
@@ -38,7 +36,6 @@ cli_set_option_value() {
         --packages) FLAG_PACKAGES=$value; HAS_PACKAGES=1 ;;
         --groups) FLAG_GROUPS=$value; HAS_GROUPS=1 ;;
         --components) FLAG_COMPONENTS=$value; HAS_COMPONENTS=1 ;;
-        --aur-helper) FLAG_AUR_HELPER=$value; HAS_AUR_HELPER=1 ;;
         --profile) FLAG_PROFILE=$value; HAS_PROFILE=1 ;;
         --save-profile) FLAG_SAVE_PROFILE=$value; HAS_SAVE_PROFILE=1 ;;
         --backup-retention) FLAG_BACKUP_RETENTION=$value; HAS_RETENTION=1 ;;
@@ -72,7 +69,7 @@ cli_parse_args() {
                 WIZARD_DISABLE=1
                 shift
                 ;;
-            --packages|--groups|--components|--aur-helper|--profile|\
+            --packages|--groups|--components|--profile|\
             --save-profile|--backup-retention)
                 option=$1
                 (($# >= 2)) || die "$option requires a value."

@@ -9,7 +9,6 @@ NOCTURNE_SELECTION_LOADED=1
 
 SELECTED_PACKAGES=()
 SELECTED_COMPONENTS=()
-AUR_HELPER=paru
 BACKUP_RETENTION=10
 
 selection_apply_defaults() {
@@ -17,7 +16,6 @@ selection_apply_defaults() {
     components_load || return 1
     SELECTED_PACKAGES=()
     SELECTED_COMPONENTS=()
-    AUR_HELPER=paru
     BACKUP_RETENTION=10
     if [[ -n ${NOCTURNE_BACKUP_RETENTION:-} ]]; then
         valid_retention "$NOCTURNE_BACKUP_RETENTION" ||
@@ -86,14 +84,6 @@ selection_add_groups_csv() {
         [[ -n $item ]] || continue
         selection_add_group "$item"
     done
-}
-
-selection_set_aur_helper() {
-    local helper=$1
-    case "$helper" in
-        paru|yay) AUR_HELPER=$helper ;;
-        *) die "Unknown AUR helper: $helper. Use paru or yay." ;;
-    esac
 }
 
 selection_set_retention() {

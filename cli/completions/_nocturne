@@ -24,7 +24,6 @@ _arguments -C \
     '--packages[Comma-separated catalog packages]:packages:' \
     '--groups[Comma-separated catalog groups]:groups:' \
     '--components[Comma-separated component IDs or core/all/none]:components:' \
-    '--aur-helper[AUR helper]:helper:(paru yay)' \
     '--profile[Load a saved install profile]:profile:($(_nocturne_profiles))' \
     '--save-profile[Save the selection as a profile]:profile:' \
     '--backup-retention[Number of backup snapshots to keep]:count:' \

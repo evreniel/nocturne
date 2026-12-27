@@ -26,7 +26,6 @@ Setup options:
   --packages <list>         Comma-separated catalog packages to add
   --groups <list>           Comma-separated catalog groups to add all their packages
   --components <list>       Component IDs, 'core', 'all', or 'none'
-  --aur-helper <paru|yay>   AUR helper for selected AUR packages (default: paru)
   --profile <name>          Load an install profile from ~/.config/nocturne/install.conf
   --save-profile <name>     Save the final selection as an install profile
   --backup-retention <n>    Keep the latest n backup snapshots (default: 10)

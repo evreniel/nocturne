@@ -12,7 +12,7 @@ setup_should_use_wizard() {
     ((WIZARD_DISABLE)) && return 1
     ((SKIP_PACKAGES)) && return 1
     ((HAS_PACKAGES || HAS_GROUPS || HAS_COMPONENTS || HAS_PROFILE ||
-        HAS_SAVE_PROFILE || HAS_AUR_HELPER || HAS_RETENTION)) && return 1
+        HAS_SAVE_PROFILE || HAS_RETENTION)) && return 1
     [[ -t 0 && -t 1 ]]
 }
 
@@ -22,12 +22,12 @@ setup_validate_flags() {
         if ((HAS_PROFILE)); then
             die "--wizard cannot be combined with --profile."
         fi
-        if ((HAS_PACKAGES || HAS_GROUPS || HAS_COMPONENTS || HAS_AUR_HELPER || HAS_RETENTION)); then
-            die "--wizard cannot be combined with package, component, helper, or retention flags."
+        if ((HAS_PACKAGES || HAS_GROUPS || HAS_COMPONENTS || HAS_RETENTION)); then
+            die "--wizard cannot be combined with package, component, or retention flags."
         fi
     fi
-    if ((SKIP_PACKAGES && (HAS_PACKAGES || HAS_GROUPS || HAS_AUR_HELPER))); then
-        die "--skip-packages cannot be combined with package or AUR helper selection."
+    if ((SKIP_PACKAGES && (HAS_PACKAGES || HAS_GROUPS))); then
+        die "--skip-packages cannot be combined with package or group selection."
     fi
 }
 
@@ -40,9 +40,6 @@ setup_apply_headless_selection() {
     fi
     if ((HAS_PACKAGES)); then
         selection_add_packages_csv "$FLAG_PACKAGES"
-    fi
-    if ((HAS_AUR_HELPER)); then
-        selection_set_aur_helper "$FLAG_AUR_HELPER"
     fi
     if ((HAS_COMPONENTS)); then
         selection_set_components_csv "$FLAG_COMPONENTS"

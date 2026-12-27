@@ -19,7 +19,7 @@ _nocturne_complete_words() {
 _nocturne_completions() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local commands="setup doctor restore uninstall theme update catalog profile prune help"
-    local options="--dry-run --skip-packages --wizard --no-wizard --packages --groups --components --aur-helper --profile --save-profile --backup-retention -h --help"
+    local options="--dry-run --skip-packages --wizard --no-wizard --packages --groups --components --profile --save-profile --backup-retention -h --help"
     local themes="nocturne-crimson nocturne-monochrome"
     local modes="dark light auto"
 

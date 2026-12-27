@@ -60,8 +60,9 @@ different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started and
 sudo is not invoked. On a TTY it opens an interactive wizard for package and
 component selection; core packages are always checked and optional packages
-start unselected. A catalog of 21 groups and 135 packages includes 11 AUR
-entries, installed with `paru` by default or `yay` when selected.
+start unselected. A catalog of 21 groups and 132 packages includes 8 AUR
+entries. The installer uses an installed `paru` or `yay` helper automatically,
+and bootstraps `paru` when neither is present.
 
 `data/catalog/components.tsv` defines 21 dotfile components: the core desktop
 (`niri`, `noctalia`, `alacritty`) and 18 optional components. A component is
@@ -102,7 +103,8 @@ Nocturne-layout symlinks before linking.
   btop, fastfetch, and 8 editors, linked only when selected
 - Swaylock - default screen lock (`Super+Alt+L`)
 - PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
-- paru or yay - AUR helper for optional catalog entries, `paru` by default
+- paru or yay - AUR helper for optional catalog entries, auto-detected;
+  `paru` is bootstrapped automatically when neither helper is installed
 
 ## Quick Start
 
@@ -116,7 +118,7 @@ cd ~/nocturne
 ```
 
 On a TTY, `./install.sh` opens the interactive wizard for package groups,
-individual packages, dotfile components, and the AUR helper. The full-screen
+individual packages, and dotfile components. The full-screen
 picker uses the Nocturne Crimson palette with an Ellen Joe inspired shark-fin
 banner: arrows or `j`/`k` move, `Space` toggles, `A` toggles all in
 multi-select lists, `Enter` confirms, typing filters packages, and `Esc` or
@@ -138,9 +140,9 @@ Core packages managed by the installer:
 - `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`
 - `noto-fonts`, only when no fonts are installed
 
-Optional packages are listed in `./install.sh catalog`: 21 groups, 135
-packages, and 11 AUR entries marked `[AUR]`. Select them in the wizard or with
-`--packages`, `--groups`, and `--aur-helper`. Component configs for terminals,
+Optional packages are listed in `./install.sh catalog`: 21 groups, 132
+packages, and 8 AUR entries marked `[AUR]`. Select them in the wizard or with
+`--packages` and `--groups`. Component configs for terminals,
 shells, CLI tools, and editors are optional and ship in their own component
 trees; select them with `--components` or the wizard. Profiles saved with
 `--save-profile` or the wizard live in `~/.config/nocturne/install.conf`.
@@ -390,7 +392,7 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 | Want old configs back | Run `./install.sh restore` or pick a snapshot from the backup list |
 | Too many backup snapshots | Run `./install.sh prune 10` or set `--backup-retention` |
 | `nocturne` command not found | Open a new shell or source your rc file so `~/.local/bin` is on `PATH` |
-| AUR helper install fails | Install `base-devel` and `git`, or choose `--aur-helper yay` |
+| AUR helper install fails | Install `base-devel` and `git`, or install `paru` or `yay` manually, then rerun |
 | Saved profile should be reused | Run `./install.sh --profile <name>` or name it `default` so `update` loads it |
 | Noctalia bar missing | Confirm `spawn-at-startup "noctalia"` is active in `config.kdl` |
 | Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |

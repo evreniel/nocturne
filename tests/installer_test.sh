@@ -987,7 +987,7 @@ test_catalog_parsing_and_cli() {
         catalog_load
         printf '%s %s\n' "${#CATALOG_GROUP_IDS[@]}" "${#CATALOG_PACKAGE_NAMES[@]}"
     )
-    assert_eq "$counts" "21 135" "catalog group and package counts"
+    assert_eq "$counts" "21 132" "catalog group and package counts"
     aur_count=$(
         export NOCTURNE_ROOT="$REPO_ROOT"
         # shellcheck source=/dev/null
@@ -999,7 +999,7 @@ test_catalog_parsing_and_cli() {
         catalog_load
         catalog_aur_packages | wc -l | tr -d ' '
     )
-    assert_eq "$aur_count" "11" "AUR package count"
+    assert_eq "$aur_count" "8" "AUR package count"
 
     mkdir -p "$dup_root/data/catalog"
     printf 'g\tGroup\tDescription\ng\tOther\tDuplicate\n' >"$dup_root/data/catalog/groups.tsv"
@@ -1255,14 +1255,15 @@ test_scripted_wizard_component_picker() {
 test_aur_wizard_selection() {
     export TEST_FONTS=1
     preinstall stow
-    printf '%s\n' '' 'search brave' '1' 'done' 'core' 'yay' 'n' '' 'y' >"$T_PACMAN/aur-wizard.in"
+    printf '%s\n' '' 'search brave' '1' 'done' 'core' '' 'y' >"$T_PACMAN/aur-wizard.in"
     run_installer --wizard --skip-packages <"$T_PACMAN/aur-wizard.in"
     assert_eq "$LAST_RC" 0 "AUR wizard exit code"
     assert_contains "$LAST_OUT" 'Matches for "brave":'
     assert_contains "$LAST_OUT" "brave-bin"
     assert_contains "$LAST_OUT" "[AUR]"
-    assert_contains "$LAST_OUT" "AUR helper yay is not installed."
-    assert_contains "$LAST_OUT" "AUR packages will be skipped because yay is not installed."
+    assert_contains "$LAST_OUT" "AUR helper: paru (not installed; will be installed automatically)"
+    [[ $LAST_OUT != *"AUR helper (paru or yay)"* ]] || fail "wizard should not prompt for an AUR helper"
+    [[ $LAST_OUT != *"Bootstrap and install"* ]] || fail "wizard should not ask to bootstrap a helper"
     assert_contains "$LAST_OUT" "Optional AUR packages: brave-bin"
     assert_file "$T_HOME/.local/bin/nocturne"
 }
@@ -1276,10 +1277,11 @@ test_aur_default_paru_bootstrap_dry_run() {
     assert_contains "$LAST_OUT" "https://aur.archlinux.org/paru.git"
     assert_contains "$LAST_OUT" "makepkg -si --noconfirm"
     assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-bin"
+    [[ $LAST_OUT != *"approved"* ]] || fail "bootstrap should not ask for confirmation"
     assert_absent "$T_HOME/.local/bin/nocturne"
 }
 
-test_aur_install_with_selected_helper() {
+test_aur_uses_installed_yay() {
     export TEST_FONTS=1
     preinstall_all
     cat >"$T_STUB/yay" <<'EOF'
@@ -1295,7 +1297,7 @@ done
 exit 0
 EOF
     chmod +x "$T_STUB/yay"
-    run_installer --packages brave-bin --aur-helper yay
+    run_installer --packages brave-bin
     assert_eq "$LAST_RC" 0 "AUR install exit code"
     assert_contains "$LAST_OUT" "Missing AUR packages: brave-bin"
     assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-bin"
@@ -1305,11 +1307,39 @@ EOF
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
+test_aur_prefers_paru_when_both_installed() {
+    export TEST_FONTS=1
+    preinstall_all
+    cat >"$T_STUB/paru" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/paru.log"
+for arg in "$@"; do
+    case "$arg" in
+        -*) ;;
+        *) grep -qxF -- "$arg" "$TEST_PACMAN_STATE/installed" || printf '%s\n' "$arg" >> "$TEST_PACMAN_STATE/installed" ;;
+    esac
+done
+exit 0
+EOF
+    chmod +x "$T_STUB/paru"
+    cat >"$T_STUB/yay" <<'EOF'
+#!/usr/bin/env bash
+exit 99
+EOF
+    chmod +x "$T_STUB/yay"
+    run_installer --packages brave-bin
+    assert_eq "$LAST_RC" 0 "AUR install with both helpers exit code"
+    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-bin"
+    assert_file "$T_PACMAN/paru.log"
+    assert_absent "$T_PACMAN/yay.log"
+}
+
 test_profiles_save_load_delete() {
     export TEST_FONTS=1
     preinstall_all
     run_installer --packages kitty,starship --components core \
-        --aur-helper yay --backup-retention 5 --save-profile workstation
+        --backup-retention 5 --save-profile workstation
     assert_eq "$LAST_RC" 0 "profile save setup exit code"
     local profile_file="$T_HOME/.config/nocturne/install.conf"
     assert_file "$profile_file"
@@ -1318,8 +1348,8 @@ test_profiles_save_load_delete() {
     assert_contains "$content" "[profile workstation]"
     assert_contains "$content" "packages=kitty,starship"
     assert_contains "$content" "components=niri,noctalia,alacritty"
-    assert_contains "$content" "aur_helper=yay"
     assert_contains "$content" "backup_retention=5"
+    [[ $content != *"aur_helper="* ]] || fail "saved profile should not store an AUR helper"
 
     run_installer profile list
     assert_eq "$LAST_RC" 0 "profile list exit code"
@@ -1329,7 +1359,7 @@ test_profiles_save_load_delete() {
     assert_eq "$LAST_RC" 0 "profile show exit code"
     assert_contains "$LAST_OUT" "Packages: kitty,starship"
     assert_contains "$LAST_OUT" "Components: niri,noctalia,alacritty"
-    assert_contains "$LAST_OUT" "AUR helper: yay"
+    [[ $LAST_OUT != *"AUR helper:"* ]] || fail "profile show should not print an AUR helper"
     assert_contains "$LAST_OUT" "Backup retention: 5"
 
     run_installer --skip-packages --profile workstation --dry-run
@@ -1359,7 +1389,7 @@ EOF
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
     assert_contains "$LAST_OUT" "No optional packages selected for this check."
-    assert_contains "$LAST_OUT" "Catalog packages installed: 1 of 135"
+    assert_contains "$LAST_OUT" "Catalog packages installed: 1 of 132"
 }
 
 test_update_reapplies_profile() {
@@ -2239,7 +2269,6 @@ test_profiles_and_theme_hardening() {
         DRY_RUN=0
         SELECTED_PACKAGES=(kitty)
         SELECTED_COMPONENTS=(niri)
-        AUR_HELPER=yay
         BACKUP_RETENTION=5
         profile_save fresh
     ); then
@@ -2405,9 +2434,17 @@ test_wizard_and_aur_hardening() {
     fi
     assert_contains "$out" "Unsupported AUR helper: sh"
 
-    run_installer --aur-helper sh --dry-run
-    [[ $LAST_RC -ne 0 ]] || fail "CLI should reject unsupported AUR helpers"
-    assert_contains "$LAST_OUT" "Unknown AUR helper: sh"
+    out=$(
+        export HOME="$T_HOME/aur-home" PATH="$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/common.sh"
+        source "$REPO_ROOT/lib/aur.sh"
+        aur_resolve_helper
+    )
+    assert_eq "$out" "paru" "AUR helper fallback when none installed"
+
+    run_installer --aur-helper yay --dry-run
+    [[ $LAST_RC -ne 0 ]] || fail "CLI should reject the removed AUR helper flag"
+    assert_contains "$LAST_OUT" "unknown option: --aur-helper"
 }
 
 test_wrapper_recursion_and_relative_path() {
@@ -2544,10 +2581,9 @@ test_tui_wizard_pty_flow() {
     assert_contains "$LAST_OUT" "1-1 of 1"
     assert_contains "$LAST_OUT" "(1 selected)"
     assert_contains "$LAST_OUT" "Dotfile Components"
-    assert_contains "$LAST_OUT" "AUR Helper"
-    assert_contains "$LAST_OUT" "AUR helper written in Go."
-    assert_contains "$LAST_OUT" "Dry run: yay would be bootstrapped from the AUR if approved."
     assert_contains "$LAST_OUT" "Profile name (blank to skip)"
+    assert_contains "$LAST_OUT" "AUR helper: paru (not installed; will be installed automatically)"
+    [[ $LAST_OUT != *"AUR Helper"* ]] || fail "TUI wizard should not show an AUR helper picker"
     assert_contains "$LAST_OUT" "Install Summary"
     assert_contains "$LAST_OUT" "Optional AUR packages: brave-bin"
     assert_contains "$LAST_OUT" "Profile to save: smoke"
@@ -2615,7 +2651,8 @@ run_test "component requires package or selection" test_component_requires_packa
 run_test "scripted wizard component picker" test_scripted_wizard_component_picker
 run_test "AUR wizard selection" test_aur_wizard_selection
 run_test "AUR default paru bootstrap dry-run" test_aur_default_paru_bootstrap_dry_run
-run_test "AUR install with selected helper" test_aur_install_with_selected_helper
+run_test "AUR uses installed yay" test_aur_uses_installed_yay
+run_test "AUR prefers paru when both installed" test_aur_prefers_paru_when_both_installed
 run_test "profiles save, load, delete" test_profiles_save_load_delete
 run_test "doctor reports optional packages" test_doctor_optional_packages
 run_test "update reapplies profile" test_update_reapplies_profile

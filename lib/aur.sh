@@ -6,7 +6,6 @@ if [[ -n ${NOCTURNE_AUR_LOADED:-} ]]; then
 fi
 NOCTURNE_AUR_LOADED=1
 
-AUR_BOOTSTRAP_ALLOWED=1
 MISSING_AUR_PACKAGES=()
 
 aur_helper_supported() {
@@ -17,6 +16,16 @@ aur_helper_installed() {
     local helper=$1
     aur_helper_supported "$helper" || return 1
     command -v "$helper" >/dev/null 2>&1
+}
+
+aur_resolve_helper() {
+    if aur_helper_installed paru; then
+        printf 'paru\n'
+    elif aur_helper_installed yay; then
+        printf 'yay\n'
+    else
+        printf 'paru\n'
+    fi
 }
 
 aur_collect_missing() {
@@ -107,13 +116,9 @@ setup_aur() {
     fi
 
     info "Missing AUR packages: ${MISSING_AUR_PACKAGES[*]}"
-    local helper=${AUR_HELPER:-paru}
-    aur_helper_supported "$helper" || die "Unknown AUR helper: $helper. Use paru or yay."
+    local helper
+    helper=$(aur_resolve_helper)
     if ! aur_helper_installed "$helper"; then
-        if ((AUR_BOOTSTRAP_ALLOWED == 0)); then
-            warn "AUR helper $helper is not installed; skipping AUR packages: ${MISSING_AUR_PACKAGES[*]}"
-            return 0
-        fi
         aur_bootstrap_helper "$helper" || return 1
     fi
 
