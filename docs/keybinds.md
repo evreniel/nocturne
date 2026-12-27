@@ -17,6 +17,9 @@ Niri hotkey overlay.
 | Key | Action |
 | --- | --- |
 | `Mod+T` | Terminal (Kitty) |
+| `Mod+B` | Browser (Brave Origin) |
+| `Mod+E` | File manager (Thunar) |
+| `Mod+Z` | Editor (Zed) |
 | `Mod+Q` | Close window |
 | `Mod+V` | Toggle floating |
 | `Mod+W` | Toggle column tabbed display |
