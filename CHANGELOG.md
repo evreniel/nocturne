@@ -31,6 +31,14 @@ Changelog and versions follow Semantic Versioning.
 - btop as a managed component with a generated Nocturne theme and transparent
   background, plus a htop wrapper using a generated `htoprc` that preserves
   non-color layout fields across theme changes.
+- Animated Ellen Joe default wallpaper (`data/wallpapers/Ellen.mp4`) installed
+  to `~/Pictures/Wallpapers/Ellen.mp4`, with a wildcard Noctalia mpvpaper
+  assignment written to `~/.local/state/noctalia/mpvpaper/assignments.json`.
+- `mpvpaper` in the mandatory AUR package set for the animated wallpaper.
+- Noctalia defaults for bar opacity 0.5, shell screen corners, pixel
+  lockscreen and wallpaper transitions, wallpaper transition on startup, and
+  the `noctalia/mpvpaper` plugin with `video_directory =
+  "~/Pictures/Wallpapers"`.
 
 ### Changed
 
@@ -48,7 +56,8 @@ Changelog and versions follow Semantic Versioning.
   blue, teal, or cyan accents, and retired generated `nvim.lua` and `vim.vim`
   files are removed while user-owned files are preserved.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
-  the mandatory official set is 101 packages, including Nano.
+  the mandatory official set is 101 packages, including Nano; the mandatory
+  AUR set is 5 packages, including mpvpaper.
 - Installed dotfile components are now seven: `niri`, `noctalia`, `kitty`,
   `fish`, `starship`, `fastfetch`, and `btop`, plus wrapper-managed `htop`.
 - Installer test suite expanded to 50 tests.

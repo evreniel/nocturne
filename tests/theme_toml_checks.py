@@ -24,6 +24,20 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     }
     if noctalia.get("theme") != expected_theme:
         errors.append("Noctalia config theme table does not match the Nocturne default")
+    if noctalia.get("bar", {}).get("default", {}).get("background_opacity") != 0.5:
+        errors.append("Noctalia config bar opacity must be 0.5")
+    if noctalia.get("shell", {}).get("screen_corners", {}).get("enabled") is not True:
+        errors.append("Noctalia config screen corners must be enabled")
+    if noctalia.get("lockscreen", {}).get("transition") != ["pixel"]:
+        errors.append("Noctalia config lockscreen transition must be pixel")
+    wallpaper = noctalia.get("wallpaper", {})
+    if wallpaper.get("transition") != ["pixel"] or wallpaper.get("transition_on_startup") is not True:
+        errors.append("Noctalia config wallpaper transitions must use pixel on startup")
+    if noctalia.get("plugins", {}).get("enabled") != ["noctalia/mpvpaper"]:
+        errors.append("Noctalia config must enable noctalia/mpvpaper")
+    plugin = noctalia.get("plugin_settings", {}).get("noctalia/mpvpaper", {})
+    if plugin.get("video_directory") != "~/Pictures/Wallpapers":
+        errors.append("Noctalia mpvpaper plugin video_directory mismatch")
 
 
 ANSI_NAMES = {

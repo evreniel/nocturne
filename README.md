@@ -57,9 +57,10 @@ Nocturne has four layers:
   backs up conflicting files, copies the managed configs and integration files
   into the home directory as regular files, installs the Niri systemd drop-in,
   UWSM environment file, `nocturne` CLI wrapper, and Fish completion, sets the
-  login shell to Fish, installs the default wallpaper to
-  `~/Pictures/Wallpapers/Ellen.png`, applies the GTK and Thunar CSS, and
-  installs and enables the Nocturne SDDM login theme.
+  login shell to Fish, installs the animated default wallpaper to
+  `~/Pictures/Wallpapers/Ellen.mp4` with the static `Ellen.png` fallback,
+  applies the GTK and Thunar CSS, and installs and enables the Nocturne SDDM
+  login theme.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
@@ -67,8 +68,8 @@ different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started.
 Setup still uses sudo for the SDDM theme, service installation, and login shell
 change. Setup is non-interactive and always installs the same fixed package
-set: 17 core packages, 101 official packages, and 4 AUR packages
-(`brave-origin-bin`, `feroxbuster`, `ffuf`, `suricata`). The full list is in
+set: 17 core packages, 101 official packages, and 5 AUR packages
+(`brave-origin-bin`, `feroxbuster`, `ffuf`, `mpvpaper`, `suricata`). The full list is in
 [Setup](docs/setup.md#dependencies). The installer uses an installed `paru` or
 `yay` helper automatically, and bootstraps `paru` when neither is present.
 
@@ -146,11 +147,13 @@ configs plus the `htop` wrapper, validates the core configs, installs the CLI
 wrapper, application wrappers, and
 Fish completion, sets the login shell to Fish, resets the theme to default
 `nocturne-crimson` dark, installs the GTK and
-Thunar CSS, installs the default wallpaper as `~/Pictures/Wallpapers/Ellen.png`
-from `data/wallpapers/Ellen.png`, installs the Nocturne SDDM theme under
+Thunar CSS, installs the default animated wallpaper as
+`~/Pictures/Wallpapers/Ellen.mp4` from `data/wallpapers/Ellen.mp4` with
+`Ellen.png` as the static fallback, writes the Noctalia mpvpaper default
+assignment, installs the Nocturne SDDM theme under
 `/usr/share/sddm/themes/nocturne`, selects it in
 `/etc/sddm.conf.d/99-nocturne.conf`, and enables `sddm.service`. Every setup
-run overwrites any saved theme profile or mode, replaces the wallpaper file
+run overwrites any saved theme profile or mode, replaces the wallpaper files
 and saved Noctalia wallpaper overrides, and refreshes the GTK/Thunar and SDDM
 themes. Switch themes with `./install.sh theme set` afterward. If any package
 is missing it runs one `sudo pacman -Syu --needed --noconfirm` transaction,
@@ -222,6 +225,7 @@ cp -a stow/fish/.config/nocturne/fish ~/.config/nocturne/
 cp -a stow/starship/.config/nocturne/starship ~/.config/nocturne/
 cp -a stow/fastfetch/.config/nocturne/fastfetch ~/.config/nocturne/
 cp data/wallpapers/Ellen.png ~/Pictures/Wallpapers/Ellen.png
+cp data/wallpapers/Ellen.mp4 ~/Pictures/Wallpapers/Ellen.mp4
 cp data/integration/niri.service.conf \
   ~/.config/systemd/user/niri.service.d/nocturne.conf
 cp data/integration/uwsm-niri-env.sh \
@@ -242,7 +246,11 @@ chsh -s "$(command -v fish)" "$USER"
 ```
 
 `theme set` also writes the GTK and Thunar CSS into `~/.config/gtk-3.0` and
-`~/.config/gtk-4.0`. Install the SDDM theme files from `data/sddm/nocturne`
+`~/.config/gtk-4.0`. The shipped Noctalia config enables the `mpvpaper` plugin
+and points its video directory at `~/Pictures/Wallpapers`; assign
+`~/Pictures/Wallpapers/Ellen.mp4` in the plugin picker or let
+`./install.sh --skip-packages` write the default mpvpaper assignment. Install
+the SDDM theme files from `data/sddm/nocturne`
 and `data/wallpapers/Ellen.png` into `/usr/share/sddm/themes/nocturne`, select
 `Current=nocturne` in `/etc/sddm.conf.d/99-nocturne.conf`, and run
 `sudo systemctl enable sddm.service` if setting up SDDM by hand.
@@ -274,7 +282,8 @@ automatically. Install the tools with your package manager, then run
 │       └── nocturne.fish
 ├── data/
 │   ├── wallpapers/
-│   │   └── Ellen.png
+│   │   ├── Ellen.png
+│   │   └── Ellen.mp4
 │   ├── sddm/
 │   │   └── nocturne/
 │   │       ├── Main.qml
@@ -308,7 +317,7 @@ automatically. Install the tools with your package manager, then run
 │   ├── rc-block.sh, shell-block-cleanup.sh, default-shell.sh
 │   ├── restore*.sh, theme-core.sh, theme-state.sh, theme-render*.sh
 │   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh
-│   ├── gtk-theme*.sh, sddm*.sh, wallpaper.sh
+│   ├── gtk-theme*.sh, sddm*.sh, wallpaper*.sh
 │   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
 │   └── profiles*.sh
 ├── stow/
@@ -395,8 +404,8 @@ bash tests/installer_test.sh
 - English only. No em dash, no emoji.
 - One concern per function or section, comments explain why, not what.
 - Machine-specific values use placeholders. Never commit personal data,
-  personal wallpapers, tokens, or credentials. `data/wallpapers/Ellen.png` is
-  the shipped default asset.
+  personal wallpapers, tokens, or credentials. `data/wallpapers/Ellen.png` and
+  `data/wallpapers/Ellen.mp4` are the shipped default assets.
 
 ## Git Workflow
 
@@ -432,7 +441,8 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 | X11 apps do not start | Install `xwayland-satellite`, Niri launches it automatically |
 | No audio or OSD volume | Enable `pipewire.socket`, `pipewire-pulse.socket`, and `wireplumber.service` as user units |
 | Theme colors do not change | Run `./install.sh theme set <profile> <mode>` inside the session, then save `config.kdl` or restart Niri |
-| Wallpaper stays on an old image | Rerun `./install.sh --skip-packages` to replace `~/Pictures/Wallpapers/Ellen.png` and clear saved Noctalia wallpaper overrides |
+| Wallpaper stays on an old image | Rerun `./install.sh --skip-packages` to replace `~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4`, clear saved Noctalia wallpaper overrides, and rewrite the mpvpaper default assignment |
+| Animated wallpaper does not start | Confirm `mpvpaper` is installed, `~/.local/state/noctalia/mpvpaper/assignments.json` points to `~/Pictures/Wallpapers/Ellen.mp4`, and restart Noctalia or the session |
 | Noctalia did not switch palette | Check `./install.sh theme` for Noctalia runtime status and rerun `./install.sh theme set` while Noctalia is running |
 | A terminal, btop, or htop keeps old colors | Check `./install.sh theme` lists all six generated files, rerun `theme set`, and confirm the shipped wrapper and include lines are unchanged |
 | Thunar ignores the Nocturne theme | Run `./install.sh theme set nocturne-crimson dark`, then restart Thunar; check `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` |

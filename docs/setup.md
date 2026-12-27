@@ -29,10 +29,12 @@ or an existing desktop.
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
    a running Noctalia shell, and installs the GTK 3, GTK 4, and Thunar CSS into
    `~/.config/gtk-3.0` and `~/.config/gtk-4.0` after backing up conflicting
-   files. Setup copies `data/wallpapers/Ellen.png` to
-   `~/Pictures/Wallpapers/Ellen.png`, overwriting any existing file, clears
-   saved Noctalia wallpaper overrides, and applies the wallpaper to a running
-   Noctalia shell. It also installs the Nocturne SDDM theme under
+   files. Setup copies `data/wallpapers/Ellen.png` and
+   `data/wallpapers/Ellen.mp4` to `~/Pictures/Wallpapers/`, overwriting any
+   existing files, clears saved Noctalia wallpaper overrides, applies the
+   static fallback to a running Noctalia shell, and writes the default
+   mpvpaper assignment for the animated wallpaper. It also installs the
+   Nocturne SDDM theme under
    `/usr/share/sddm/themes/nocturne`, selects it in
    `/etc/sddm.conf.d/99-nocturne.conf`, enables `sddm.service`, and sets the
    login shell to Fish with `chsh`, recording the previous shell for uninstall.
@@ -88,10 +90,10 @@ ttf-nerd-fonts-symbols ufw unzip virt-manager wget whois wifite wine
 winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
 ```
 
-Mandatory AUR packages (4):
+Mandatory AUR packages (5):
 
 ```text
-brave-origin-bin feroxbuster ffuf suricata
+brave-origin-bin feroxbuster ffuf mpvpaper suricata
 ```
 
 `noctalia` is available in the `extra` repository. If `noctalia-git` is
@@ -158,14 +160,20 @@ Setup runs non-interactively:
    `thunar.css` are installed to both `~/.config/gtk-3.0/` and
    `~/.config/gtk-4.0/`; existing non-Nocturne files are backed up under
    `~/.local/state/nocturne/gtk-backups/` and restored by `uninstall`.
-6. `data/wallpapers/Ellen.png` is copied to
-   `~/Pictures/Wallpapers/Ellen.png` with mode 644, replacing any existing
-   file at that path. Saved `path` values for `[wallpaper.default]`,
-   `[wallpaper.last]`, and `[wallpaper.monitors.<connector>]` are removed
-   from `~/.local/state/noctalia/settings.toml`, and a running Noctalia shell
-   receives `noctalia msg wallpaper-set ~/Pictures/Wallpapers/Ellen.png`.
-   The shipped Noctalia config declares the same path under
-   `[wallpaper.default]`.
+6. `data/wallpapers/Ellen.png` and `data/wallpapers/Ellen.mp4` are copied to
+   `~/Pictures/Wallpapers/` with mode 644, replacing any existing files.
+   Saved `path` values for `[wallpaper.default]`, `[wallpaper.last]`,
+   `[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]` are
+   removed from `~/.local/state/noctalia/settings.toml`, and a running
+   Noctalia shell receives `noctalia msg wallpaper-set
+   ~/Pictures/Wallpapers/Ellen.png` as the static fallback. Setup writes
+   `~/.local/state/noctalia/mpvpaper/assignments.json` with the wildcard
+   assignment `*` to `~/Pictures/Wallpapers/Ellen.mp4`, so the Noctalia
+   mpvpaper plugin starts the animated wallpaper on every output. The shipped
+   Noctalia config enables `noctalia/mpvpaper`, points its video directory at
+   `~/Pictures/Wallpapers`, and declares the static fallback under
+   `[wallpaper.default]`. A running Noctalia shell must be restarted to load
+   the new assignment.
 7. The static Nocturne SDDM theme is installed to
    `/usr/share/sddm/themes/nocturne` together with `Ellen.png`. Existing SDDM
    theme or config files are backed up under
@@ -219,11 +227,13 @@ uses the current Nocturne colors while retaining its layout fields. The `zed`
 config tree remains in `stow/` as an optional reference and is not copied by
 the installer.
 
-`data/wallpapers/Ellen.png` is the shipped default wallpaper asset. Setup
-copies it to `~/Pictures/Wallpapers/Ellen.png` on every run, replacing any
-existing file at that destination. The file is a plain copy independent of the
-repository, and `uninstall` leaves it in place. The same image is installed as
-`Ellen.png` inside the Nocturne SDDM theme and shown beside the login form.
+`data/wallpapers/Ellen.png` is the static wallpaper asset and
+`data/wallpapers/Ellen.mp4` is the animated default wallpaper asset. Setup
+copies both to `~/Pictures/Wallpapers/` on every run, replacing any existing
+files at those destinations. The files are plain copies independent of the
+repository, and `uninstall` leaves them in place. The Noctalia mpvpaper plugin
+uses the MP4 on every output; the PNG remains the static fallback and is
+installed as `Ellen.png` inside the Nocturne SDDM theme.
 
 SDDM uses an original static Qt 6 theme in `data/sddm/nocturne/`. It places
 the clock, date, user and password fields, Login button, four power controls,
@@ -283,12 +293,15 @@ such as `~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
 outside `~/.config` under `~/.local/state/nocturne/theme/` and are regular
 generated files. They cover Niri colors, Kitty colors, GTK/Thunar CSS, the
 btop theme (`nocturne.theme`), and the htop config (`htoprc`), and are
-regenerated by `./install.sh theme set` or setup. The default
-wallpaper is copied to `~/Pictures/Wallpapers/Ellen.png` as a regular file.
+regenerated by `./install.sh theme set` or setup. The default wallpapers are
+copied to `~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4` as regular files.
 Installed file hashes are recorded in
 `~/.local/state/nocturne/managed-files.tsv`.
 `~/.local/state/noctalia/settings.toml` is app-managed state; setup only
 removes stale wallpaper path keys from it, leaving other settings intact.
+`~/.local/state/noctalia/mpvpaper/assignments.json` is written by setup with
+the default wildcard assignment to `~/Pictures/Wallpapers/Ellen.mp4` so the
+Noctalia video wallpaper plugin starts it on every output.
 GTK and Thunar CSS is copied as regular files to
 `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css`,
 `~/.config/gtk-4.0/gtk.css`, and `~/.config/gtk-4.0/thunar.css`; existing
@@ -489,7 +502,8 @@ restores the previous login shell and removes
 shell, uninstall leaves it unchanged and drops the state file. Legacy shell
 state and backups are removed with the legacy shell cleanup. User-created
 files, extra configs, native configs, backup snapshots, and the copied
-wallpaper at `~/Pictures/Wallpapers/Ellen.png` are left untouched. A user file
+wallpapers at `~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4` are left
+untouched. A user file
 at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 
 ### Doctor
@@ -516,8 +530,9 @@ This skips pacman and AUR entirely and does not require `stow` or any package
 manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
 `fastfetch`, or `starship` produce warnings, not failures. The theme layer
 still generates the local theme files,
-installs GTK and Thunar CSS, copies the default wallpaper, and clears saved
-overrides. Noctalia is updated when it is running. If `sddm` is installed, its
+installs GTK and Thunar CSS, copies the default wallpapers, writes the
+mpvpaper default assignment, and clears saved overrides. Noctalia is updated
+when it is running. If `sddm` is installed, its
 Nocturne theme and service are still applied; otherwise the SDDM step is
 skipped with a message. The login shell is set to Fish when `chsh` and the
 required privilege path are available.
@@ -607,9 +622,10 @@ backed up only if they conflict with a new isolated target.
 
 Noctalia hot reloads its TOML files, and setup resets the theme to default
 `nocturne-crimson` dark, regenerates all six generated targets, reinstalls the
-GTK and Thunar CSS, replaces `~/Pictures/Wallpapers/Ellen.png`, clears stale
-Noctalia wallpaper overrides, and applies the wallpaper when Noctalia is
-reachable. It also refreshes the SDDM theme when `sddm` is installed and sets
+GTK and Thunar CSS, replaces `~/Pictures/Wallpapers/Ellen.png` and
+`Ellen.mp4`, clears stale Noctalia wallpaper overrides, applies the static
+fallback when Noctalia is reachable, and rewrites the mpvpaper default
+assignment. It also refreshes the SDDM theme when `sddm` is installed and sets
 the login shell to Fish. Niri normally reloads config changes live; save
 `config.kdl` once or restart the session if colors do not refresh.
 
@@ -707,8 +723,13 @@ after `./install.sh theme set`.
   `./install.sh theme set <profile> <mode>` or
   `./install.sh theme mode <mode>`.
 - **Wallpaper stays on an old image**: rerun `./install.sh --skip-packages`
-  to replace `~/Pictures/Wallpapers/Ellen.png` and clear saved Noctalia
-  wallpaper overrides, then restart Noctalia if it was already running.
+  to replace `~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4`, clear saved
+  Noctalia wallpaper overrides, and rewrite the mpvpaper assignment, then
+  restart Noctalia if it was already running.
+- **Animated wallpaper does not start**: confirm `mpvpaper` is installed,
+  `~/.local/state/noctalia/mpvpaper/assignments.json` points to
+  `~/Pictures/Wallpapers/Ellen.mp4`, the `noctalia/mpvpaper` plugin is
+  enabled, and Noctalia was restarted after setup.
 - **`nocturne: command not found`**: open a new Fish session or run
   `fish_add_path ~/.local/bin` so `~/.local/bin` is on `PATH`, then run
   `nocturne doctor`.
