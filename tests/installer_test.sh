@@ -20,7 +20,7 @@ BLOCKED_COMMANDS=(
     sddm thunar chsh getent
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
-    nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper suricata
+    nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper vkd3d suricata
 )
 
 for file in /usr/bin/*; do
@@ -465,6 +465,7 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "fish"
     assert_contains "$install_line" "fastfetch"
     assert_contains "$install_line" "nano"
+    assert_contains "$install_line" "vkd3d"
     assert_contains "$install_line" "noto-fonts"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
@@ -1198,7 +1199,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 101 5"
+    assert_contains "$out" "counts 17 102 7"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1218,9 +1219,9 @@ test_fixed_core_components_and_theme() {
     preinstall_all
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 101 required"
+    assert_contains "$LAST_OUT" "Official packages: 102 required"
     assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop"
-    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
 
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
@@ -1467,10 +1468,10 @@ test_aur_default_paru_bootstrap_dry_run() {
     preinstall_official
     run_installer --dry-run
     assert_eq "$LAST_RC" 0 "AUR dry-run exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
     assert_contains "$LAST_OUT" "https://aur.archlinux.org/paru.git"
     assert_contains "$LAST_OUT" "makepkg -si --noconfirm"
-    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
     [[ $LAST_OUT != *"approved"* ]] || fail "bootstrap should not ask for confirmation"
     assert_absent "$T_HOME/.local/bin/nocturne"
 }
@@ -1493,11 +1494,11 @@ EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
-    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
     assert_contains "$LAST_OUT" "AUR packages ready."
     assert_file "$T_PACMAN/yay.log"
-    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
@@ -1524,7 +1525,7 @@ EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install with both helpers exit code"
-    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
     assert_file "$T_PACMAN/paru.log"
     assert_absent "$T_PACMAN/yay.log"
 }
@@ -1575,7 +1576,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 106 of 106"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 109 of 109"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -1601,7 +1602,7 @@ test_update_reapplies_profile() {
 test_non_tty_setup_dry_run() {
     run_installer --dry-run </dev/null
     assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 101 required"
+    assert_contains "$LAST_OUT" "Official packages: 102 required"
     assert_contains "$LAST_OUT" "Next steps:"
     assert_absent "$T_HOME/.config"
 }

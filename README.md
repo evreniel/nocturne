@@ -68,8 +68,9 @@ different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started.
 Setup still uses sudo for the SDDM theme, service installation, and login shell
 change. Setup is non-interactive and always installs the same fixed package
-set: 17 core packages, 101 official packages, and 5 AUR packages
-(`brave-origin-bin`, `feroxbuster`, `ffuf`, `mpvpaper`, `suricata`). The full list is in
+set: 17 core packages, 102 official packages, and 7 AUR packages
+(`brave-origin-bin`, `dxvk-bin`, `feroxbuster`, `ffuf`, `mpvpaper`,
+`proton-ge-custom-bin`, `suricata`). The full list is in
 [Setup](docs/setup.md#dependencies). The installer uses an installed `paru` or
 `yay` helper automatically, and bootstraps `paru` when neither is present.
 
