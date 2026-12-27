@@ -75,7 +75,7 @@ wallpaper_clear_saved_overrides() {
             sub(/^[[:space:]]+/, "", normalized)
             sub(/[[:space:]]*#.*/, "", normalized)
             sub(/[[:space:]]+$/, "", normalized)
-            return normalized ~ /^\[wallpaper\.(default|last|monitors(\..*)?)\]$/
+            return normalized ~ /^\[+wallpaper\.(default|last|monitors(\..*)?|favorite)\]+$/
         }
         /^[[:space:]]*\[/ { drop = wallpaper_table($0) }
         !(drop && $0 ~ /^[[:space:]]*path[[:space:]]*=/) { print }

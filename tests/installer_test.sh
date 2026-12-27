@@ -20,7 +20,7 @@ BLOCKED_COMMANDS=(
     sddm thunar chsh getent
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
-    nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
+    nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper suricata
 )
 
 for file in /usr/bin/*; do
@@ -556,6 +556,9 @@ path = "/tmp/old.png"
 path = "/tmp/old.png"
 enabled = true
 
+[[wallpaper.favorite]]
+path = "/tmp/old.png"
+
 [other]
 path = "/tmp/keep.png"
 EOF
@@ -569,6 +572,18 @@ EOF
     assert_contains "$LAST_OUT" "Default wallpaper installed: $T_HOME/Pictures/Wallpapers/Ellen.png"
     assert_contains "$(cat "$T_HOME/.config/nocturne/noctalia/config.toml")" 'path = "~/Pictures/Wallpapers/Ellen.png"'
     assert_contains "$(cat "$T_PACMAN/noctalia.log")" "wallpaper-set $T_HOME/Pictures/Wallpapers/Ellen.png"
+    assert_file "$T_HOME/Pictures/Wallpapers/Ellen.mp4"
+    cmp -s "$T_HOME/Pictures/Wallpapers/Ellen.mp4" "$REPO_ROOT/data/wallpapers/Ellen.mp4" ||
+        fail "installed animated wallpaper should match the shipped asset"
+    assert_eq "$(stat -c %a "$T_HOME/Pictures/Wallpapers/Ellen.mp4")" 644 "animated wallpaper mode"
+    assert_contains "$LAST_OUT" "Animated wallpaper installed: $T_HOME/Pictures/Wallpapers/Ellen.mp4"
+    local assignments="$T_HOME/.local/state/noctalia/mpvpaper/assignments.json"
+    assert_file "$assignments"
+    assert_eq "$(stat -c %a "$assignments")" 644 "mpvpaper assignment mode"
+    assert_contains "$(cat "$assignments")" '"*": "'"$T_HOME"'/Pictures/Wallpapers/Ellen.mp4"'
+    assert_contains "$(cat "$assignments")" '"lastAssignments": {'
+    assert_contains "$(cat "$assignments")" '"launchedAsSystemd": {}'
+    assert_contains "$LAST_OUT" "mpvpaper animated wallpaper assigned: $T_HOME/Pictures/Wallpapers/Ellen.mp4"
 
     local settings
     settings=$(cat "$T_HOME/.local/state/noctalia/settings.toml")
@@ -859,6 +874,8 @@ test_dry_run_makes_no_changes() {
     assert_absent "$T_HOME/.local/state/nocturne/theme"
     assert_absent "$T_HOME/Pictures"
     assert_contains "$LAST_OUT" "[dry-run] install default wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.png"
+    assert_contains "$LAST_OUT" "[dry-run] install animated wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.mp4"
+    assert_contains "$LAST_OUT" "[dry-run] write mpvpaper default assignment for $T_HOME/Pictures/Wallpapers/Ellen.mp4"
     [[ ! -e $T_STUB/niri ]] || fail "dry-run should not install package commands"
     [[ ! -e $T_STUB/fastfetch ]] || fail "dry-run should not install fastfetch"
 }
@@ -1181,7 +1198,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 101 4"
+    assert_contains "$out" "counts 17 101 5"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1203,7 +1220,7 @@ test_fixed_core_components_and_theme() {
     assert_eq "$LAST_RC" 0 "core setup exit code"
     assert_contains "$LAST_OUT" "Official packages: 101 required"
     assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop"
-    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
 
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
@@ -1450,10 +1467,10 @@ test_aur_default_paru_bootstrap_dry_run() {
     preinstall_official
     run_installer --dry-run
     assert_eq "$LAST_RC" 0 "AUR dry-run exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
     assert_contains "$LAST_OUT" "https://aur.archlinux.org/paru.git"
     assert_contains "$LAST_OUT" "makepkg -si --noconfirm"
-    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin feroxbuster ffuf mpvpaper suricata"
     [[ $LAST_OUT != *"approved"* ]] || fail "bootstrap should not ask for confirmation"
     assert_absent "$T_HOME/.local/bin/nocturne"
 }
@@ -1476,11 +1493,11 @@ EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf suricata"
-    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
     assert_contains "$LAST_OUT" "AUR packages ready."
     assert_file "$T_PACMAN/yay.log"
-    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin feroxbuster ffuf mpvpaper suricata"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
@@ -1507,7 +1524,7 @@ EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install with both helpers exit code"
-    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin feroxbuster ffuf suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin feroxbuster ffuf mpvpaper suricata"
     assert_file "$T_PACMAN/paru.log"
     assert_absent "$T_PACMAN/yay.log"
 }
@@ -1558,7 +1575,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 105 of 105"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 106 of 106"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 

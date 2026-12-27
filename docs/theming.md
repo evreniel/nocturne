@@ -166,19 +166,28 @@ overwritten without recovery.
 
 ## Default wallpaper
 
-The shipped Nocturne wallpaper is `data/wallpapers/Ellen.png`. Setup copies it
-to `~/Pictures/Wallpapers/Ellen.png` with mode 644 on every run, replacing any
-existing file, and Noctalia declares that path under `[wallpaper.default]` in
-its shipped `config.toml`. Setup clears saved `path` values for
-`[wallpaper.default]`, `[wallpaper.last]`, and per-monitor wallpaper tables
-from `~/.local/state/noctalia/settings.toml`, then applies the wallpaper to a
-running Noctalia shell with `noctalia msg wallpaper-set`. Other Noctalia
-settings in `settings.toml` are left untouched.
+The shipped Nocturne wallpapers are `data/wallpapers/Ellen.png` (static
+fallback and SDDM poster) and `data/wallpapers/Ellen.mp4` (animated default).
+Setup copies both to `~/Pictures/Wallpapers/` with mode 644 on every run,
+replacing any existing files. The Noctalia config enables the
+`noctalia/mpvpaper` plugin with `video_directory = "~/Pictures/Wallpapers"`;
+setup writes `~/.local/state/noctalia/mpvpaper/assignments.json` with a
+wildcard `*` assignment to `~/Pictures/Wallpapers/Ellen.mp4` so mpvpaper plays
+the animation on every output. Noctalia declares the PNG under
+`[wallpaper.default]` as the static fallback.
 
-The installed wallpaper is a plain file copy independent of the repository. To keep a
-different wallpaper across reinstallations, use a separate filename or pick
-it in Noctalia Settings after setup; the next setup run resets the active
-wallpaper to `~/Pictures/Wallpapers/Ellen.png` again. The same image is
+Setup clears saved `path` values for `[wallpaper.default]`,
+`[wallpaper.last]`, `[wallpaper.monitors.<connector>]`, and
+`[[wallpaper.favorite]]` from `~/.local/state/noctalia/settings.toml`, then
+applies the static fallback to a running Noctalia shell with
+`noctalia msg wallpaper-set`. Other Noctalia settings in `settings.toml` are
+left untouched. A running Noctalia shell must be restarted after setup to load
+the new mpvpaper assignment.
+
+The installed wallpapers are plain file copies independent of the repository.
+To keep a different wallpaper across reinstallations, use separate filenames
+or pick it in Noctalia Settings after setup; the next setup run resets the
+default wallpapers and mpvpaper assignment again. The same PNG image is
 copied into `/usr/share/sddm/themes/nocturne/Ellen.png` for the login theme.
 
 ## SDDM login theme
@@ -283,9 +292,11 @@ when the active profile or mode changes, and setup does not copy it.
   default `nocturne-crimson` dark on every run, overwriting any saved profile
   or mode, then regenerate all six theme files, reinstall GTK and Thunar CSS,
   refresh the SDDM theme, and sync a running Noctalia.
-  Setup also overwrites `~/Pictures/Wallpapers/Ellen.png` and resets the
-  Noctalia wallpaper to that file. Managed config copies, wrappers, the Fish
-  loader, and Niri/UWSM integration files are reinstalled; setup also sets the
+  Setup also overwrites `~/Pictures/Wallpapers/Ellen.png` and
+  `~/Pictures/Wallpapers/Ellen.mp4`, rewrites the Noctalia mpvpaper default
+  assignment, and resets the static fallback. Managed config copies, wrappers,
+  the Fish loader, and Niri/UWSM integration files are reinstalled; setup also
+  sets the
   login shell to Fish and removes legacy shell blocks without touching
   unrelated native config content. Use `./install.sh theme set` afterward to switch away
   from the default theme, and pick a different wallpaper in Noctalia Settings
@@ -311,6 +322,10 @@ custom_palette = "NocturneCrimson"
 terminal_colors = "palette"
 sync_color_scheme = true
 
+[wallpaper]
+transition = ["pixel"]
+transition_on_startup = true
+
 [wallpaper.default]
 path = "~/Pictures/Wallpapers/Ellen.png"
 ```
@@ -333,10 +348,10 @@ changing the shipped default, then rerun setup to refresh the installed copy.
 
 For a wallpaper-derived palette, set `source = "wallpaper"` and pick a scheme
 with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue).
-Pick a machine-local image in Noctalia Settings or replace the file at
-`~/Pictures/Wallpapers/Ellen.png`; setup overwrites that file and the active
-wallpaper selection on the next run. Only the shipped default asset is
-committed in the repository.
+Pick a machine-local image in Noctalia Settings or replace the files at
+`~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4`; setup overwrites those
+files and the active wallpaper selection on the next run. Only the shipped
+default assets are committed in the repository.
 
 ## Blur
 

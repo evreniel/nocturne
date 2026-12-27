@@ -47,8 +47,8 @@ bash -n install.sh
 
 This repository is public. Never commit personal data: home paths, hostnames,
 tokens, credentials, locations, or personal wallpapers. Use placeholders for
-anything machine specific. `data/wallpapers/Ellen.png` is the shipped default
-asset.
+anything machine specific. `data/wallpapers/Ellen.png` and
+`data/wallpapers/Ellen.mp4` are the shipped default assets.
 
 ## Reporting Issues
 

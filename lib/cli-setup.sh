@@ -40,7 +40,13 @@ cmd_setup() {
     if ! wallpaper_install; then
         die "Default wallpaper installation failed. Dotfiles and theme are installed, but $WALLPAPER_PATH could not be written."
     fi
+    if ! wallpaper_video_install; then
+        die "Animated wallpaper installation failed. Dotfiles and theme are installed, but $WALLPAPER_VIDEO_PATH could not be written."
+    fi
     wallpaper_sync_noctalia_after_setup
+    if ! wallpaper_mpvpaper_assign; then
+        die "Animated wallpaper assignment failed. Wallpapers are installed, but $WALLPAPER_MPVPAPER_STATE/assignments.json could not be written."
+    fi
     if command -v sddm >/dev/null 2>&1; then
         if ! sddm_setup; then
             die "SDDM setup failed. Dotfiles, theme, and wallpaper are installed, but the SDDM theme or service could not be applied."

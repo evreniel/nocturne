@@ -1,6 +1,15 @@
-# Nocturne: theme configuration for the Noctalia shell.
+# Nocturne: theme and shell defaults for Noctalia.
 # Palettes live in palettes/NocturneCrimson.json and palettes/NocturneMonochrome.json.
 # Documentation: https://docs.noctalia.dev/noctalia/
+
+[bar.default]
+background_opacity = 0.5
+
+[shell.screen_corners]
+enabled = true
+
+[lockscreen]
+transition = ["pixel"]
 
 [theme]
 mode = "dark"
@@ -9,6 +18,20 @@ source = "custom"
 custom_palette = "NocturneCrimson"
 terminal_colors = "palette"
 sync_color_scheme = true
+
+[plugins]
+enabled = ["noctalia/mpvpaper"]
+
+[plugin_settings."noctalia/mpvpaper"]
+video_directory = "~/Pictures/Wallpapers"
+mute = true
+hardware_decode = true
+auto_pause = "full"
+extract_last_frame = true
+
+[wallpaper]
+transition = ["pixel"]
+transition_on_startup = true
 
 [wallpaper.default]
 path = "~/Pictures/Wallpapers/Ellen.png"

@@ -30,6 +30,7 @@ print_setup_summary() {
     ((rc == 1)) && theme_summary+=" [default]"
     info "Theme: $theme_summary"
     info "Wallpaper: $WALLPAPER_PATH"
+    info "Animated wallpaper: $WALLPAPER_VIDEO_PATH"
     current_shell=$(default_shell_current 2>/dev/null) || current_shell="unknown"
     target_shell=$(default_shell_target 2>/dev/null) || target_shell="missing"
     info "Login shell: $current_shell (fish: $target_shell)"
