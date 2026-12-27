@@ -239,8 +239,11 @@ only and is not copied by setup.
 - **btop** (`~/.config/nocturne/btop/btop.conf`) is a required component
   copied from `stow/btop/.config/nocturne/btop/`. It selects
   `color_theme = "nocturne"`, keeps `theme_background = false` for terminal
-  transparency, and loads the generated `~/.local/state/nocturne/theme/nocturne.theme`
-  through the wrapper's `--themes-dir`.
+  transparency, and loads the generated
+  `~/.local/state/nocturne/theme/nocturne.theme` through the wrapper's
+  `--themes-dir`. The generated btop and htop themes use the warm Nocturne
+  palette (crimson, amber, green, magenta, ivory) without blue, teal, or cyan
+  accents.
 - **htop** (`~/.local/state/nocturne/theme/htoprc`) is generated for the active
   theme. The `~/.local/bin/htop` wrapper exports `HTOPRC` to that file, and
   layout fields are preserved when colors are regenerated.

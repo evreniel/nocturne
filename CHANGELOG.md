@@ -44,7 +44,9 @@ Changelog and versions follow Semantic Versioning.
   rectangles, so translucent windows such as Kitty keep their transparency and
   background blur when focused.
 - Theme rendering emits six files: Niri, Kitty, GTK, Thunar, the btop theme,
-  and the htop config.
+  and the htop config. The btop and htop themes use a warm palette without
+  blue, teal, or cyan accents, and retired generated `nvim.lua` and `vim.vim`
+  files are removed while user-owned files are preserved.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
   the mandatory official set is 101 packages, including Nano.
 - Installed dotfile components are now seven: `niri`, `noctalia`, `kitty`,
