@@ -73,7 +73,7 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (101):
+Mandatory official packages (102):
 
 ```text
 age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
@@ -86,14 +86,14 @@ openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
 podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
 rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
 tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd
-ttf-nerd-fonts-symbols ufw unzip virt-manager wget whois wifite wine
+ttf-nerd-fonts-symbols ufw unzip virt-manager vkd3d wget whois wifite wine
 winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
 ```
 
-Mandatory AUR packages (5):
+Mandatory AUR packages (7):
 
 ```text
-brave-origin-bin feroxbuster ffuf mpvpaper suricata
+brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata
 ```
 
 `noctalia` is available in the `extra` repository. If `noctalia-git` is

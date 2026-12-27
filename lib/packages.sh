@@ -23,12 +23,12 @@ OFFICIAL_PACKAGES=(
     podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
     rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
     tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd
-    ttf-nerd-fonts-symbols ufw unzip virt-manager wget whois wifite wine
+    ttf-nerd-fonts-symbols ufw unzip virt-manager vkd3d wget whois wifite wine
     winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
 )
 
 # shellcheck disable=SC2034 # Shared global is consumed by other modules.
-AUR_PACKAGES=(brave-origin-bin feroxbuster ffuf mpvpaper suricata)
+AUR_PACKAGES=(brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata)
 
 MISSING_PACKAGES=()
 MISSING_CORE_PACKAGES=()

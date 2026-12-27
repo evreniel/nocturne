@@ -39,6 +39,8 @@ Changelog and versions follow Semantic Versioning.
   lockscreen and wallpaper transitions, wallpaper transition on startup, and
   the `noctalia/mpvpaper` plugin with `video_directory =
   "~/Pictures/Wallpapers"`.
+- Mandatory gaming compatibility packages: `vkd3d` in the official set and
+  `dxvk-bin` plus `proton-ge-custom-bin` in the AUR set.
 
 ### Changed
 
@@ -56,8 +58,9 @@ Changelog and versions follow Semantic Versioning.
   blue, teal, or cyan accents, and retired generated `nvim.lua` and `vim.vim`
   files are removed while user-owned files are preserved.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
-  the mandatory official set is 101 packages, including Nano; the mandatory
-  AUR set is 5 packages, including mpvpaper.
+  the mandatory official set is 102 packages, including Nano and vkd3d; the
+  mandatory AUR set is 7 packages, including mpvpaper, dxvk-bin, and
+  proton-ge-custom-bin.
 - Installed dotfile components are now seven: `niri`, `noctalia`, `kitty`,
   `fish`, `starship`, `fastfetch`, and `btop`, plus wrapper-managed `htop`.
 - Installer test suite expanded to 50 tests.
