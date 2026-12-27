@@ -20,7 +20,7 @@ BLOCKED_COMMANDS=(
     sddm thunar chsh getent
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
-    nano starship btop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
+    nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
 )
 
 for file in /usr/bin/*; do
@@ -96,6 +96,7 @@ command_for_package() {
         fish) printf 'fish\n' ;;
         starship) printf 'starship\n' ;;
         btop) printf 'btop\n' ;;
+        htop) printf 'htop\n' ;;
         fastfetch) printf 'fastfetch\n' ;;
         nano) printf 'nano\n' ;;
         zed) printf 'zeditor\n' ;;
@@ -248,6 +249,7 @@ install_for_package() {
         fish) cmd=fish ;;
         starship) cmd=starship ;;
         btop) cmd=btop ;;
+        htop) cmd=htop ;;
         fastfetch) cmd=fastfetch ;;
         nano) cmd=nano ;;
         zed) cmd=zeditor ;;
@@ -373,7 +375,7 @@ EOF
 
     local name
     for name in uwsm sddm thunar swaylock xwayland-satellite pipewire pipewire-pulse \
-        wpctl playerctl kitty fish nano starship btop fastfetch \
+        wpctl playerctl kitty fish nano starship btop htop fastfetch \
         zeditor code codium nvim vim hx emacs subl; do
         write_template "$name" '#!/usr/bin/env bash
 exit 0'
@@ -471,6 +473,7 @@ test_fresh_minimal_arch() {
     assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
     assert_copy_of "$T_HOME/.config/nocturne/fastfetch/config.jsonc" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/config.jsonc"
     assert_copy_of "$T_HOME/.config/nocturne/fastfetch/ellen-joe.ans" "$REPO_ROOT/stow/fastfetch/.config/nocturne/fastfetch/ellen-joe.ans"
+    assert_copy_of "$T_HOME/.config/nocturne/btop/btop.conf" "$REPO_ROOT/stow/btop/.config/nocturne/btop/btop.conf"
     assert_copy_of "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
     assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
     assert_copy_of "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
@@ -488,6 +491,8 @@ test_fresh_minimal_arch() {
     assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/fastfetch" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/btop" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/htop" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
     assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/alacritty"
@@ -508,9 +513,11 @@ test_fresh_minimal_arch() {
     assert_file "$T_HOME/.local/state/nocturne/theme/state"
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/state")" "profile=nocturne-crimson"
     local file
-    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
+    for file in niri-colors.kdl kitty-colors.conf gtk.css thunar.css nocturne.theme htoprc; do
         assert_file "$T_HOME/.local/state/nocturne/theme/$file"
     done
+    assert_absent "$T_HOME/.local/state/nocturne/theme/nvim.lua"
+    assert_absent "$T_HOME/.local/state/nocturne/theme/vim.vim"
     assert_absent "$T_HOME/.local/state/nocturne/theme/alacritty.toml"
     assert_absent "$T_HOME/.local/state/nocturne/theme/ghostty-colors"
     assert_absent "$T_HOME/.local/state/nocturne/theme/foot-colors.ini"
@@ -640,6 +647,8 @@ test_backup_idempotent_uninstall_restore() {
     assert_absent "$T_HOME/.local/bin/noctalia"
     assert_absent "$T_HOME/.local/bin/kitty"
     assert_absent "$T_HOME/.local/bin/starship"
+    assert_absent "$T_HOME/.local/bin/btop"
+    assert_absent "$T_HOME/.local/bin/htop"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
     assert_file "$T_HOME/.config/nocturne/niri/extra.conf"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
@@ -945,7 +954,7 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme" file
-    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
+    for file in niri-colors.kdl kitty-colors.conf gtk.css thunar.css nocturne.theme htoprc; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
@@ -956,8 +965,10 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background #0B0E13'
     assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'color1 #F05A68'
     assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'active_tab_background #141922'
-    assert_contains "$(cat "$theme_dir/nvim.lua")" 'set(0, "Normal", { fg = "#E8E4DD", bg = "#0B0E13" })'
-    assert_contains "$(cat "$theme_dir/vim.vim")" 'highlight Normal guifg=#E8E4DD guibg=#0B0E13'
+    assert_contains "$(cat "$theme_dir/nocturne.theme")" 'theme[hi_fg]="#EA5367"'
+    assert_contains "$(cat "$theme_dir/htoprc")" 'color_highlight=#EA5367'
+    assert_contains "$(cat "$theme_dir/htoprc")" 'color_background=#0B0E13'
+    sed -i 's/^sort_key=46$/sort_key=99/' "$theme_dir/htoprc"
 
     : >"$T_PACMAN/noctalia.log"
     TEST_NOCTALIA_RUNNING=1 run_installer theme set nocturne-monochrome light
@@ -968,6 +979,9 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #F2F1EE'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'foreground #15171A'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/nocturne.theme")" 'theme[hi_fg]="#2B3038"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/htoprc")" 'color_highlight=#2B3038'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/htoprc")" 'sort_key=99'
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
     assert_contains "$log" "theme-mode-set light"
@@ -1184,7 +1198,7 @@ test_fixed_core_components_and_theme() {
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
     assert_contains "$LAST_OUT" "Official packages: 101 required"
-    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch"
+    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf suricata"
 
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
@@ -1192,12 +1206,15 @@ test_fixed_core_components_and_theme() {
     assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
     assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
     assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/btop/btop.conf" "$REPO_ROOT/stow/btop/.config/nocturne/btop/btop.conf"
     assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
     assert_copy_of "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
     assert_copy_of "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
     assert_copy_of "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/btop" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/htop" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
     assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/alacritty"
@@ -1219,7 +1236,7 @@ test_fixed_core_components_and_theme() {
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme"
     local file
-    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
+    for file in niri-colors.kdl kitty-colors.conf gtk.css thunar.css nocturne.theme htoprc; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
@@ -1237,12 +1254,15 @@ test_fixed_core_components_and_theme() {
     assert_absent "$T_HOME/.config/nocturne/kitty/kitty.conf"
     assert_absent "$T_HOME/.config/nocturne/fish/config.fish"
     assert_absent "$T_HOME/.config/nocturne/starship/starship.toml"
+    assert_absent "$T_HOME/.config/nocturne/btop/btop.conf"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
     assert_absent "$T_HOME/.config/uwsm/env-niri.d/nocturne"
     assert_absent "$T_HOME/.config/fish/conf.d/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/noctalia"
     assert_absent "$T_HOME/.local/bin/kitty"
     assert_absent "$T_HOME/.local/bin/starship"
+    assert_absent "$T_HOME/.local/bin/btop"
+    assert_absent "$T_HOME/.local/bin/htop"
     assert_absent "$T_HOME/.local/bin/nocturne"
     assert_absent "$T_HOME/.local/share/fish/completions/nocturne.fish"
     assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "uninstall restores login shell"
@@ -1781,6 +1801,8 @@ test_integration_wrappers_and_conflicts() {
     assert_copy_of "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/btop" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/htop" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
 
     local snap
@@ -1793,7 +1815,7 @@ test_integration_wrappers_and_conflicts() {
     assert_absent "$T_HOME/.local/state/nocturne/shell-backups"
 
     local cmd
-    for cmd in kitty noctalia starship fastfetch; do
+    for cmd in kitty noctalia starship fastfetch btop htop; do
         cat >"$T_STUB/$cmd" <<'EOF'
 #!/usr/bin/env bash
 {
@@ -1801,6 +1823,7 @@ test_integration_wrappers_and_conflicts() {
     printf 'KITTY_CONFIG_DIRECTORY=%s\n' "${KITTY_CONFIG_DIRECTORY-}"
     printf 'NOCTALIA_CONFIG_HOME=%s\n' "${NOCTALIA_CONFIG_HOME-}"
     printf 'STARSHIP_CONFIG=%s\n' "${STARSHIP_CONFIG-}"
+    printf 'HTOPRC=%s\n' "${HTOPRC-}"
 } >>"$TEST_WRAPPER_LOG"
 EOF
         chmod +x "$T_STUB/$cmd"
@@ -1825,6 +1848,11 @@ EOF
     assert_contains "$out" "STARSHIP_CONFIG=$root/starship/starship.toml"
     out=$(wrapper_run fastfetch --logo-only)
     assert_contains "$out" "args=--config $root/fastfetch/config.jsonc --logo-only"
+    out=$(wrapper_run btop --version)
+    assert_contains "$out" "args=--config $root/btop/btop.conf --themes-dir $T_HOME/.local/state/nocturne/theme --version"
+    out=$(wrapper_run htop --version)
+    assert_contains "$out" "args=--version"
+    assert_contains "$out" "HTOPRC=$T_HOME/.local/state/nocturne/theme/htoprc"
 
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "integration uninstall exit code"
@@ -2390,7 +2418,7 @@ test_profiles_and_theme_hardening() {
         source "$REPO_ROOT/lib/theme-core.sh"
         source "$REPO_ROOT/lib/theme-state.sh"
         source "$REPO_ROOT/lib/theme-render-terminals.sh"
-        source "$REPO_ROOT/lib/theme-render-editors.sh"
+        source "$REPO_ROOT/lib/theme-render-tui.sh"
         source "$REPO_ROOT/lib/theme-render.sh"
         DRY_RUN=0
         theme_write_state_files nocturne-crimson dark light

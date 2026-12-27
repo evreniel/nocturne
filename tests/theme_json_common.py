@@ -12,18 +12,6 @@ JSON_FILES = {
     "zed_settings": ("stow/zed/.config/nocturne/zed/settings.json", False),
     "zed_keymap": ("stow/zed/.config/nocturne/zed/keymap.json", False),
     "zed_theme": ("stow/zed/.config/nocturne/zed/themes/nocturne-crimson.json", False),
-    "code_settings": ("stow/code/.config/nocturne/code/User/settings.json", False),
-    "code_keybindings": ("stow/code/.config/nocturne/code/User/keybindings.json", False),
-    "vscodium_settings": ("stow/vscodium/.config/nocturne/vscodium/User/settings.json", False),
-    "vscodium_keybindings": ("stow/vscodium/.config/nocturne/vscodium/User/keybindings.json", False),
-    "sublime_prefs": (
-        "stow/sublime-text/.config/nocturne/sublime-text/Packages/User/Preferences.sublime-settings",
-        False,
-    ),
-    "sublime_scheme": (
-        "stow/sublime-text/.config/nocturne/sublime-text/Packages/User/Nocturne.sublime-color-scheme",
-        False,
-    ),
     "fastfetch": ("stow/fastfetch/.config/nocturne/fastfetch/config.jsonc", True),
 }
 
@@ -85,17 +73,3 @@ def check_hex_values(label: str, value: object, errors: list[str]) -> None:
     elif isinstance(value, list):
         for item in value:
             check_hex_values(label, item, errors)
-
-
-def check_keybindings(label: str, items: object, errors: list[str]) -> None:
-    if not isinstance(items, list) or not items:
-        errors.append(f"{label}: expected a non-empty list")
-        return
-    for index, item in enumerate(items):
-        if not isinstance(item, dict):
-            errors.append(f"{label}[{index}]: expected an object")
-            continue
-        if not isinstance(item.get("key"), str) or not isinstance(
-            item.get("command"), str
-        ):
-            errors.append(f"{label}[{index}]: missing key or command")

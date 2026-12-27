@@ -58,10 +58,10 @@ theme_show() {
     for entry in \
         "Niri colors=$THEME_NIRI_FILE" \
         "Kitty colors=$THEME_KITTY_FILE" \
-        "Neovim colors=$THEME_NVIM_FILE" \
-        "Vim colors=$THEME_VIM_FILE" \
         "GTK styles=$THEME_GTK_FILE" \
-        "Thunar styles=$THEME_THUNAR_FILE"; do
+        "Thunar styles=$THEME_THUNAR_FILE" \
+        "btop theme=$THEME_BTOP_FILE" \
+        "htop config=$THEME_HTOP_FILE"; do
         label=${entry%%=*}
         file=${entry#*=}
         if [[ -f $file ]]; then

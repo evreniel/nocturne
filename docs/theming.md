@@ -10,16 +10,14 @@ character of the repository owner, Evren (`evreniel`).
 
 Core component configs are copied as regular files under
 `~/.config/nocturne/<component>/`: `niri`, `noctalia`, `kitty`, `fish`,
-`starship`, and `fastfetch`. Noctalia, Kitty, Starship, and Fastfetch reach
-those directories through wrapper files in `~/.local/bin`; Niri uses its
-systemd drop-in and UWSM environment file, and Fish loads its config through
-`~/.config/fish/conf.d/nocturne.fish`. Optional starter trees for CLI tools
-(`btop`) and editors (`zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`,
-`emacs`, `sublime-text`) remain in `stow/` for reference, but the installer
-does not copy them. Generated theme files cover six outputs: Niri, Kitty,
-Neovim, Vim, and GTK/Thunar CSS. Zed,
-Helix, Emacs, Sublime Text, VS Code, and VSCodium use static Nocturne Crimson
-dark theme files or color customizations.
+`starship`, `fastfetch`, and `btop`. Noctalia, Kitty, Starship, Fastfetch,
+btop, and htop reach their configs through wrapper files in `~/.local/bin`;
+Niri uses its systemd drop-in and UWSM environment file, and Fish loads its
+config through `~/.config/fish/conf.d/nocturne.fish`. The `zed` tree remains
+in `stow/` as an optional static Crimson dark reference config and is not
+copied by the installer. Generated theme files cover six outputs: Niri colors,
+Kitty colors, GTK/Thunar CSS, the btop theme, and the htop config. btop and
+htop follow the active profile and mode.
 
 ## Profiles
 
@@ -81,10 +79,12 @@ Run the theme command from the repository checkout:
 - `theme help`: print usage.
 
 Theme switching never edits the repository files. It writes six generated
-theme files under `~/.local/state/nocturne/theme/`, installs the GTK and
-Thunar CSS from the generated pair into `~/.config/gtk-3.0` and
-`~/.config/gtk-4.0`, and updates the running Noctalia shell over IPC when it
-is reachable. Setup resets the theme to `nocturne-crimson` dark on every run;
+theme files under `~/.local/state/nocturne/theme/`: Niri colors, Kitty colors,
+GTK and Thunar CSS, the btop theme (`nocturne.theme`), and the htop config
+(`htoprc`). It installs the GTK and Thunar CSS from the generated pair into
+`~/.config/gtk-3.0` and `~/.config/gtk-4.0`, and updates the running Noctalia
+shell over IPC when it is reachable. Setup resets the theme to
+`nocturne-crimson` dark on every run;
 `theme set` and `theme mode` apply the selected profile and mode without
 resetting it.
 
@@ -97,10 +97,10 @@ resetting it.
 | `~/.local/state/nocturne/theme/state` | Saved profile, mode, and resolved variant |
 | `~/.local/state/nocturne/theme/niri-colors.kdl` | Generated Niri focus ring and border colors |
 | `~/.local/state/nocturne/theme/kitty-colors.conf` | Generated Kitty colors |
-| `~/.local/state/nocturne/theme/nvim.lua` | Generated Neovim highlights |
-| `~/.local/state/nocturne/theme/vim.vim` | Generated Vim highlights |
 | `~/.local/state/nocturne/theme/gtk.css` | Generated GTK 3 and GTK 4 base palette |
 | `~/.local/state/nocturne/theme/thunar.css` | Generated Thunar window, sidebar, path bar, and status CSS |
+| `~/.local/state/nocturne/theme/nocturne.theme` | Generated btop theme |
+| `~/.local/state/nocturne/theme/htoprc` | Generated htop colors with preserved layout fields |
 | `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css` | Installed GTK 3 and Thunar CSS |
 | `~/.config/gtk-4.0/gtk.css`, `~/.config/gtk-4.0/thunar.css` | Installed GTK 4 and Thunar CSS |
 | `/usr/share/sddm/themes/nocturne/` | Static Nocturne Crimson SDDM login theme and `Ellen.png` |
@@ -131,12 +131,13 @@ resetting it.
   cursor, selection, borders, tabs, and 16 ANSI colors. The wrapper in
   `~/.local/bin/kitty`, the Niri drop-in, the UWSM environment file, and the
   `Mod+T` bind set `KITTY_CONFIG_DIRECTORY=~/.config/nocturne/kitty`.
-- **Neovim**: `init.lua` reads
-  `~/.local/state/nocturne/theme/nvim.lua` with `dofile` when present and
-  defines `:NocturneTheme` to reload it. The generated file sets
-  `vim.g.colors_name = "nocturne"`, `background`, and highlight groups.
-- **Vim**: `vimrc` sources `~/.local/state/nocturne/theme/vim.vim` when present
-  and falls back to `desert` dark when the file is missing.
+- **btop**: `btop.conf` selects `color_theme = "nocturne"` and keeps
+  `theme_background = false` so the terminal background stays translucent.
+  The wrapper passes `--themes-dir ~/.local/state/nocturne/theme`, where the
+  generated `nocturne.theme` lives.
+- **htop**: the wrapper sets `HTOPRC=~/.local/state/nocturne/theme/htoprc`.
+  The renderer rewrites the color keys for the active profile and mode while
+  preserving non-color layout fields from the existing generated `htoprc`.
 - **Tokens**: the token files are the source of truth. Tests verify that the
   Noctalia palette JSON and the generated files match them exactly.
 
@@ -208,8 +209,8 @@ theme and config and restores the backup when one exists. SDDM does not follow
 Core component configs are regular file copies installed under
 `~/.config/nocturne/<component>/`, independent of the repository checkout.
 The installer backs up conflicting files before copying and leaves native
-config directories untouched. Optional starter configs for CLI tools and
-editors remain in `stow/` for reference and are not copied by setup.
+config directories untouched. The `zed` tree remains in `stow/` as reference
+only and is not copied by setup.
 
 - **Kitty** (`~/.config/nocturne/kitty/kitty.conf`) is the default terminal,
   launched by `Mod+T` with `KITTY_CONFIG_DIRECTORY` pointing at
@@ -235,10 +236,14 @@ editors remain in `stow/` for reference and are not copied by setup.
   `red`, `white`, `bright-black`, `black`) so the prompt follows the active
   terminal theme. Its wrapper exports `STARSHIP_CONFIG`, or validate it with
   `STARSHIP_CONFIG="$PWD/stow/starship/.config/nocturne/starship/starship.toml" starship print-config`.
-- **btop** (`stow/btop/.config/nocturne/btop/btop.conf`) is an optional
-  starter config that selects `color_theme = "nocturne"` and loads
-  `~/.config/nocturne/btop/themes/nocturne.theme` through the wrapper's
-  `--themes-dir`.
+- **btop** (`~/.config/nocturne/btop/btop.conf`) is a required component
+  copied from `stow/btop/.config/nocturne/btop/`. It selects
+  `color_theme = "nocturne"`, keeps `theme_background = false` for terminal
+  transparency, and loads the generated `~/.local/state/nocturne/theme/nocturne.theme`
+  through the wrapper's `--themes-dir`.
+- **htop** (`~/.local/state/nocturne/theme/htoprc`) is generated for the active
+  theme. The `~/.local/bin/htop` wrapper exports `HTOPRC` to that file, and
+  layout fields are preserved when colors are regenerated.
 - **fastfetch** (`~/.config/nocturne/fastfetch/config.jsonc`) is a required
   component copied from `stow/fastfetch/.config/nocturne/fastfetch/`. It uses
   the Crimson dark palette, a colored ANSI ASCII Ellen Joe portrait
@@ -249,59 +254,17 @@ editors remain in `stow/` for reference and are not copied by setup.
 
 ## Editor themes
 
-Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium ship static Nocturne
-Crimson **dark** themes or color customizations. They do not switch when the
-active profile or mode changes. Neovim and Vim follow the generated theme for
-the active profile, mode, and resolved variant. The editor configs are
-optional starter trees; setup does not copy them, and the wrapper names below
-appear in `data/integration/links.tsv` for manual use.
+Zed is the required editor package and ships a static Nocturne Crimson dark
+theme in the optional reference tree under `stow/zed/`. It does not switch
+when the active profile or mode changes, and setup does not copy it.
 
-- **Zed** (`~/.config/nocturne/zed/`, via the `zeditor` wrapper):
-  `themes/nocturne-crimson.json` is a Zed theme schema v0.2.0 file with
-  `author`, `name`, and `themes`. `settings.json` uses
+- **Zed** (`stow/zed/.config/nocturne/zed/`, via the optional `zeditor`
+  wrapper if used manually): `themes/nocturne-crimson.json` is a Zed theme
+  schema v0.2.0 file with `author`, `name`, and `themes`. `settings.json` uses
   `"theme": { "mode": "system", "light": "Nocturne Crimson", "dark": "Nocturne
   Crimson" }`; `keymap.json` adds theme picker, project panel, dock, duplicate
   line, move line, and format bindings. `auto_install_extensions` enables
   astro, dockerfile, html, kdl, lua, nix, svelte, toml, and vue extensions.
-- **VS Code and VSCodium** (`~/.config/nocturne/code/User/` and
-  `~/.config/nocturne/vscodium/User/`, via the `code` and `codium` wrappers
-  passing `--user-data-dir`): `settings.json` selects built-in
-  `Default Dark Modern` and applies `workbench.colorCustomizations` plus
-  `editor.tokenColorCustomizations` for the Nocturne Crimson dark palette.
-  `keybindings.json` adds theme picker, sidebar, terminal, duplicate/move
-  line, format, and organize imports shortcuts. VS Code and VSCodium have no
-  user-level extension recommendation setting; save recommendations in a
-  workspace `.vscode/extensions.json` instead. Useful extensions for this
-  setup include `rust-lang.rust-analyzer`, `ms-python.python`, `golang.go`,
-  `dbaeumer.vscode-eslint`, `esbenp.prettier-vscode`,
-  `tamasfe.even-better-toml`, and `redhat.vscode-yaml`.
-- **Neovim** (`~/.config/nocturne/neovim/init.lua`, via the `nvim` wrapper
-  passing `-u`): starter options, leader mappings,
-  split navigation, LSP formatting binding, diagnostics, undo directory, and
-  generated theme loading. The comments list suggested plugins: tokyonight,
-  telescope, nvim-tree, lspconfig, mason, treesitter, gitsigns, which-key,
-  and lualine. Install them with your plugin manager.
-- **Vim** (`~/.config/nocturne/vim/vimrc`, via the `vim` wrapper passing
-  `-u`): configures relative numbers, whitespace, undo, mappings, and the
-  generated theme fallback, and lists suggested plugins in comments:
-  fugitive, surround, commentary, nerdtree, fzf.vim, gitgutter, and airline.
-- **Helix** (`~/.config/nocturne/helix/`, via the `hx` wrapper setting
-  `XDG_CONFIG_HOME`): `config.toml` selects `theme = "nocturne"`,
-  relative line numbers, multiple buffers, cursor shapes, and basic editor
-  toggles. `themes/nocturne.toml` contains the static Crimson dark palette and
-  style rules.
-- **Emacs** (`~/.config/nocturne/emacs/`, via the `emacs` wrapper passing
-  `--init-directory`): `init.el` configures completion, line numbers,
-  scrolling, backup behavior, and `themes/` on `custom-theme-load-path`, then
-  loads `nocturne-crimson` from
-  `themes/nocturne-crimson-theme.el`. Suggested packages are listed in
-  comments: vertico, orderless, consult, marginalia, corfu, cape, magit,
-  projectile, which-key, helpful, and org-roam.
-- **Sublime Text 4** (`~/.config/nocturne/sublime-text/Packages/User/`, via
-  the `subl` wrapper setting `XDG_CONFIG_HOME`):
-  `Preferences.sublime-settings` selects `Nocturne.sublime-color-scheme` with
-  `Default Dark.sublime-theme`. The color scheme is a JSON
-  `.sublime-color-scheme` file with globals and syntax rules.
 
 ## Auto mode
 
@@ -328,9 +291,9 @@ appear in `data/integration/links.tsv` for manual use.
 Run theme changes inside the graphical session so Noctalia is reachable. If
 `noctalia msg` fails, the command still writes all generated theme files and
 prints a warning. Niri normally reloads config changes live. If the colors do
-not refresh, save `config.kdl` once or restart the session. Terminal and Vim
-configs normally need a new instance or reload command; Neovim can reload with
-`:NocturneTheme`.
+not refresh, save `config.kdl` once or restart the session. Kitty, btop, and
+htop normally need a new instance or reload command; btop can be restarted
+after a theme change.
 
 ## Noctalia customization
 
@@ -405,4 +368,4 @@ TOML syntax, palette and token parity, contrast ratios, static component
 config wiring, all six generated theme files per profile and variant, the
 SDDM theme metadata and palette wiring, the UWSM Niri environment link, and
 public repository formatting rules. It runs tool-based checks when `niri`,
-`kitty`, `luac`, `nvim`, `fish`, and other config tools are installed.
+`kitty`, `fish`, and other config tools are installed.

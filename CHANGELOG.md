@@ -28,6 +28,9 @@ Changelog and versions follow Semantic Versioning.
   `~/.local/state/nocturne/managed-files.tsv`, preserving user-modified files
   on uninstall.
 - Nano in the mandatory official package set as the terminal text editor.
+- btop as a managed component with a generated Nocturne theme and transparent
+  background, plus a htop wrapper using a generated `htoprc` that preserves
+  non-color layout fields across theme changes.
 
 ### Changed
 
@@ -40,17 +43,20 @@ Changelog and versions follow Semantic Versioning.
 - Niri draws focus rings and borders as outlines instead of solid background
   rectangles, so translucent windows such as Kitty keep their transparency and
   background blur when focused.
-- Theme rendering emits six files: Niri, Kitty, Neovim, Vim, GTK, and Thunar
-  CSS.
+- Theme rendering emits six files: Niri, Kitty, GTK, Thunar, the btop theme,
+  and the htop config.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
   the mandatory official set is 101 packages, including Nano.
-- Installed dotfile components are now six: `niri`, `noctalia`, `kitty`,
-  `fish`, `starship`, and `fastfetch`.
+- Installed dotfile components are now seven: `niri`, `noctalia`, `kitty`,
+  `fish`, `starship`, `fastfetch`, and `btop`, plus wrapper-managed `htop`.
 - Installer test suite expanded to 50 tests.
 
 ### Removed
 
 - GNU Stow dependency and symlink-based dotfile deployment.
+- Unused optional editor config trees, wrapper integrations, and generated
+  theme outputs for VS Code, VSCodium, Sublime Text, Emacs, Helix, Neovim, and
+  Vim.
 - Alacritty, Ghostty, Foot, WezTerm, Bash, and Zsh starter config trees,
   wrappers, shell completions, and generated theme outputs.
 - Bash and Zsh PATH and source block modules and their managed completion

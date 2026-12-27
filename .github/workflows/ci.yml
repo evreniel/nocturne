@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty neovim btop fastfetch starship lua jq
+        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty btop fastfetch starship jq
       - name: Check shell scripts
         run: |
           for file in install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
@@ -31,7 +31,6 @@ jobs:
           for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
             fish -n "$file"
           done
-          luac -p stow/neovim/.config/nocturne/neovim/init.lua
       - name: Validate niri config
         run: niri validate -c stow/niri/.config/nocturne/niri/config.kdl
       - name: Validate optional configs
@@ -39,7 +38,6 @@ jobs:
           STARSHIP_CONFIG="$PWD/stow/starship/.config/nocturne/starship/starship.toml" starship print-config >/dev/null
           fastfetch -c stow/fastfetch/.config/nocturne/fastfetch/config.jsonc --format json >/dev/null
           tmp=$(mktemp -d)
-          HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" nvim --headless --clean -u "$PWD/stow/vim/.config/nocturne/vim/vimrc" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
           kitty_output=$(HOME="$tmp" kitty +runpy 'import sys
           from kitty.config import load_config
           load_config(sys.argv[1])' "$PWD/stow/kitty/.config/nocturne/kitty/kitty.conf" 2>&1)
@@ -78,8 +76,8 @@ jobs:
 
           theme_dir = Path("/home/tester/.local/state/nocturne/theme")
           files = (
-              "niri-colors.kdl", "kitty-colors.conf", "nvim.lua",
-              "vim.vim", "gtk.css", "thunar.css",
+              "niri-colors.kdl", "kitty-colors.conf", "gtk.css", "thunar.css",
+              "nocturne.theme", "htoprc",
           )
           state = (theme_dir / "state").read_text(encoding="utf-8")
           assert "profile=nocturne-crimson" in state, state
@@ -96,7 +94,6 @@ jobs:
           export HOME=/home/tester
           theme_dir="$HOME/.local/state/nocturne/theme"
           niri validate -c "$theme_dir/niri-colors.kdl"
-          luac -p "$theme_dir/nvim.lua"
           kitty_output=$(kitty +runpy 'import sys
           from kitty.config import load_config
           load_config(sys.argv[1])' "$1/stow/kitty/.config/nocturne/kitty/kitty.conf" 2>&1)
@@ -104,10 +101,6 @@ jobs:
               printf '%s\n' "$kitty_output" >&2
               exit 1
           fi
-          nvim --headless --clean -c "source $theme_dir/nvim.lua" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
-          nvim --headless --clean -c "source $theme_dir/vim.vim" -c 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end' -c 'qa!'
-          nvim --headless -u "$1/stow/neovim/.config/nocturne/neovim/init.lua" \
-              -c 'lua if vim.v.errmsg ~= "" or vim.g.colors_name ~= "nocturne" then vim.cmd("cquit 1") end' -c 'qa!'
           SH
           chmod +x /tmp/validate-generated.sh
           su tester -s /bin/bash -c "/tmp/validate-generated.sh '$PWD'"

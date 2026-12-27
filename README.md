@@ -50,9 +50,9 @@ Nocturne has four layers:
 - **Noctalia** renders the shell layer: bar, launcher, control center,
   notifications, lock screen, wallpaper, and OSD.
 - **The theme system** keeps Noctalia, the Niri focus ring, and generated
-  terminal, editor, and GTK/Thunar theme files in sync from one set of color
-  tokens, with dark, light, and auto modes. The generated set covers six files:
-  Niri, Kitty, Neovim, Vim, and the GTK/Thunar CSS pair.
+  terminal, TUI, and GTK/Thunar theme files in sync from one set of color
+  tokens, with dark, light, and auto modes. The generated set covers six
+  files: Niri, Kitty, GTK/Thunar CSS, btop theme, and htop config.
 - **The installer** checks a fixed package set, installs what is missing,
   backs up conflicting files, copies the managed configs and integration files
   into the home directory as regular files, installs the Niri systemd drop-in,
@@ -72,13 +72,13 @@ set: 17 core packages, 101 official packages, and 4 AUR packages
 [Setup](docs/setup.md#dependencies). The installer uses an installed `paru` or
 `yay` helper automatically, and bootstraps `paru` when neither is present.
 
-The installer copies six dotfile components: `niri`, `noctalia`, `kitty`,
-`fish`, `starship`, and `fastfetch`. Optional starter config trees for CLI
-tools and editors remain in `stow/` for reference, but Nocturne does not copy
-them, does not install packages for them, and provides no component or package
-selection flags. The `stow/` directory name is historical: it is the source
-tree copied by the installer, and Nocturne does not depend on GNU Stow. The
-system Bash package and kernel TTY remain untouched as the
+The installer copies seven dotfile components: `niri`, `noctalia`, `kitty`,
+`fish`, `starship`, `fastfetch`, and `btop`, plus an `htop` wrapper whose
+config is generated in the theme state directory. The `zed` config tree
+remains an optional reference that Nocturne does not copy. The `stow/`
+directory name is historical: it is the source tree copied by the installer,
+and Nocturne does not depend on GNU Stow. The system Bash package and kernel
+TTY remain untouched as the
 Linux baseline; setup only changes the user's login shell to Fish and records
 the previous shell for uninstall.
 
@@ -87,9 +87,9 @@ regular files under `~/.config/nocturne/<component>/`, so native locations such
 as `~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
 `~/.config/fish/config.fish` stay untouched. The copies are independent of the
 repository checkout: deleting or moving the local clone does not break the
-installed configuration. Noctalia, Kitty, Starship, and Fastfetch get small
-wrapper files in `~/.local/bin` that point them at the isolated config paths,
-and Fish loads its isolated config through
+installed configuration. Noctalia, Kitty, Starship, Fastfetch, btop, and htop
+get small wrapper files in `~/.local/bin` that point them at the isolated
+config paths, and Fish loads its isolated config through
 `~/.config/fish/conf.d/nocturne.fish`. Niri reads its config through
 `~/.config/systemd/user/niri.service.d/nocturne.conf` and
 `~/.config/uwsm/env-niri.d/nocturne` for UWSM sessions. Conflicting files or old
@@ -98,9 +98,11 @@ copy or validation failure rolls the previous configs back. Managed file
 hashes are recorded in `~/.local/state/nocturne/managed-files.tsv` so uninstall
 removes unchanged installed files and preserves files edited by the user.
 Theme switching writes six generated theme files under
-`~/.local/state/nocturne/theme/`, including GTK and Thunar CSS, and copies the
-CSS into `~/.config/gtk-3.0` and `~/.config/gtk-4.0` with backup and restore.
-The SDDM theme lives in `/usr/share/sddm/themes/nocturne` and is selected in
+`~/.local/state/nocturne/theme/`: Niri colors, Kitty colors, GTK and Thunar
+CSS, the btop theme (`nocturne.theme`), and the htop config (`htoprc`). The
+CSS is copied into `~/.config/gtk-3.0` and `~/.config/gtk-4.0` with backup and
+restore. The SDDM theme lives in `/usr/share/sddm/themes/nocturne` and is
+selected in
 `/etc/sddm.conf.d/99-nocturne.conf`. Setup removes historical Nocturne-layout
 symlinks and legacy v0.1.0 shell blocks before installing. Fish adds
 `~/.local/bin` to `PATH` and runs the Fastfetch greeting on interactive
@@ -117,6 +119,7 @@ startup; setup does not append PATH blocks to Bash or Zsh rc files.
   optional direnv integration
 - Fastfetch - required startup summary with the Ellen Joe portrait and
   Nocturne Crimson info card
+- btop and htop - TUI system monitors using generated Nocturne themes
 - Starship - prompt using an ANSI-named palette that follows the terminal theme
 - Thunar - installed file manager, themed with generated GTK 3 and GTK 4 CSS
 - SDDM - display manager running the static Nocturne Crimson login theme
@@ -138,8 +141,9 @@ cd ~/nocturne
 ```
 
 `./install.sh` installs the missing core, official, and AUR packages, copies
-the `niri`, `noctalia`, `kitty`, `fish`, `starship`, and `fastfetch` configs,
-validates the core configs, installs the CLI wrapper, application wrappers, and
+the `niri`, `noctalia`, `kitty`, `fish`, `starship`, `fastfetch`, and `btop`
+configs plus the `htop` wrapper, validates the core configs, installs the CLI
+wrapper, application wrappers, and
 Fish completion, sets the login shell to Fish, resets the theme to default
 `nocturne-crimson` dark, installs the GTK and
 Thunar CSS, installs the default wallpaper as `~/Pictures/Wallpapers/Ellen.png`
@@ -282,6 +286,7 @@ automatically. Install the tools with your package manager, then run
 │   │   ├── wrapper.sh
 │   │   ├── fish-nocturne.fish
 │   │   ├── niri.service.conf
+│   │   ├── htoprc.layout
 │   │   └── uwsm-niri-env.sh
 │   └── themes/
 │       ├── nocturne-crimson/
@@ -325,10 +330,9 @@ automatically. Install the tools with your package manager, then run
 │   │   └── .config/nocturne/fastfetch/
 │   │       ├── config.jsonc
 │   │       └── ellen-joe.ans
-│   └── optional starter trees not copied by the installer:
-│       btop/                                 CLI tool config
-│       zed/, code/, vscodium/, neovim/, helix/ editor configs
-│       vim/, emacs/, sublime-text/            editor configs
+│   ├── btop/
+│   │   └── .config/nocturne/btop/btop.conf
+│   └── zed/                                  optional reference config only
 ├── tests/
 │   ├── installer_test.sh
 │   ├── theme_assets_test.py
@@ -364,7 +368,6 @@ shellcheck -x install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/
 for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
   fish -n "$file"
 done
-luac -p stow/neovim/.config/nocturne/neovim/init.lua
 bash tests/installer_test.sh
 
 # Preview, switch, or inspect the theme
@@ -431,7 +434,7 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 | Theme colors do not change | Run `./install.sh theme set <profile> <mode>` inside the session, then save `config.kdl` or restart Niri |
 | Wallpaper stays on an old image | Rerun `./install.sh --skip-packages` to replace `~/Pictures/Wallpapers/Ellen.png` and clear saved Noctalia wallpaper overrides |
 | Noctalia did not switch palette | Check `./install.sh theme` for Noctalia runtime status and rerun `./install.sh theme set` while Noctalia is running |
-| A terminal or Neovim/Vim keeps old colors | Check `./install.sh theme` lists all six generated files, rerun `theme set`, and confirm the shipped include or import line is unchanged |
+| A terminal, btop, or htop keeps old colors | Check `./install.sh theme` lists all six generated files, rerun `theme set`, and confirm the shipped wrapper and include lines are unchanged |
 | Thunar ignores the Nocturne theme | Run `./install.sh theme set nocturne-crimson dark`, then restart Thunar; check `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` |
 | SDDM shows the old theme or fails to start | Run `./install.sh --skip-packages` with `sddm` installed, check `/etc/sddm.conf.d/99-nocturne.conf`, and confirm `systemctl status sddm.service` |
 | Login shell is still Bash | Check `getent passwd "$USER"`; setup warns when `chsh` is unavailable or non-interactive privilege fails. Run `chsh -s "$(command -v fish)" "$USER"` (with sudo or doas when needed), then log out and back in |

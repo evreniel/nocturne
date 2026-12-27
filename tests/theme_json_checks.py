@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from theme_json_common import (
-    JSON_FILES, check_hex_values, check_keybindings, load_docs,
-)
+from theme_json_common import JSON_FILES, check_hex_values, load_docs
 
 
 def _check_zed(docs: dict[str, object], errors: list[str]) -> None:
@@ -39,42 +37,6 @@ def _check_zed(docs: dict[str, object], errors: list[str]) -> None:
         errors.append("zed keymap: missing theme_selector::Toggle binding")
 
 
-def _check_vscode(
-    name: str, docs: dict[str, object], dark: dict[str, str], errors: list[str]
-) -> None:
-    settings = docs.get(f"{name}_settings")
-    if isinstance(settings, dict):
-        if settings.get("workbench.colorTheme") != "Default Dark Modern":
-            errors.append(f"{name} settings: expected Default Dark Modern theme")
-        colors = settings.get("workbench.colorCustomizations", {})
-        if colors.get("editor.background") != dark["surface"]:
-            errors.append(f"{name} settings: editor.background must match surface")
-        if colors.get("terminal.ansiRed") != dark["ansi_red"]:
-            errors.append(f"{name} settings: terminal.ansiRed mismatch")
-        custom = settings.get("editor.tokenColorCustomizations", {})
-        if custom.get("comments") != dark["on_surface_variant"]:
-            errors.append(f"{name} settings: comment color must match muted text")
-    check_keybindings(
-        f"{name} keybindings", docs.get(f"{name}_keybindings"), errors
-    )
-
-
-def _check_sublime(docs: dict[str, object], dark: dict[str, str], errors: list[str]) -> None:
-    prefs = docs.get("sublime_prefs")
-    if isinstance(prefs, dict):
-        if prefs.get("color_scheme") != "Nocturne.sublime-color-scheme":
-            errors.append("sublime preferences: color_scheme must select Nocturne")
-        if prefs.get("theme") != "Default Dark.sublime-theme":
-            errors.append("sublime preferences: expected Default Dark theme")
-    scheme = docs.get("sublime_scheme")
-    if isinstance(scheme, dict):
-        globals_map = scheme.get("globals", {})
-        if globals_map.get("background") != dark["surface"]:
-            errors.append("sublime color scheme: background must match surface")
-        if not isinstance(scheme.get("rules"), list):
-            errors.append("sublime color scheme: missing rules list")
-
-
 def _check_fastfetch(docs: dict[str, object], dark: dict[str, str], errors: list[str]) -> None:
     config = docs.get("fastfetch")
     if not isinstance(config, dict):
@@ -94,7 +56,4 @@ def validate_json_configs(dark: dict[str, str], errors: list[str]) -> None:
         if name in docs:
             check_hex_values(relative, docs[name], errors)
     _check_zed(docs, errors)
-    _check_vscode("code", docs, dark, errors)
-    _check_vscode("vscodium", docs, dark, errors)
-    _check_sublime(docs, dark, errors)
     _check_fastfetch(docs, dark, errors)

@@ -7,19 +7,19 @@ import tempfile
 from pathlib import Path
 
 from theme_check_common import expect, fail, run_tool, temp_env
-from theme_generated_editor_checks import check_nvim, check_vim
 from theme_generated_gtk_checks import check_gtk
 from theme_generated_terminal_checks import check_kitty, check_kitty_parse
+from theme_generated_tui_checks import check_btop_theme, check_htoprc
 from theme_token_checks import ROOT, VARIANTS
 
 FILES = (
-    "niri-colors.kdl", "kitty-colors.conf", "nvim.lua", "vim.vim",
-    "gtk.css", "thunar.css",
+    "niri-colors.kdl", "kitty-colors.conf", "gtk.css", "thunar.css",
+    "nocturne.theme", "htoprc",
 )
 RENDER_SCRIPT = """
 set -euo pipefail
 for module in common theme-core theme-state \
-    theme-render-terminals theme-render-editors \
+    theme-render-terminals theme-render-tui \
     theme-render-gtk theme-render-thunar theme-render; do
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done
@@ -64,15 +64,13 @@ def _validate_dir(
             ROOT / "stow/kitty/.config/nocturne/kitty/kitty.conf",
             env, errors,
         )
-    if "nvim.lua" in contents:
-        check_nvim(
-            "generated nvim.lua", contents["nvim.lua"], tokens, resolved, errors
-        )
-    if "vim.vim" in contents:
-        check_vim(
-            "generated vim.vim", contents["vim.vim"], tokens, resolved, errors
-        )
     check_gtk(contents, tokens, errors)
+    if "nocturne.theme" in contents:
+        check_btop_theme(
+            "generated nocturne.theme", contents["nocturne.theme"], tokens, errors
+        )
+    if "htoprc" in contents:
+        check_htoprc("generated htoprc", contents["htoprc"], tokens, errors)
     if "niri-colors.kdl" in contents:
         text = contents["niri-colors.kdl"]
         expect(errors, "generated niri-colors.kdl", text,
@@ -83,27 +81,6 @@ def _validate_dir(
                f'urgent-color "{tokens["error"]}"')
         run_tool("generated niri-colors.kdl",
                  ["niri", "validate", "-c", str(theme_dir / "niri-colors.kdl")], errors)
-    if "nvim.lua" in contents:
-        run_tool("generated nvim.lua", ["luac", "-p", str(theme_dir / "nvim.lua")], errors)
-    error_check = 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end'
-    for name, command in (
-        ("nvim.lua", ["nvim", "--headless", "--clean", "-c",
-                      f"source {theme_dir / 'nvim.lua'}",
-                      "-c", error_check, "-c", "qa!"]),
-        ("vim.vim", ["nvim", "--headless", "--clean", "-c",
-                     f"source {theme_dir / 'vim.vim'}",
-                     "-c", error_check, "-c", "qa!"]),
-    ):
-        if name in contents:
-            run_tool(f"generated {name}", command, errors, env=env)
-    if "nvim.lua" in contents:
-        init_check = 'lua if vim.g.colors_name ~= "nocturne" then vim.cmd("cquit 1") end'
-        run_tool(
-            "neovim init.lua",
-            ["nvim", "--headless", "-u", str(ROOT / "stow/neovim/.config/nocturne/neovim/init.lua"),
-             "-c", init_check, "-c", "qa!"],
-            errors, env=env,
-        )
 
 
 def validate_generated_files(
