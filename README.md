@@ -3,6 +3,7 @@
 # Nocturne - Crimson Niri and Noctalia Dotfiles
 
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Version](https://img.shields.io/badge/version-0.1.0_beta-EA5367)
 ![Niri](https://img.shields.io/badge/niri-26.04-lightgrey)
 ![Noctalia](https://img.shields.io/badge/noctalia-5.x-lightgrey)
 
@@ -11,6 +12,9 @@ compositor and the Noctalia shell, styled in ink, ivory, cool grey, crimson,
 and subtle shark teal. An optional monochrome profile is included.
 
 </div>
+
+Current release: `Nocturne v0.1.0 beta` (2026-12-27). See
+[CHANGELOG.md](CHANGELOG.md) and the [v0.1.0 beta release notes](docs/releases/v0.1.0.md).
 
 ## Table of Contents
 
@@ -35,6 +39,8 @@ and subtle shark teal. An optional monochrome profile is included.
 - [Keybinds](docs/keybinds.md) - full shortcut reference
 - [Theming](docs/theming.md) - Nocturne Crimson, monochrome profile, and theme switching
 - [History](docs/history.md) - where this repository came from
+- [Changelog](CHANGELOG.md) - release history
+- [v0.1.0 beta release notes](docs/releases/v0.1.0.md) - first beta scope, verification, and known issues
 
 ## Architecture Overview
 
@@ -220,6 +226,7 @@ automatically. Install the tools with your package manager, then run
 ```text
 .
 ├── README.md
+├── CHANGELOG.md
 ├── LICENSE
 ├── install.sh
 ├── cli/
@@ -252,6 +259,8 @@ automatically. Install the tools with your package manager, then run
 │           ├── dark.theme
 │           └── light.theme
 ├── docs/
+│   ├── releases/
+│   │   └── v0.1.0.md
 │   ├── setup.md
 │   ├── keybinds.md
 │   ├── theming.md

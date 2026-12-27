@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to Nocturne are documented here. The format follows Keep a
+Changelog and versions follow Semantic Versioning.
+
+## 0.1.0 - 2026-12-27
+
+First beta release. Nocturne is a keyboard driven Niri and Noctalia desktop for
+Arch Linux with the Nocturne Crimson theme, isolated dotfiles, a fixed package
+set installer, and a matching SDDM login theme.
+
+- Release notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v0.1.0
+
+### Added
+
+- Niri scrollable-tiling config with keybinds, window rules, and workspace
+  layout, plus the isolated Niri systemd user drop-in and UWSM session
+  environment.
+- Noctalia shell config with the Nocturne Crimson and Nocturne Monochrome custom
+  palettes for bar, launcher, notifications, lock screen, wallpaper, and OSD.
+- Theme system with `nocturne-crimson` (default) and `nocturne-monochrome`
+  profiles, each in `dark`, `light`, and `auto` modes, driven by shared color
+  tokens with contrast checks.
+- Theme rendering for ten generated files: Niri, Alacritty, Kitty, Ghostty,
+  Foot, WezTerm, Neovim, Vim, GTK, and Thunar CSS.
+- `nocturne` CLI wrapper with bash, zsh, and fish completions, plus theme,
+  profile, update, backup, restore, prune, uninstall, and doctor commands.
+- Fixed package set installer for Arch Linux: 16 core packages, 101 official
+  packages, and 4 AUR packages, with automatic `paru` or `yay` detection and
+  automatic `paru` bootstrap when neither helper is installed.
+- Isolated dotfile layout under `~/.config/nocturne/<component>/` linked with
+  GNU Stow `--no-folding`, application wrappers, legacy symlink migration, and
+  backup and rollback of conflicting files.
+- Nocturne SDDM login theme: an original static Qt 6 theme with user, password,
+  session, keyboard, and power controls, installed with system config and
+  managed backups.
+- GTK 3, GTK 4, and Thunar CSS generated from the active theme and installed
+  into `~/.config/gtk-3.0` and `~/.config/gtk-4.0`.
+- Default `Ellen.png` wallpaper copied to `~/Pictures/Wallpapers/Ellen.png` and
+  applied to a running Noctalia shell.
+- Optional reference config trees for other terminals, shells, CLI tools, and
+  editors under `stow/`.
+- Installer test suite with 47 sandboxed tests and theme asset validation for
+  both profiles and all four variants.
+- CI workflows for shell, config, and generated theme validation, pull request
+  metadata checks, Gitleaks secret scanning, and Trivy filesystem scanning.
+
+### Changed
+
+- Repository rebuilt as Nocturne on 2026-12-26 from the earlier Event Loop
+  Visualizer repository.
+- Dotfile management consolidated to three linked components (`niri`,
+  `noctalia`, `alacritty`) and a fixed package set. Package and component
+  selection flags, the package catalog command, and the `aur_helper` profile
+  field were removed.
+- Noctalia reads its configuration and palettes from
+  `~/.config/nocturne/noctalia` through `NOCTALIA_CONFIG_HOME` in the Niri
+  systemd drop-in and UWSM environment file.
+- Installer profiles now store only `backup_retention`; old `packages`,
+  `components`, and `aur_helper` entries are accepted and ignored.
+- Setup resets the theme to `nocturne-crimson` dark and replaces the default
+  wallpaper on every run.
+
+### Fixed
+
+- SDDM power controls now render through a `ListModel` with typed delegate
+  roles instead of undefined `modelData`.
+- Thunar titlebar, header bar, and header backgrounds now render opaque
+  `surface` colors instead of transparent areas that flickered under the Niri
+  focus ring.
+- Noctalia spawned from Niri or UWSM now receives `NOCTALIA_CONFIG_HOME` and
+  reads the Nocturne palette and wallpaper.
+
+### Security
+
+- Installer hardening for path validation, backup snapshots, restore
+  ownership, shell block updates, and input validation.
+- Gitleaks secret scan over full history and Trivy filesystem scan for HIGH
+  and CRITICAL findings on push, pull request, and weekly schedule.
+- Repository rulesets `main-protection` and `release-tags` require pull
+  requests, signed commits, required checks, and protect version tags.
