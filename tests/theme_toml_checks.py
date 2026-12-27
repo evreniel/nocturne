@@ -48,6 +48,8 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     plugin = noctalia.get("plugin_settings", {}).get("noctalia/mpvpaper", {})
     if plugin.get("video_directory") != "~/Pictures/Wallpapers":
         errors.append("Noctalia mpvpaper plugin video_directory mismatch")
+    if plugin.get("auto_pause") != "off":
+        errors.append("Noctalia mpvpaper auto_pause must be off for focus control")
 
 
 ANSI_NAMES = {

@@ -644,8 +644,9 @@ binds {
     Mod+Shift+P { power-off-monitors; }
 }
 
-// Noctalia shell autostart.
+// Noctalia shell autostart and focus-aware animated wallpaper control.
 spawn-at-startup "noctalia"
+spawn-sh-at-startup "exec \"$HOME/.local/bin/nocturne-wallpaper-focus\""
 
 // Noctalia window rules.
 window-rule {

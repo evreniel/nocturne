@@ -58,8 +58,9 @@ Nocturne has four layers:
   into the home directory as regular files, installs the Niri systemd drop-in,
   UWSM environment file, `nocturne` CLI wrapper, and Fish completion, sets the
   login shell to Fish, installs the animated default wallpaper to
-  `~/Pictures/Wallpapers/Ellen.mp4` with the static `Ellen.png` fallback,
-  applies the GTK and Thunar CSS, installs and enables the Nocturne SDDM
+  `~/Pictures/Wallpapers/Ellen.mp4` with the static `Ellen.png` fallback and
+  a focus-aware pause daemon, applies the GTK and Thunar CSS, installs and
+  enables the Nocturne SDDM
   login theme, and provisions the mandatory OpenCode harness: Caveman, RTK,
   Ponytail, and the curated 27-skill set.
 
@@ -166,7 +167,8 @@ login shell to Fish, resets the theme to default
 Thunar CSS, installs the default animated wallpaper as
 `~/Pictures/Wallpapers/Ellen.mp4` from `data/wallpapers/Ellen.mp4` with
 `Ellen.png` as the static fallback, writes the Noctalia mpvpaper default
-assignment, installs the Nocturne SDDM theme under
+assignment, installs the focus-aware wallpaper pause daemon, installs the
+Nocturne SDDM theme under
 `/usr/share/sddm/themes/nocturne`, selects it in
 `/etc/sddm.conf.d/99-nocturne.conf`, and enables `sddm.service`. Every setup
 run overwrites any saved theme profile or mode, replaces the wallpaper files
@@ -309,6 +311,7 @@ automatically. Install the tools with your package manager, then run
 │   │   ├── links.tsv
 │   │   ├── legacy.tsv
 │   │   ├── wrapper.sh
+│   │   ├── wallpaper-focus.py
 │   │   ├── fish-nocturne.fish
 │   │   ├── niri.service.conf
 │   │   ├── htoprc.layout
@@ -459,6 +462,7 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 | Theme colors do not change | Run `./install.sh theme set <profile> <mode>` inside the session, then save `config.kdl` or restart Niri |
 | Wallpaper stays on an old image | Rerun `./install.sh --skip-packages` to replace `~/Pictures/Wallpapers/Ellen.png` and `Ellen.mp4`, clear saved Noctalia wallpaper overrides, and rewrite the mpvpaper default assignment |
 | Animated wallpaper does not start | Confirm `mpvpaper` is installed, `~/.local/state/noctalia/mpvpaper/assignments.json` points to `~/Pictures/Wallpapers/Ellen.mp4`, and restart Noctalia or the session |
+| Animated wallpaper keeps running with a focused app | Check `~/.local/bin/nocturne-wallpaper-focus` is running, Niri started it with `spawn-sh-at-startup`, and `~/.config/nocturne/noctalia/config.toml` keeps `auto_pause = "off"`; restart the Niri session after applying the config |
 | Noctalia did not switch palette | Check `./install.sh theme` for Noctalia runtime status and rerun `./install.sh theme set` while Noctalia is running |
 | A terminal, btop, or htop keeps old colors | Check `./install.sh theme` lists all six generated files, rerun `theme set`, and confirm the shipped wrapper and include lines are unchanged |
 | Thunar ignores the Nocturne theme | Run `./install.sh theme set nocturne-crimson dark`, then restart Thunar; check `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` |
