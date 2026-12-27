@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run the user-local Caveman CLI installed by Nocturne.
+exec "${HOME:?}/.caveman/cli/bin/caveman" "$@"

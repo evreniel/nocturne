@@ -41,6 +41,18 @@ Changelog and versions follow Semantic Versioning.
   "~/Pictures/Wallpapers"`.
 - Mandatory gaming compatibility packages: `vkd3d` in the official set and
   `dxvk-bin` plus `proton-ge-custom-bin` in the AUR set.
+- Mandatory OpenCode coding harness: `opencode` in the official package set,
+  Caveman with local compress max profile, RTK with hook-only filtering and
+  sqlite recall, Ponytail ultra mode, and the 27-skill Lean Core set installed
+  from upstream latest via `npx skills`.
+- Direct OpenCode configuration management: `~/.config/opencode/opencode.json`
+  is backed up and merged with Caveman proxy routes, MCP, and Ponytail plugin
+  wiring, while unused legacy keys are removed; `cli.json`, Ponytail
+  `config.json`, and the `caveman` wrapper are managed copies.
+- Global OpenCode skill cleanup with backup under
+  `~/.local/state/nocturne/harness-backups/`, replacing previous skills in
+  `~/.config/opencode/skills`, `~/.agents/skills`, and `~/.claude/skills` with
+  the mandatory Lean Core skills.
 
 ### Changed
 
@@ -58,12 +70,13 @@ Changelog and versions follow Semantic Versioning.
   blue, teal, or cyan accents, and retired generated `nvim.lua` and `vim.vim`
   files are removed while user-owned files are preserved.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
-  the mandatory official set is 102 packages, including Nano and vkd3d; the
-  mandatory AUR set is 7 packages, including mpvpaper, dxvk-bin, and
-  proton-ge-custom-bin.
-- Installed dotfile components are now seven: `niri`, `noctalia`, `kitty`,
-  `fish`, `starship`, `fastfetch`, and `btop`, plus wrapper-managed `htop`.
-- Installer test suite expanded to 50 tests.
+  the mandatory official set is 103 packages, including Nano, OpenCode, and
+  vkd3d; the mandatory AUR set is 7 packages, including mpvpaper, dxvk-bin,
+  and proton-ge-custom-bin.
+- Installed dotfile components are now eight: `niri`, `noctalia`, `kitty`,
+  `fish`, `starship`, `fastfetch`, `btop`, and `opencode`, plus
+  wrapper-managed `htop`.
+- Installer test suite expanded to 52 tests.
 
 ### Removed
 

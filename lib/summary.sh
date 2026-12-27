@@ -34,6 +34,8 @@ print_setup_summary() {
     current_shell=$(default_shell_current 2>/dev/null) || current_shell="unknown"
     target_shell=$(default_shell_target 2>/dev/null) || target_shell="missing"
     info "Login shell: $current_shell (fish: $target_shell)"
+    info "Harness: OpenCode, Caveman, RTK, Ponytail"
+    info "Harness skills: ${#HARNESS_SKILLS_ALL[@]} required"
     info "CLI wrapper: $HOME/.local/bin/nocturne"
     if ((NOCTURNE_WARNINGS > 0)); then
         info "Warnings: $NOCTURNE_WARNINGS (see messages above)"
