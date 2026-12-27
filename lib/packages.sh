@@ -18,7 +18,7 @@ OFFICIAL_PACKAGES=(
     fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
     gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
     kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
-    mitmproxy mpv mtr nikto nmap noto-fonts-emoji obs-studio obsidian
+    mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
     openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
     podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
     rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
