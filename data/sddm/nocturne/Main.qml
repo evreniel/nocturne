@@ -21,6 +21,14 @@ Item {
     property string userName: userModel.lastUser
     property string statusText: ""
 
+    ListModel {
+        id: powerModel
+        ListElement { glyph: "\u23FB"; label: "Shutdown"; action: "powerOff" }
+        ListElement { glyph: "\u21BB"; label: "Reboot"; action: "reboot" }
+        ListElement { glyph: "\u23F8"; label: "Suspend"; action: "suspend" }
+        ListElement { glyph: "\u2299"; label: "Hibernate"; action: "hibernate" }
+    }
+
     Connections {
         target: sddm
         function onLoginFailed() {
@@ -272,20 +280,19 @@ Item {
                 spacing: Math.round(28 * root.u)
 
                 Repeater {
-                    model: [
-                        { glyph: "\u23FB", label: "Shutdown", action: "powerOff" },
-                        { glyph: "\u21BB", label: "Reboot", action: "reboot" },
-                        { glyph: "\u23F8", label: "Suspend", action: "suspend" },
-                        { glyph: "\u2299", label: "Hibernate", action: "hibernate" }
-                    ]
+                    model: powerModel
 
                     delegate: Item {
+                        id: powerDelegate
+                        required property string glyph
+                        required property string label
+                        required property string action
                         width: 64 * root.u
                         height: 76 * root.u
                         property bool available: {
-                            if (modelData.action === "powerOff") return sddm.canPowerOff
-                            if (modelData.action === "reboot") return sddm.canReboot
-                            if (modelData.action === "suspend") return sddm.canSuspend
+                            if (action === "powerOff") return sddm.canPowerOff
+                            if (action === "reboot") return sddm.canReboot
+                            if (action === "suspend") return sddm.canSuspend
                             return sddm.canHibernate
                         }
 
@@ -304,7 +311,7 @@ Item {
                                 anchors.centerIn: parent
                                 color: parent.parent.available ? root.textMuted : root.outline
                                 font.pixelSize: Math.round(20 * root.u)
-                                text: modelData.glyph
+                                text: powerDelegate.glyph
                             }
 
                             MouseArea {
@@ -314,10 +321,10 @@ Item {
                                 enabled: parent.parent.available
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (modelData.action === "powerOff") sddm.powerOff()
-                                    else if (modelData.action === "reboot") sddm.reboot()
-                                    else if (modelData.action === "suspend") sddm.suspend()
-                                    else if (modelData.action === "hibernate") sddm.hibernate()
+                                    if (powerDelegate.action === "powerOff") sddm.powerOff()
+                                    else if (powerDelegate.action === "reboot") sddm.reboot()
+                                    else if (powerDelegate.action === "suspend") sddm.suspend()
+                                    else if (powerDelegate.action === "hibernate") sddm.hibernate()
                                 }
                             }
                         }
@@ -328,7 +335,7 @@ Item {
                             anchors.topMargin: 8 * root.u
                             color: parent.available ? root.textMuted : root.outline
                             font.pixelSize: Math.round(11 * root.u)
-                            text: modelData.label
+                            text: powerDelegate.label
                         }
                     }
                 }

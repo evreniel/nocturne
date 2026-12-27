@@ -22,4 +22,10 @@ def check_gtk(contents: dict[str, str], tokens: dict[str, str], errors: list[str
         expect(errors, "generated thunar.css", text,
                f'color: {tokens["primary"]};')
         expect(errors, "generated thunar.css", text,
+               '.thunar .titlebar,\n.thunar headerbar {\n'
+               f'    background-color: {tokens["surface"]};')
+        expect(errors, "generated thunar.css", text,
+               '.thunar header.top {\n'
+               f'    background-color: {tokens["surface"]};')
+        expect(errors, "generated thunar.css", text,
                '.thunar .frame.standard-view')

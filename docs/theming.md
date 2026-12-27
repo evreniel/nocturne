@@ -115,11 +115,11 @@ resetting it.
 - **Niri**: the `niri` wrapper, user service drop-in, and UWSM environment
   file `~/.config/uwsm/env-niri.d/nocturne` read
   `~/.config/nocturne/niri/config.kdl`. The drop-in sets
-  `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` for `niri.service`; the
-  UWSM file exports `NIRI_CONFIG="${HOME}/.config/nocturne/niri/config.kdl"`
-  for UWSM Niri session units. The config keeps fallback colors
-  matching Nocturne Crimson dark and ends with an optional include of the
-  generated colors:
+  `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` and
+  `NOCTALIA_CONFIG_HOME=%h/.config/nocturne` for `niri.service`; the UWSM file
+  exports the same variables for UWSM Niri session units. The config keeps
+  fallback colors matching Nocturne Crimson dark and ends with an optional
+  include of the generated colors:
 
   ```kdl
   include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"

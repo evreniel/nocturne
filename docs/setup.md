@@ -52,8 +52,8 @@ Core packages handled by the installer:
 - `niri`: scrollable-tiling Wayland compositor
 - `noctalia`: shell, bar, launcher, notifications, OSD, and lock helpers
 - `stow`: symlink manager
-- `uwsm`: session launcher; reads `NIRI_CONFIG` from
-  `~/.config/uwsm/env-niri.d/nocturne`
+- `uwsm`: session launcher; reads `NIRI_CONFIG` and
+  `NOCTALIA_CONFIG_HOME` from `~/.config/uwsm/env-niri.d/nocturne`
 - `sddm`: display manager; Nocturne installs and enables its login theme
 - `thunar`: file manager themed by the generated GTK 3 and GTK 4 CSS
 - `alacritty`: terminal on `Mod+T`
@@ -258,9 +258,10 @@ Each linked component points its application at the isolated tree through
 `data/integration/links.tsv`:
 
 - **Niri** uses `~/.config/systemd/user/niri.service.d/nocturne.conf`, which
-  sets `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` for the user
-  `niri.service`, and `~/.config/uwsm/env-niri.d/nocturne`, which exports the
-  same path for UWSM Niri session units.
+  sets `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` and
+  `NOCTALIA_CONFIG_HOME=%h/.config/nocturne` for the user `niri.service`, and
+  `~/.config/uwsm/env-niri.d/nocturne`, which exports the same variables for
+  UWSM Niri session units.
 - **Wrappers** in `~/.local/bin` are symlinks to
   `data/integration/wrapper.sh`. The wrapper derives the real command from its
   own name, finds the real binary outside `~/.local/bin`, and applies the

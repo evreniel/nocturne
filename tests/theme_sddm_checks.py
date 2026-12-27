@@ -60,9 +60,15 @@ def validate_sddm_theme(dark: dict[str, str], errors: list[str]) -> None:
         ("sddm.reboot()", "reboot action"),
         ("sddm.suspend()", "suspend action"),
         ("sddm.hibernate()", "hibernate action"),
+        ("ListModel", "power model"),
+        ("required property string glyph", "power glyph role"),
+        ("required property string label", "power label role"),
+        ("required property string action", "power action role"),
     ):
         if token not in qml:
             errors.append(f"SDDM Main.qml: missing {label} ({token})")
+    if "modelData" in qml:
+        errors.append("SDDM Main.qml: delegates must use required model roles instead of modelData")
     colors = {
         "surface": dark["surface"],
         "surface container": dark["surface_container"],
@@ -95,6 +101,13 @@ def validate_sddm_theme(dark: dict[str, str], errors: list[str]) -> None:
         env_text = env_file.read_text(encoding="utf-8")
         if 'export NIRI_CONFIG="${HOME}/.config/nocturne/niri/config.kdl"' not in env_text:
             errors.append("UWSM integration: NIRI_CONFIG export missing")
+        if 'export NOCTALIA_CONFIG_HOME="${HOME}/.config/nocturne"' not in env_text:
+            errors.append("UWSM integration: NOCTALIA_CONFIG_HOME export missing")
+    service_file = ROOT / "data/integration/niri.service.conf"
+    if not service_file.is_file():
+        errors.append("Niri integration: missing niri.service.conf")
+    elif 'Environment="NOCTALIA_CONFIG_HOME=%h/.config/nocturne"' not in service_file.read_text(encoding="utf-8"):
+        errors.append("Niri integration: NOCTALIA_CONFIG_HOME environment missing")
 
 
 def validate_sddm_and_uwsm(dark: dict[str, str], errors: list[str]) -> None:
