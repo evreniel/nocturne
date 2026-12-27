@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated theme color files for Niri, terminals, and editors.
+# Generated theme color files for Niri, terminals, and TUI monitors.
 
 if [[ -n ${NOCTURNE_THEME_RENDER_LOADED:-} ]]; then
     return 0
@@ -31,16 +31,16 @@ theme_render_all() {
     local dir=$1 profile=$2 resolved=$3
     theme_render_niri "$dir/niri-colors.kdl" "$profile" "$resolved" &&
         theme_render_kitty "$dir/kitty-colors.conf" "$profile" "$resolved" &&
-        theme_render_nvim "$dir/nvim.lua" "$profile" "$resolved" &&
-        theme_render_vim "$dir/vim.vim" "$profile" "$resolved" &&
         theme_render_gtk "$dir/gtk.css" "$profile" "$resolved" &&
-        theme_render_thunar "$dir/thunar.css" "$profile" "$resolved"
+        theme_render_thunar "$dir/thunar.css" "$profile" "$resolved" &&
+        theme_render_btop "$dir/nocturne.theme" "$profile" "$resolved" &&
+        theme_render_htop "$dir/htoprc" "$profile" "$resolved"
 }
 
 theme_write_state_files() {
     local profile=$1 mode=$2 resolved=$3
     local -a files=(
-        niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css
+        niri-colors.kdl kitty-colors.conf gtk.css thunar.css nocturne.theme htoprc
     )
     if ! theme_selection_valid "$profile" "$mode" "$resolved"; then
         err "Invalid theme selection: profile=$profile mode=$mode resolved=$resolved"

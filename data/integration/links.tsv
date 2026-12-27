@@ -7,10 +7,3 @@ starship	.local/bin/starship	data/integration/wrapper.sh
 btop	.local/bin/btop	data/integration/wrapper.sh
 fastfetch	.local/bin/fastfetch	data/integration/wrapper.sh
 zed	.local/bin/zeditor	data/integration/wrapper.sh
-code	.local/bin/code	data/integration/wrapper.sh
-vscodium	.local/bin/codium	data/integration/wrapper.sh
-neovim	.local/bin/nvim	data/integration/wrapper.sh
-helix	.local/bin/hx	data/integration/wrapper.sh
-vim	.local/bin/vim	data/integration/wrapper.sh
-emacs	.local/bin/emacs	data/integration/wrapper.sh
-sublime-text	.local/bin/subl	data/integration/wrapper.sh

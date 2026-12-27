@@ -10,7 +10,7 @@ for module in \
     conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore rc-block \
     shell-block-cleanup default-shell \
     profiles profiles-command summary doctor-packages doctor update usage cli-args cli-setup cli \
-    theme-core theme-state theme-render-terminals theme-render-editors \
+    theme-core theme-state theme-render-terminals theme-render-tui \
     theme-render-gtk theme-render-thunar theme-render theme-runtime \
     theme-setup theme-preview theme-command wallpaper \
     gtk-theme-backup gtk-theme sddm-system sddm; do

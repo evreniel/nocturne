@@ -45,38 +45,18 @@ case "$command_name" in
         export KITTY_CONFIG_DIRECTORY
         exec "$real_bin" "$@"
         ;;
-    nvim)
-        exec "$real_bin" -u "$config_root/neovim/init.lua" "$@"
-        ;;
-    vim)
-        exec "$real_bin" -u "$config_root/vim/vimrc" "$@"
-        ;;
-    emacs)
-        exec "$real_bin" --init-directory="$config_root/emacs" "$@"
-        ;;
-    hx)
-        XDG_CONFIG_HOME="$config_root"
-        export XDG_CONFIG_HOME
-        exec "$real_bin" "$@"
-        ;;
     btop)
-        exec "$real_bin" --config "$config_root/btop/btop.conf" --themes-dir "$config_root/btop/themes" "$@"
+        exec "$real_bin" --config "$config_root/btop/btop.conf" --themes-dir "$HOME/.local/state/nocturne/theme" "$@"
+        ;;
+    htop)
+        HTOPRC="$HOME/.local/state/nocturne/theme/htoprc"
+        export HTOPRC
+        exec "$real_bin" "$@"
         ;;
     fastfetch)
         exec "$real_bin" --config "$config_root/fastfetch/config.jsonc" "$@"
         ;;
     zeditor)
-        XDG_CONFIG_HOME="$config_root"
-        export XDG_CONFIG_HOME
-        exec "$real_bin" "$@"
-        ;;
-    code)
-        exec "$real_bin" --user-data-dir "$config_root/code" "$@"
-        ;;
-    codium)
-        exec "$real_bin" --user-data-dir "$config_root/vscodium" "$@"
-        ;;
-    subl)
         XDG_CONFIG_HOME="$config_root"
         export XDG_CONFIG_HOME
         exec "$real_bin" "$@"

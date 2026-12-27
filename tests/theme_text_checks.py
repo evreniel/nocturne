@@ -15,19 +15,6 @@ TEXT_CHECKS = {
         "background_blur 20",
         "hide_window_decorations yes",
     ],
-    "stow/neovim/.config/nocturne/neovim/init.lua": [
-        "~/.local/state/nocturne/theme/nvim.lua",
-        "dofile(theme_file)",
-    ],
-    "stow/vim/.config/nocturne/vim/vimrc": [
-        "~/.local/state/nocturne/theme/vim.vim",
-        "source ",
-    ],
-    "stow/emacs/.config/nocturne/emacs/init.el": [
-        '"themes"',
-        "nocturne-crimson-theme.el",
-        "(load-theme 'nocturne-crimson t)",
-    ],
     "stow/fish/.config/nocturne/fish/config.fish": [
         "fish_add_path --global $HOME/.local/bin",
         "function fish_greeting",
@@ -44,6 +31,8 @@ TEXT_CHECKS = {
         'TERMINAL "kitty"',
         'spawn-sh "KITTY_CONFIG_DIRECTORY=\\"$HOME/.config/nocturne/kitty\\" exec kitty"',
         "draw-border-with-background false",
+        "background-effect",
+        "blur true",
     ],
     "stow/starship/.config/nocturne/starship/starship.toml": [
         "palette = \"nocturne\"",
@@ -62,29 +51,19 @@ RETIRED_TEXT = {
 
 
 def _validate_btop(errors: list[str]) -> None:
-    btop = (ROOT / "stow/btop/.config/nocturne/btop/btop.conf").read_text(encoding="utf-8")
+    relative = "stow/btop/.config/nocturne/btop/btop.conf"
+    btop = (ROOT / relative).read_text(encoding="utf-8")
     for line in btop.splitlines():
         if line and not line.startswith("#") and not re.fullmatch(r"[a-z_]+ = .+", line):
             errors.append(f"btop config: malformed line {line!r}")
-    if 'color_theme = "nocturne"' not in btop:
-        errors.append("btop config: color_theme must be nocturne")
-    theme = (ROOT / "stow/btop/.config/nocturne/btop/themes/nocturne.theme").read_text(encoding="utf-8")
-    theme_keys = []
-    for line in theme.splitlines():
-        if not line or line.startswith("#"):
-            continue
-        match = re.fullmatch(r'theme\[([a-z_]+)\]="#([0-9A-Fa-f]{6})"', line)
-        if not match:
-            errors.append(f"btop theme: malformed line {line!r}")
-        else:
-            theme_keys.append(match.group(1))
-    required = (
-        "main_bg", "main_fg", "title", "hi_fg", "selected_bg", "selected_fg",
-        "cpu_start", "cpu_mid", "cpu_end", "proc_pause_bg",
-    )
-    for key in required:
-        if key not in theme_keys:
-            errors.append(f"btop theme: missing key {key}")
+    for needle in (
+        'color_theme = "nocturne"',
+        "theme_background = false",
+        'shown_boxes = "cpu mem net proc gpu0"',
+        "save_config_on_exit = false",
+    ):
+        if needle not in btop:
+            errors.append(f"btop config: missing {needle!r}")
 
 
 def validate_text_configs(errors: list[str]) -> None:

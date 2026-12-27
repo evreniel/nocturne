@@ -12,7 +12,7 @@ from theme_generated_checks import validate_generated_files
 from theme_palette_checks import validate_palette
 from theme_token_checks import PROFILES, ROOT, VARIANTS, load_tokens, required_tokens
 
-CORE_COMPONENTS = ("niri", "noctalia", "kitty", "fish", "starship", "fastfetch")
+CORE_COMPONENTS = ("niri", "noctalia", "kitty", "fish", "starship", "fastfetch", "btop")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WINDOWS_HOME_RE = re.compile(r"C:\\+Users\\+")
 FORBIDDEN = (

@@ -17,12 +17,13 @@ or an existing desktop.
 2. **Dotfiles**: removes historical Nocturne layout symlinks and legacy v0.1.0
    shell blocks, scans the isolated config targets and integration paths for
    conflicts, backs up anything in the way, copies the `niri`, `noctalia`,
-   `kitty`, `fish`, `starship`, and `fastfetch` config components as regular
-   files, and validates the Niri and Noctalia configs when those tools are
-   present. A copy or validation failure restores the previous state. Setup
-   also installs application wrappers for Noctalia, Kitty, Starship, and
-   Fastfetch, the Niri systemd drop-in, the UWSM Niri environment file, the
-   `nocturne` CLI wrapper, the Fish completion, and the Fish conf.d loader.
+   `kitty`, `fish`, `starship`, `fastfetch`, and `btop` config components as
+   regular files, and validates the Niri and Noctalia configs when those tools
+   are present. A copy or validation failure restores the previous state.
+   Setup also installs application wrappers for Noctalia, Kitty, Starship,
+   Fastfetch, btop, and htop, the Niri systemd drop-in, the UWSM Niri
+   environment file, the `nocturne` CLI wrapper, the Fish completion, and the
+   Fish conf.d loader.
 3. **Theme, wallpaper, login manager, and login shell**: writes six generated
    theme files under `~/.local/state/nocturne/theme/` for the saved profile and
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
@@ -126,15 +127,16 @@ Setup runs non-interactively:
    before conflict scanning. Existing files or symlinks at the isolated
    targets (`~/.config/nocturne/<component>/...`), integration paths
    (`~/.local/bin/noctalia`, `~/.local/bin/kitty`, `~/.local/bin/starship`,
-   `~/.local/bin/fastfetch`, `~/.config/fish/conf.d/nocturne.fish`, the Niri
-   drop-in, and the UWSM environment file), and parent paths along those
-   routes are copied to `~/.local/state/nocturne/backups/<timestamp>/` with a
-   `manifest.tsv`. Old symlinks pointing into the repository are backed up and
-   replaced with regular file copies. Native config locations such as
-   `~/.config/niri` are never touched.
-4. The six config components are copied as regular files under
+   `~/.local/bin/fastfetch`, `~/.local/bin/btop`, `~/.local/bin/htop`,
+   `~/.config/fish/conf.d/nocturne.fish`, the Niri drop-in, and the UWSM
+   environment file), and parent paths along those routes are copied to
+   `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`. Old
+   symlinks pointing into the repository are backed up and replaced with
+   regular file copies. Native config locations such as `~/.config/niri` are
+   never touched.
+4. The seven config components are copied as regular files under
    `~/.config/nocturne/<component>/`. Application wrappers for Noctalia,
-   Kitty, Starship, and Fastfetch are copied from
+   Kitty, Starship, Fastfetch, btop, and htop are copied from
    `data/integration/wrapper.sh`; Niri gets copies of
    `~/.config/systemd/user/niri.service.d/nocturne.conf` and
    `~/.config/uwsm/env-niri.d/nocturne`; Fish gets a copy at
@@ -147,8 +149,9 @@ Setup runs non-interactively:
    are available. If copying or validation fails, installed copies are
    removed and the backup snapshot is restored.
 5. Six theme files are generated under `~/.local/state/nocturne/theme/` and
-   written atomically with mode 644. They cover Niri, Kitty, Neovim, Vim, and
-   the GTK/Thunar CSS pair. Generated Niri colors are validated with
+   written atomically with mode 644. They cover Niri colors, Kitty colors, the
+   GTK/Thunar CSS pair, the btop theme (`nocturne.theme`), and the htop config
+   (`htoprc`). Generated Niri colors are validated with
    `niri validate` when Niri is installed. Setup always resets the theme state
    to default `nocturne-crimson` dark, overwriting any saved profile or mode,
    and applies it to a running Noctalia shell. The generated `gtk.css` and
@@ -208,13 +211,13 @@ Installed dotfile components:
 | `fish` | `~/.config/nocturne/fish/config.fish`; loader `~/.config/fish/conf.d/nocturne.fish`; adds `~/.local/bin` with `fish_add_path`; runs the Fastfetch greeting; setup sets the login shell to Fish |
 | `starship` | `~/.config/nocturne/starship/starship.toml`; wrapper `~/.local/bin/starship` exporting `STARSHIP_CONFIG` |
 | `fastfetch` | `~/.config/nocturne/fastfetch/config.jsonc` and `ellen-joe.ans`; wrapper `~/.local/bin/fastfetch` passing `--config ~/.config/nocturne/fastfetch/config.jsonc` |
+| `btop` | `~/.config/nocturne/btop/btop.conf`; wrapper `~/.local/bin/btop` passing `--config` and the generated theme directory; generated theme `~/.local/state/nocturne/theme/nocturne.theme` |
 
-Optional starter config trees for CLI tools and editors (`btop`, `zed`, `code`,
-`vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text`) remain in `stow/`
-for reference, but the installer does not copy them and their applications are
-not configured. The theme renderer still generates the six theme files,
-including Neovim and Vim colors, so those optional configs work if used
-manually.
+The `htop` package is required too; its wrapper `~/.local/bin/htop` sets
+`HTOPRC` to the generated `~/.local/state/nocturne/theme/htoprc` so htop
+uses the current Nocturne colors while retaining its layout fields. The `zed`
+config tree remains in `stow/` as an optional reference and is not copied by
+the installer.
 
 `data/wallpapers/Ellen.png` is the shipped default wallpaper asset. Setup
 copies it to `~/Pictures/Wallpapers/Ellen.png` on every run, replacing any
@@ -269,6 +272,7 @@ components:
 - `~/.config/nocturne/starship/starship.toml`
 - `~/.config/nocturne/fastfetch/config.jsonc`
 - `~/.config/nocturne/fastfetch/ellen-joe.ans`
+- `~/.config/nocturne/btop/btop.conf`
 
 Managed files are regular files, not symlinks into the repository, so deleting
 or moving the local checkout leaves the installed configs working.
@@ -277,8 +281,9 @@ files or app-generated state stay outside the repository. Native locations
 such as `~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
 `~/.config/fish/config.fish` are never modified. Generated theme files live
 outside `~/.config` under `~/.local/state/nocturne/theme/` and are regular
-generated files. They cover Niri, Kitty, Neovim, Vim, and the GTK/Thunar CSS
-pair, and are regenerated by `./install.sh theme set` or setup. The default
+generated files. They cover Niri colors, Kitty colors, GTK/Thunar CSS, the
+btop theme (`nocturne.theme`), and the htop config (`htoprc`), and are
+regenerated by `./install.sh theme set` or setup. The default
 wallpaper is copied to `~/Pictures/Wallpapers/Ellen.png` as a regular file.
 Installed file hashes are recorded in
 `~/.local/state/nocturne/managed-files.tsv`.
@@ -304,9 +309,10 @@ Each installed component points its application at the isolated tree through
   `data/integration/wrapper.sh`. The wrapper derives the real command from its
   own name, finds the real binary outside `~/.local/bin`, and applies the
   isolated config path. Kitty uses `KITTY_CONFIG_DIRECTORY`, Noctalia receives
-  `NOCTALIA_CONFIG_HOME`, Starship receives `STARSHIP_CONFIG`, and Fastfetch
-  receives `--config ~/.config/nocturne/fastfetch/config.jsonc`. The wrapper
-  still supports other application names for manual use with optional trees.
+  `NOCTALIA_CONFIG_HOME`, Starship receives `STARSHIP_CONFIG`, Fastfetch
+  receives `--config ~/.config/nocturne/fastfetch/config.jsonc`, btop receives
+  its config and generated theme directory, and htop receives the generated
+  `HTOPRC`.
 - **Noctalia** reads its config and palettes from
   `~/.config/nocturne/noctalia/`.
 - **Kitty** includes the generated colors from
@@ -321,10 +327,15 @@ Each installed component points its application at the isolated tree through
 - **Fastfetch** is required and runs automatically from the Fish greeting with
   `--key-padding-left 5`. Its config defines the colored ANSI ASCII Ellen Joe
   portrait (`ellen-joe.ans`) and the bordered Nocturne Crimson info card.
+- **btop** uses the generated `nocturne.theme` with transparent background
+  (`theme_background = false`) and keeps the GPU box enabled.
+- **htop** uses generated colors from `~/.local/state/nocturne/theme/htoprc`
+  while preserving non-color layout fields across theme changes.
 
 Setup also copies:
 
 - `~/.local/bin/nocturne` from the repository CLI wrapper
+- `~/.local/bin/htop` from the wrapper integration
 - `~/.local/share/fish/completions/nocturne.fish`
 
 Setup does not write shell PATH blocks or source blocks. Fish configures
@@ -612,7 +623,6 @@ shellcheck -x install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/
 for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
   fish -n "$file"
 done
-luac -p stow/neovim/.config/nocturne/neovim/init.lua
 python3 tests/theme_assets_test.py
 bash tests/installer_test.sh
 ```
@@ -623,7 +633,8 @@ packages, stale and folded symlinks, current-layout repository symlink
 migration to regular copies, backups, rollback, uninstall ownership for
 modified files, restore ownership, dry-run, non-Arch fallback, doctor reports,
 fixed package and component lists, removed CLI flags, Fastfetch config and
-automatic Fish greeting, legacy layout migration, legacy shell block cleanup,
+automatic Fish greeting, btop and htop wrappers, htop layout preservation
+across theme changes, legacy layout migration, legacy shell block cleanup,
 integration wrappers and drop-ins, native config preservation, default login
 shell setup and restore, AUR helper auto-detection and bootstrap,
 retention-only install profiles, backup rotation, theme switching, preview,
@@ -635,9 +646,9 @@ rollback, and uninstall.
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
 palette wiring, the UWSM integration link, and renders all six generated
-theme files for every profile and variant in a temporary HOME. When local
-tools are present it also runs `niri validate`, Kitty config parsing,
-`luac -p`, and headless Neovim and Vim loads against the generated files. CI
+theme files for every profile and variant in a temporary HOME. It validates
+the btop theme map and htop color map against the active tokens. When local
+tools are present it also runs `niri validate` and Kitty config parsing. CI
 additionally runs `starship print-config`, `fastfetch --format json`, btop
 config key checks, shell and Fish syntax checks, and a generated theme pass
 after `./install.sh theme set`.
@@ -657,11 +668,12 @@ after `./install.sh theme set`.
   the driver for your GPU (`mesa` covers Intel and AMD).
 - **`XDG_CONFIG_HOME` warning**: unset it so Niri and Noctalia use
   `~/.config`, or apply the configs manually.
-- **A terminal or editor still uses default colors**: run
+- **A terminal, btop, or htop still uses default colors**: run
   `./install.sh theme set <profile> <mode>` to generate all six files, check
-  `./install.sh theme` for their paths, and confirm the shipped include or
-  load line is present. Optional editor config trees are not copied by the
-  installer.
+  `./install.sh theme` for their paths, and confirm the wrapper uses the
+  generated files. `htop` keeps its layout fields when theme colors change; if
+  colors do not update, check that `HTOPRC` points to
+  `~/.local/state/nocturne/theme/htoprc`.
 - **Login shell is still Bash**: setup warns when `chsh` is missing or the
   non-interactive privilege call fails. Check `getent passwd "$USER"` and run
   `chsh -s "$(command -v fish)" "$USER"` (with sudo or doas when needed), then

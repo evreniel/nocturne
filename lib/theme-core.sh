@@ -13,10 +13,10 @@ THEME_STATE_DIR="$HOME/.local/state/nocturne/theme"
 THEME_STATE_FILE="$THEME_STATE_DIR/state"
 THEME_NIRI_FILE="$THEME_STATE_DIR/niri-colors.kdl"
 THEME_KITTY_FILE="$THEME_STATE_DIR/kitty-colors.conf"
-THEME_NVIM_FILE="$THEME_STATE_DIR/nvim.lua"
-THEME_VIM_FILE="$THEME_STATE_DIR/vim.vim"
 THEME_GTK_FILE="$THEME_STATE_DIR/gtk.css"
 THEME_THUNAR_FILE="$THEME_STATE_DIR/thunar.css"
+THEME_BTOP_FILE="$THEME_STATE_DIR/nocturne.theme"
+THEME_HTOP_FILE="$THEME_STATE_DIR/htoprc"
 
 THEME_PROFILES=(nocturne-crimson nocturne-monochrome)
 THEME_MODES=(dark light auto)

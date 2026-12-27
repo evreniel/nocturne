@@ -6,7 +6,7 @@ if [[ -n ${NOCTURNE_MANAGED_LOADED:-} ]]; then
 fi
 NOCTURNE_MANAGED_LOADED=1
 
-DOTFILES_PACKAGES=(niri noctalia kitty fish starship fastfetch)
+DOTFILES_PACKAGES=(niri noctalia kitty fish starship fastfetch btop)
 MANAGED_RELS=()
 MANAGED_SOURCES=()
 EXTRA_MANAGED_RELS=()
@@ -34,6 +34,7 @@ append_extra_managed_paths() {
     local pair rel source
     for pair in \
         ".local/bin/nocturne:$NOCTURNE_ROOT/cli/bin/nocturne" \
+        ".local/bin/htop:$NOCTURNE_ROOT/data/integration/wrapper.sh" \
         ".local/share/fish/completions/nocturne.fish:$NOCTURNE_ROOT/cli/completions/nocturne.fish"; do
         rel=${pair%%:*}
         source=${pair#*:}
