@@ -9,3 +9,6 @@ source = "custom"
 custom_palette = "NocturneCrimson"
 terminal_colors = "palette"
 sync_color_scheme = true
+
+[wallpaper.default]
+path = "~/Pictures/Wallpapers/Ellen.png"

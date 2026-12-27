@@ -1,4 +1,5 @@
 niri	.config/systemd/user/niri.service.d/nocturne.conf	data/integration/niri.service.conf
+niri	.config/uwsm/env-niri.d/nocturne	data/integration/uwsm-niri-env.sh
 noctalia	.local/bin/noctalia	data/integration/wrapper.sh
 alacritty	.local/bin/alacritty	data/integration/wrapper.sh
 kitty	.local/bin/kitty	data/integration/wrapper.sh

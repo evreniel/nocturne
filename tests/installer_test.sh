@@ -19,6 +19,7 @@ mkdir -p "$SANDBOX_BIN"
 BLOCKED_COMMANDS=(
     pacman sudo doas stow niri noctalia alacritty swaylock uwsm
     xwayland-satellite playerctl wpctl pipewire pipewire-pulse systemctl fc-list
+    sddm thunar
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     starship btop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
@@ -88,6 +89,8 @@ command_for_package() {
         noctalia) printf 'noctalia\n' ;;
         stow) printf 'stow\n' ;;
         uwsm) printf 'uwsm\n' ;;
+        sddm) printf 'sddm\n' ;;
+        thunar) printf 'thunar\n' ;;
         alacritty) printf 'alacritty\n' ;;
         swaylock) printf 'swaylock\n' ;;
         xwayland-satellite) printf 'xwayland-satellite\n' ;;
@@ -171,6 +174,10 @@ EOF
     cat >"$T_STUB/systemctl" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/systemctl.log"
+if [[ ${TEST_SYSTEMCTL_FAIL:-0} == 1 && " $* " == *" enable sddm.service "* ]]; then
+    printf 'simulated systemctl failure\n' >&2
+    exit 1
+fi
 exit 0
 EOF
     chmod +x "$T_STUB/systemctl"
@@ -197,6 +204,8 @@ install_for_package() {
         noctalia) cmd=noctalia ;;
         stow) cmd=stow ;;
         uwsm) cmd=uwsm ;;
+        sddm) cmd=sddm ;;
+        thunar) cmd=thunar ;;
         alacritty) cmd=alacritty ;;
         swaylock) cmd=swaylock ;;
         xwayland-satellite) cmd=xwayland-satellite ;;
@@ -382,7 +391,7 @@ EOF
     chmod +x "$T_TEMPLATES/stow"
 
     local name
-    for name in uwsm alacritty swaylock xwayland-satellite pipewire pipewire-pulse \
+    for name in uwsm sddm thunar alacritty swaylock xwayland-satellite pipewire pipewire-pulse \
         wpctl playerctl kitty ghostty foot wezterm zsh fish starship btop fastfetch \
         zeditor code codium nvim vim hx emacs subl; do
         write_template "$name" '#!/usr/bin/env bash
@@ -408,8 +417,11 @@ run_installer() {
         "TEST_NOCTALIA_RESOLVED=${TEST_NOCTALIA_RESOLVED:-dark}"
         "TEST_GIT_PULL_FAIL=${TEST_GIT_PULL_FAIL:-0}"
         "TEST_GIT_DIRTY=${TEST_GIT_DIRTY:-0}"
+        "TEST_SYSTEMCTL_FAIL=${TEST_SYSTEMCTL_FAIL:-0}"
         "SHELL=${TEST_SHELL:-}"
         "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
+        "NOCTURNE_SDDM_THEME_DIR=$T_HOME/.test-sddm/themes/nocturne"
+        "NOCTURNE_SDDM_CONFIG_DIR=$T_HOME/.test-sddm/sddm.conf.d"
         "LC_ALL=C"
     )
     if [[ ${TEST_KEEP_COLOR:-0} == 1 ]]; then
@@ -472,6 +484,10 @@ test_fresh_minimal_arch() {
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
     assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
     assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
+    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" "export NIRI_CONFIG=\"\${HOME}/.config/nocturne/niri/config.kdl\""
+    assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" '@import "thunar.css";'
+    assert_contains "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" '@define-color accent_color #EA5367;'
     assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_absent "$T_HOME/.local/bin/kitty"
@@ -488,13 +504,70 @@ test_fresh_minimal_arch() {
     assert_link_to "$T_HOME/.config/nocturne/noctalia/palettes/NocturneCrimson.json" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/palettes/NocturneCrimson.json"
 }
 
+test_default_wallpaper_install_and_sync() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/Pictures/Wallpapers" "$T_HOME/.local/state/noctalia"
+    printf 'old wallpaper\n' >"$T_HOME/Pictures/Wallpapers/Ellen.png"
+    cat >"$T_HOME/.local/state/noctalia/settings.toml" <<'EOF'
+config_version = 20
+
+[theme]
+mode = "dark"
+
+[wallpaper.default]
+path = "/tmp/old.png"
+
+[wallpaper.last]
+path = "/tmp/old.png"
+
+[wallpaper.monitors.eDP-1]
+path = "/tmp/old.png"
+enabled = true
+
+[other]
+path = "/tmp/keep.png"
+EOF
+
+    TEST_NOCTALIA_RUNNING=1 run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    assert_file "$T_HOME/Pictures/Wallpapers/Ellen.png"
+    cmp -s "$T_HOME/Pictures/Wallpapers/Ellen.png" "$REPO_ROOT/data/wallpapers/Ellen.png" ||
+        fail "installed wallpaper should match the shipped asset"
+    assert_eq "$(stat -c %a "$T_HOME/Pictures/Wallpapers/Ellen.png")" 644 "wallpaper mode"
+    assert_contains "$LAST_OUT" "Default wallpaper installed: $T_HOME/Pictures/Wallpapers/Ellen.png"
+    assert_contains "$(cat "$T_HOME/.config/nocturne/noctalia/config.toml")" 'path = "~/Pictures/Wallpapers/Ellen.png"'
+    assert_contains "$(cat "$T_PACMAN/noctalia.log")" "wallpaper-set $T_HOME/Pictures/Wallpapers/Ellen.png"
+
+    local settings
+    settings=$(cat "$T_HOME/.local/state/noctalia/settings.toml")
+    [[ $settings != *"/tmp/old.png"* ]] || fail "saved wallpaper overrides should be cleared"
+    assert_contains "$settings" 'mode = "dark"'
+    assert_contains "$settings" 'enabled = true'
+    assert_contains "$settings" 'path = "/tmp/keep.png"'
+
+    cat >"$T_HOME/.local/state/noctalia/settings.toml" <<'EOF'
+[wallpaper.default]
+path = "/tmp/offline.png"
+
+[shell]
+show_on_start = true
+EOF
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "offline setup exit code"
+    assert_contains "$LAST_OUT" "default wallpaper applies on the next start"
+    settings=$(cat "$T_HOME/.local/state/noctalia/settings.toml")
+    [[ $settings != *"/tmp/offline.png"* ]] || fail "offline setup should clear saved wallpaper overrides"
+    assert_contains "$settings" "show_on_start = true"
+}
+
 test_all_installed_skips_pacman() {
     export TEST_FONTS=1
     preinstall_all
     run_installer
     assert_eq "$LAST_RC" 0 "setup exit code"
     assert_no_install_call
-    assert_absent "$T_PACMAN/sudo.log"
+    assert_contains "$(cat "$T_PACMAN/sudo.log")" "systemctl enable sddm.service"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
     assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
@@ -671,6 +744,8 @@ test_dry_run_makes_no_changes() {
     assert_absent "$T_PACMAN/sudo.log"
     assert_absent "$T_HOME/.config"
     assert_absent "$T_HOME/.local/state/nocturne/theme"
+    assert_absent "$T_HOME/Pictures"
+    assert_contains "$LAST_OUT" "[dry-run] install default wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.png"
     [[ ! -e $T_STUB/niri ]] || fail "dry-run should not install package commands"
     [[ ! -e $T_STUB/stow ]] || fail "dry-run should not install stow"
 }
@@ -762,7 +837,7 @@ test_theme_set_syncs_noctalia() {
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme" file
     for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
-        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim; do
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim gtk.css thunar.css; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
@@ -794,11 +869,14 @@ test_theme_set_syncs_noctalia() {
     : >"$T_PACMAN/noctalia.log"
     TEST_NOCTALIA_RUNNING=1 run_installer
     assert_eq "$LAST_RC" 0 "second setup exit code"
-    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "state preserved after setup rerun"
+    assert_contains "$LAST_OUT" "Resetting theme to default nocturne-crimson (dark)."
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=dark\nresolved=dark' "setup resets theme to default"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
     log=$(cat "$T_PACMAN/noctalia.log")
-    assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
-    assert_contains "$log" "theme-mode-set light"
-    assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneMonochrome, mode light."
+    assert_contains "$log" "color-scheme-set custom NocturneCrimson"
+    assert_contains "$log" "theme-mode-set dark"
+    assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneCrimson, mode dark."
 }
 
 test_theme_auto_mode() {
@@ -979,7 +1057,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 14 101 4"
+    assert_contains "$out" "counts 16 101 4"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1023,7 +1101,7 @@ test_fixed_core_components_and_theme() {
     local theme_dir="$T_HOME/.local/state/nocturne/theme"
     local file
     for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
-        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim; do
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim gtk.css thunar.css; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
@@ -1043,6 +1121,174 @@ test_fixed_core_components_and_theme() {
 
 
 
+
+test_gtk_thunar_sddm_and_uwsm_setup() {
+    export TEST_FONTS=1
+    preinstall_all
+    local sddm_theme="$T_HOME/.test-sddm/themes/nocturne"
+    local sddm_conf_dir="$T_HOME/.test-sddm/sddm.conf.d"
+    local sddm_conf="$sddm_conf_dir/99-nocturne.conf"
+    mkdir -p "$T_HOME/.config/gtk-3.0" "$T_HOME/.config/gtk-4.0" "$sddm_theme" "$sddm_conf_dir"
+    printf 'original gtk3
+' >"$T_HOME/.config/gtk-3.0/gtk.css"
+    printf 'original thunar3
+' >"$T_HOME/.config/gtk-3.0/thunar.css"
+    printf 'original gtk4
+' >"$T_HOME/.config/gtk-4.0/gtk.css"
+    printf 'original thunar4
+' >"$T_HOME/.config/gtk-4.0/thunar.css"
+    printf 'legacy sddm theme
+' >"$sddm_theme/legacy.txt"
+    printf '[Theme]\nCurrent=legacy\n' >"$sddm_conf"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+
+    local rel
+    for rel in gtk-3.0/gtk.css gtk-3.0/thunar.css gtk-4.0/gtk.css gtk-4.0/thunar.css; do
+        assert_file "$T_HOME/.config/$rel"
+        assert_eq "$(stat -c %a "$T_HOME/.config/$rel")" 644 "mode of $rel"
+        assert_contains "$(cat "$T_HOME/.config/$rel")" "Generated by Nocturne theme: nocturne-crimson (dark)."
+    done
+    assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" '@define-color accent_color #EA5367;'
+    assert_contains "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" '@import "thunar.css";'
+    assert_contains "$(cat "$T_HOME/.config/gtk-3.0/thunar.css")" '.thunar .frame.standard-view'
+    assert_contains "$(cat "$T_HOME/.config/gtk-4.0/thunar.css")" 'background-color: #0B0E13;'
+    assert_file "$T_HOME/.local/state/nocturne/gtk-backups/$(ls "$T_HOME/.local/state/nocturne/gtk-backups")/.config/gtk-3.0/gtk.css"
+
+    local file
+    for file in metadata.desktop Main.qml theme.conf Ellen.png .nocturne-theme; do
+        assert_file "$sddm_theme/$file"
+    done
+    assert_eq "$(stat -c %a "$sddm_theme/Main.qml")" 644 "SDDM Main.qml mode"
+    cmp -s "$sddm_theme/Ellen.png" "$REPO_ROOT/data/wallpapers/Ellen.png" ||
+        fail "SDDM theme should contain the shipped Ellen.png"
+    assert_contains "$(cat "$sddm_theme/metadata.desktop")" "Author=Evren"
+    assert_contains "$(cat "$sddm_conf")" "Current=nocturne"
+    assert_contains "$(cat "$T_PACMAN/systemctl.log")" "enable sddm.service"
+    assert_contains "$(cat "$T_PACMAN/sudo.log")" "systemctl enable sddm.service"
+
+    run_installer theme set nocturne-monochrome light
+    assert_eq "$LAST_RC" 0 "theme set exit code"
+    assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" "Generated by Nocturne theme: nocturne-monochrome (light)."
+    assert_contains "$(cat "$T_HOME/.config/gtk-4.0/thunar.css")" "Generated by Nocturne theme: nocturne-monochrome (light)."
+
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall exit code"
+    assert_absent "$T_HOME/.config/uwsm/env-niri.d/nocturne"
+    assert_eq "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" "original gtk3" "restored gtk3 css"
+    assert_eq "$(cat "$T_HOME/.config/gtk-3.0/thunar.css")" "original thunar3" "restored thunar3 css"
+    assert_eq "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" "original gtk4" "restored gtk4 css"
+    assert_eq "$(cat "$T_HOME/.config/gtk-4.0/thunar.css")" "original thunar4" "restored thunar4 css"
+    assert_file "$sddm_theme/legacy.txt"
+    assert_absent "$sddm_theme/Main.qml"
+    assert_eq "$(cat "$sddm_conf")" $'[Theme]\nCurrent=legacy' "restored SDDM config"
+    assert_absent "$T_HOME/.local/state/nocturne/gtk-theme.backup"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-system.backup"
+}
+
+test_gtk_and_sddm_rollback_on_failure() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/gtk-3.0"
+    printf 'original gtk3\n' >"$T_HOME/.config/gtk-3.0/gtk.css"
+    printf 'not a directory\n' >"$T_HOME/.config/gtk-4.0"
+    run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "setup should fail when GTK theme installation fails"
+    assert_contains "$LAST_OUT" "previous files were restored"
+    assert_eq "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" "original gtk3" "gtk3 css restored after failure"
+    assert_absent "$T_HOME/.config/gtk-3.0/thunar.css"
+    assert_eq "$(cat "$T_HOME/.config/gtk-4.0")" "not a directory" "unrelated file preserved"
+    assert_absent "$T_HOME/.local/state/nocturne/gtk-backups"
+    local leftovers
+    leftovers=$(find "$T_HOME/.local/state/nocturne" -maxdepth 1 -name '.gtk-*' | wc -l)
+    assert_eq "$leftovers" 0 "no GTK staging or rollback directories left behind"
+
+    rm -f "$T_HOME/.config/gtk-4.0"
+    rm -rf "$T_HOME/.config/gtk-3.0" "$T_HOME/.config/gtk-4.0"
+    local sddm_theme="$T_HOME/.test-sddm/themes/nocturne"
+    local sddm_conf_dir="$T_HOME/.test-sddm/sddm.conf.d"
+    local sddm_conf="$sddm_conf_dir/99-nocturne.conf"
+    mkdir -p "$sddm_theme" "$sddm_conf_dir"
+    printf 'legacy sddm theme\n' >"$sddm_theme/legacy.txt"
+    printf '[Theme]\nCurrent=legacy\n' >"$sddm_conf"
+    TEST_SYSTEMCTL_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "setup should fail when systemctl enable sddm fails"
+    assert_contains "$LAST_OUT" "Rolling back."
+    assert_file "$sddm_theme/legacy.txt"
+    assert_absent "$sddm_theme/Main.qml"
+    assert_eq "$(cat "$sddm_conf")" $'[Theme]\nCurrent=legacy' "SDDM config restored after failure"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-system.backup"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-backups"
+    leftovers=$(find "$T_HOME/.local/state/nocturne" -maxdepth 1 -name '.sddm.*' | wc -l)
+    assert_eq "$leftovers" 0 "no SDDM rollback directories left behind"
+}
+
+test_theme_backup_refresh_and_preserve_user_state() {
+    export TEST_FONTS=1
+    preinstall_all
+    local gtk3="$T_HOME/.config/gtk-3.0/gtk.css"
+    local gtk4="$T_HOME/.config/gtk-4.0/gtk.css"
+    local sddm_theme="$T_HOME/.test-sddm/themes/nocturne"
+    local sddm_conf_dir="$T_HOME/.test-sddm/sddm.conf.d"
+    local sddm_conf="$sddm_conf_dir/99-nocturne.conf"
+
+    mkdir -p "${gtk3%/*}" "${gtk4%/*}" "$sddm_theme" "$sddm_conf_dir"
+    printf 'original gtk3\n' >"$gtk3"
+    printf 'original gtk4\n' >"$gtk4"
+    printf 'legacy theme v1\n' >"$sddm_theme/legacy.txt"
+    printf '[Theme]\nCurrent=legacy-v1\n' >"$sddm_conf"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "first setup exit code"
+
+    printf 'user gtk3 v2\n' >"$gtk3"
+    rm -rf "$sddm_theme"
+    mkdir -p "$sddm_theme"
+    printf 'custom theme v2\n' >"$sddm_theme/custom.txt"
+    printf '[Theme]\nCurrent=custom-v2\n' >"$sddm_conf"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "second setup exit code"
+    local gtk_snap sddm_snap
+    gtk_snap=$(find "$T_HOME/.local/state/nocturne/gtk-backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    sddm_snap=$(find "$T_HOME/.local/state/nocturne/sddm-backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    assert_eq "$(cat "$gtk_snap/.config/gtk-3.0/gtk.css")" "user gtk3 v2" "GTK backup refreshed"
+    assert_eq "$(cat "$sddm_snap/theme/custom.txt")" "custom theme v2" "SDDM theme backup refreshed"
+    assert_eq "$(cat "$sddm_snap/99-nocturne.conf")" $'[Theme]\nCurrent=custom-v2' "SDDM config backup refreshed"
+    assert_contains "$(cat "$gtk3")" "Generated by Nocturne theme:"
+    assert_file "$sddm_theme/.nocturne-theme"
+
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "first uninstall exit code"
+    assert_eq "$(cat "$gtk3")" "user gtk3 v2" "GTK restore uses latest backup"
+    assert_eq "$(cat "$gtk4")" "original gtk4" "GTK4 original restored"
+    assert_absent "$sddm_theme/.nocturne-theme"
+    assert_eq "$(cat "$sddm_theme/custom.txt")" "custom theme v2" "SDDM restore uses latest backup"
+    assert_eq "$(cat "$sddm_conf")" $'[Theme]\nCurrent=custom-v2' "SDDM config restore uses latest backup"
+    assert_absent "$T_HOME/.local/state/nocturne/gtk-backups"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-backups"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "third setup exit code"
+    printf 'user gtk3 v3\n' >"$gtk3"
+    rm -rf "$sddm_theme"
+    mkdir -p "$sddm_theme"
+    printf 'custom theme v3\n' >"$sddm_theme/custom.txt"
+    printf '[Theme]\nCurrent=custom-v3\n' >"$sddm_conf"
+
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "second uninstall exit code"
+    assert_eq "$(cat "$gtk3")" "user gtk3 v3" "uninstall preserves current GTK files"
+    assert_eq "$(cat "$gtk4")" "original gtk4" "uninstall restores only missing GTK files"
+    assert_eq "$(cat "$sddm_theme/custom.txt")" "custom theme v3" "uninstall preserves current SDDM theme"
+    assert_eq "$(cat "$sddm_conf")" $'[Theme]\nCurrent=custom-v3' "uninstall preserves current SDDM config"
+    assert_absent "$T_HOME/.local/state/nocturne/gtk-backups"
+    assert_absent "$T_HOME/.local/state/nocturne/gtk-theme.backup"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-backups"
+    assert_absent "$T_HOME/.local/state/nocturne/sddm-system.backup"
+}
 
 test_aur_default_paru_bootstrap_dry_run() {
     export TEST_FONTS=1
@@ -2085,6 +2331,7 @@ test_update_rejects_dirty_tree() {
 
 
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
+run_test "default wallpaper install, overwrite, and Noctalia sync" test_default_wallpaper_install_and_sync
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
 run_test "stale symlink and folded directory symlink" test_stale_and_folded_symlinks
@@ -2099,7 +2346,7 @@ run_test "non-Arch fallback fails without core commands" test_non_arch_missing_c
 run_test "skip-packages installs dotfiles only" test_skip_packages_installs_dotfiles
 run_test "skip-packages requires stow" test_skip_packages_requires_stow
 run_test "doctor is read-only" test_doctor_is_read_only
-run_test "theme set syncs Noctalia and preserves state" test_theme_set_syncs_noctalia
+run_test "theme set syncs Noctalia and setup resets state" test_theme_set_syncs_noctalia
 run_test "theme auto mode uses Noctalia and local fallback" test_theme_auto_mode
 run_test "theme preview, list, help, and validation" test_theme_preview_list_help
 run_test "theme argument errors" test_theme_argument_errors
@@ -2107,6 +2354,9 @@ run_test "theme rollback and invalid state" test_theme_rollback_and_invalid_stat
 run_test "theme dry-run and Noctalia failure" test_theme_dry_run_and_set_failure
 run_test "fixed packages and removed CLI" test_fixed_package_list
 run_test "fixed core components and theme files" test_fixed_core_components_and_theme
+run_test "GTK/Thunar, SDDM, and UWSM setup and uninstall" test_gtk_thunar_sddm_and_uwsm_setup
+run_test "GTK and SDDM rollback on failure" test_gtk_and_sddm_rollback_on_failure
+run_test "theme backup refresh and user state preservation" test_theme_backup_refresh_and_preserve_user_state
 run_test "integration wrappers and conflict backups" test_integration_wrappers_and_conflicts
 run_test "AUR default paru bootstrap dry-run" test_aur_default_paru_bootstrap_dry_run
 run_test "AUR uses installed yay" test_aur_uses_installed_yay

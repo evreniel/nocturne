@@ -7,7 +7,7 @@ fi
 NOCTURNE_PACKAGES_LOADED=1
 
 CORE_PACKAGES=(
-    niri noctalia stow uwsm alacritty swaylock xwayland-satellite
+    niri noctalia stow uwsm sddm thunar alacritty swaylock xwayland-satellite
     xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk
     pipewire pipewire-pulse wireplumber playerctl
 )

@@ -15,9 +15,9 @@ Optional component configs ship in their own Stow trees under
 `emacs`, `sublime-text`). Selected applications reach those trees through
 wrappers in `~/.local/bin`; bash and zsh use managed source blocks in their
 native rc files, and fish uses `~/.config/fish/conf.d/nocturne.fish`.
-Generated color files cover Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm,
-Neovim, and Vim. Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium use
-static Nocturne Crimson dark theme files or color customizations.
+Generated theme files cover Niri, Alacritty, Kitty, Ghostty, Foot, WezTerm,
+Neovim, Vim, and GTK/Thunar CSS. Zed, Helix, Emacs, Sublime Text, VS Code, and
+VSCodium use static Nocturne Crimson dark theme files or color customizations.
 
 ## Profiles
 
@@ -78,9 +78,13 @@ Run the theme command from the repository checkout:
 - `theme mode <dark|light|auto>`: change the mode of the current profile.
 - `theme help`: print usage.
 
-Theme switching never edits the repository files. It writes generated files
-under `~/.local/state/nocturne/theme/` and updates the running Noctalia shell
-over IPC when it is reachable.
+Theme switching never edits the repository files. It writes ten generated
+theme files under `~/.local/state/nocturne/theme/`, installs the GTK and
+Thunar CSS from the generated pair into `~/.config/gtk-3.0` and
+`~/.config/gtk-4.0`, and updates the running Noctalia shell over IPC when it
+is reachable. Setup resets the theme to `nocturne-crimson` dark on every run;
+`theme set` and `theme mode` apply the selected profile and mode without
+resetting it.
 
 ## How the theme is wired
 
@@ -97,15 +101,25 @@ over IPC when it is reachable.
 | `~/.local/state/nocturne/theme/wezterm-colors.lua` | Generated WezTerm colors table |
 | `~/.local/state/nocturne/theme/nvim.lua` | Generated Neovim highlights |
 | `~/.local/state/nocturne/theme/vim.vim` | Generated Vim highlights |
+| `~/.local/state/nocturne/theme/gtk.css` | Generated GTK 3 and GTK 4 base palette |
+| `~/.local/state/nocturne/theme/thunar.css` | Generated Thunar window, sidebar, path bar, and status CSS |
+| `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css` | Installed GTK 3 and Thunar CSS |
+| `~/.config/gtk-4.0/gtk.css`, `~/.config/gtk-4.0/thunar.css` | Installed GTK 4 and Thunar CSS |
+| `/usr/share/sddm/themes/nocturne/` | Static Nocturne Crimson SDDM login theme and `Ellen.png` |
+| `/etc/sddm.conf.d/99-nocturne.conf` | Managed SDDM theme selection (`Current=nocturne`) |
 
 - **Noctalia**: `config.toml` sets `[theme] source = "custom"` and
   `custom_palette = "NocturneCrimson"`. Both `NocturneCrimson.json` and
   `NocturneMonochrome.json` contain dark and light variants with full terminal
   colors.
-- **Niri**: the `niri` wrapper and user service drop-in read
-  `~/.config/nocturne/niri/config.kdl`. It keeps fallback colors matching
-  Nocturne Crimson dark and ends with an optional include of the generated
-  colors:
+- **Niri**: the `niri` wrapper, user service drop-in, and UWSM environment
+  file `~/.config/uwsm/env-niri.d/nocturne` read
+  `~/.config/nocturne/niri/config.kdl`. The drop-in sets
+  `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` for `niri.service`; the
+  UWSM file exports `NIRI_CONFIG="${HOME}/.config/nocturne/niri/config.kdl"`
+  for UWSM Niri session units. The config keeps fallback colors
+  matching Nocturne Crimson dark and ends with an optional include of the
+  generated colors:
 
   ```kdl
   include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"
@@ -138,7 +152,65 @@ over IPC when it is reachable.
 Generated files are rendered into a temporary directory, validated with
 `niri validate` when Niri is installed, written with mode 644, and then moved
 into place atomically. A failed validation keeps the previous state and colors
-untouched.
+untouched. After the state files are written, the generated `gtk.css` and
+`thunar.css` are copied atomically to both GTK config directories. Existing
+non-Nocturne CSS files are backed up once under
+`~/.local/state/nocturne/gtk-backups/`; `uninstall` removes the generated CSS
+and restores the backed-up files. If GTK installation fails, previous CSS
+files are restored and `theme set` fails without applying the new palette to
+Noctalia.
+
+## GTK and Thunar
+
+The `gtk.css` files define the Nocturne palette with `@define-color` entries
+for accent, window, header bar, popover, view, card, and sidebar colors, then
+import `thunar.css`. The `thunar.css` files style the Thunar background,
+sidebar, standard view frame, rubberband selection, tabs, location and path
+buttons, entries, buttons, and status bar with the active profile and mode.
+Both GTK 3 and GTK 4 receive the same generated pair. Thunar is a mandatory
+package, so the theme is always installed by setup and refreshed by every theme
+change. Existing CSS files are backed up before replacement rather than
+overwritten without recovery.
+
+## Default wallpaper
+
+The shipped Nocturne wallpaper is `data/wallpapers/Ellen.png`. Setup copies it
+to `~/Pictures/Wallpapers/Ellen.png` with mode 644 on every run, replacing any
+existing file, and Noctalia declares that path under `[wallpaper.default]` in
+its shipped `config.toml`. Setup clears saved `path` values for
+`[wallpaper.default]`, `[wallpaper.last]`, and per-monitor wallpaper tables
+from `~/.local/state/noctalia/settings.toml`, then applies the wallpaper to a
+running Noctalia shell with `noctalia msg wallpaper-set`. Other Noctalia
+settings in `settings.toml` are left untouched.
+
+The installed wallpaper is a plain file copy, not a Stow symlink. To keep a
+different wallpaper across reinstallations, use a separate filename or pick
+it in Noctalia Settings after setup; the next setup run resets the active
+wallpaper to `~/Pictures/Wallpapers/Ellen.png` again. The same image is
+copied into `/usr/share/sddm/themes/nocturne/Ellen.png` for the login theme.
+
+## SDDM login theme
+
+`data/sddm/nocturne/` contains an original static Qt 6 SDDM theme with
+`metadata.desktop`, `Main.qml`, and `theme.conf`. Metadata uses
+`Author=Evren`, `Name=Nocturne`, `License=MIT`, `MainScript=Main.qml`, and
+`Theme-API=2.0`. `Main.qml` uses Nocturne Crimson dark colors throughout,
+with the clock and date above the login form on the left, leading user and
+key icons in the pill fields, a pill Login button, four circular power
+controls, and session and keyboard labels near the bottom. On the right, the
+framed `Ellen.png` portrait sits over a nested perspective square grid drawn
+with QML Canvas. There are no animations and no copied assets or credits from
+external SDDM themes.
+
+Setup installs the theme to `/usr/share/sddm/themes/nocturne` alongside
+`Ellen.png`, writes `/etc/sddm.conf.d/99-nocturne.conf` with
+`# Managed by Nocturne.` and `[Theme] Current=nocturne`, and runs
+`sudo systemctl enable sddm.service`. Existing theme or config files are
+backed up under `~/.local/state/nocturne/sddm-backups/` before replacement.
+The install stages copies of the previous files and rolls them back if any
+install or `systemctl enable` step fails. `uninstall` removes the managed
+theme and config and restores the backup when one exists. SDDM does not follow
+`theme set`; the login theme stays on Nocturne Crimson dark.
 
 ## Terminals, shells, and CLI tools
 
@@ -238,12 +310,14 @@ the active profile, mode, and resolved variant.
 - Noctalia follows its own schedule after that. The generated theme files keep
   the last resolved variant, so rerun `./install.sh theme mode auto` after the
   schedule flips to refresh them.
-- `./install.sh` and `./install.sh --skip-packages` regenerate the saved theme
-  files and sync a running Noctalia without replacing a saved profile or mode.
-  Wrappers, shell source blocks, and the fish entry are reapplied as part of
-  setup without touching native config locations.
-  An invalid state file is reported and replaced with the default
-  `nocturne-crimson` dark state.
+- `./install.sh` and `./install.sh --skip-packages` reset the theme state to
+  default `nocturne-crimson` dark on every run, overwriting any saved profile
+  or mode, then regenerate all ten theme files, reinstall GTK and Thunar CSS, refresh the SDDM theme, and sync a running Noctalia.
+  Setup also overwrites `~/Pictures/Wallpapers/Ellen.png` and resets the
+  Noctalia wallpaper to that file. Wrappers and the managed PATH block are
+  reapplied as part of setup without touching native config locations. Use
+  `./install.sh theme set` afterward to switch away from the default theme,
+  and pick a different wallpaper in Noctalia Settings if desired.
 
 Run theme changes inside the graphical session so Noctalia is reachable. If
 `noctalia msg` fails, the command still writes all generated theme files and
@@ -264,6 +338,9 @@ source = "custom"
 custom_palette = "NocturneCrimson"
 terminal_colors = "palette"
 sync_color_scheme = true
+
+[wallpaper.default]
+path = "~/Pictures/Wallpapers/Ellen.png"
 ```
 
 - `mode`: `dark`, `light`, or `auto` following the location schedule.
@@ -283,9 +360,11 @@ machine-local changes; Noctalia stores runtime overrides in
 changing the shipped default.
 
 For a wallpaper-derived palette, set `source = "wallpaper"` and pick a scheme
-with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue). Set
-the image in Noctalia Settings. The path stays on your machine and is never
-committed here.
+with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue).
+Pick a machine-local image in Noctalia Settings or replace the file at
+`~/Pictures/Wallpapers/Ellen.png`; setup overwrites that file and the active
+wallpaper selection on the next run. Only the shipped default asset is
+committed in the repository.
 
 ## Blur
 
@@ -293,7 +372,8 @@ The Niri config enables blur for windows and Noctalia surfaces. Tune it with
 the `blur` block in `stow/niri/.config/nocturne/niri/config.kdl`: `passes`,
 `offset`, `noise`, and `saturation`. Installed sessions read the config
 through the `niri.service` drop-in at
-`~/.config/systemd/user/niri.service.d/nocturne.conf`.
+`~/.config/systemd/user/niri.service.d/nocturne.conf` and, under UWSM,
+through `~/.config/uwsm/env-niri.d/nocturne`.
 
 ## Rounded corners
 
@@ -316,6 +396,7 @@ noctalia config validate ./stow/noctalia/.config/nocturne/noctalia/config.toml
 
 The theme asset test checks token completeness, six digit hex values, JSON and
 TOML syntax, palette and token parity, contrast ratios, static component
-config wiring, all eight generated theme files per profile and variant, and
+config wiring, all ten generated theme files per profile and variant, the
+SDDM theme metadata and palette wiring, the UWSM Niri environment link, and
 public repository formatting rules. It runs tool-based checks when `niri`,
 `foot`, `luac`, `nvim`, `fish`, `zsh`, and other config tools are installed.

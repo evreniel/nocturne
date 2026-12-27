@@ -84,6 +84,8 @@ uninstall_dotfiles() {
         remove_owned_links 1
         path_block_remove_all 1
         source_block_remove_all 1
+        gtk_theme_remove
+        sddm_remove
         return 0
     fi
 
@@ -98,5 +100,9 @@ uninstall_dotfiles() {
     fi
     path_block_remove_all 0 || die "Could not remove some shell PATH blocks."
     source_block_remove_all 0 || die "Could not remove some shell source blocks."
+    gtk_theme_remove
+    if ! sddm_remove; then
+        warn "Could not fully remove the Nocturne SDDM theme or restore its backup."
+    fi
     info "User files and backups in $BACKUP_ROOT were left untouched."
 }

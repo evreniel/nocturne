@@ -44,20 +44,24 @@ Nocturne has four layers:
 - **Noctalia** renders the shell layer: bar, launcher, control center,
   notifications, lock screen, wallpaper, and OSD.
 - **The theme system** keeps Noctalia, the Niri focus ring, and generated
-  terminal and editor theme files in sync from one set of color tokens, with
-  dark, light, and auto modes. The generated set covers Niri, Alacritty,
-  Kitty, Ghostty, Foot, WezTerm, Neovim, and Vim.
+  terminal, editor, and GTK/Thunar theme files in sync from one set of color
+  tokens, with dark, light, and auto modes. The generated set covers Niri,
+  Alacritty, Kitty, Ghostty, Foot, WezTerm, Neovim, Vim, and GTK/Thunar CSS.
 - **The installer** checks a fixed package set, installs what is missing,
   backs up conflicting files, links the core managed config trees with GNU
-  Stow, and installs command wrappers, the Niri systemd drop-in, the
-  `nocturne` CLI wrapper, shell completions, and a managed PATH block.
+  Stow, installs command wrappers, the Niri systemd drop-in and UWSM
+  environment file, the `nocturne` CLI wrapper, shell completions, and a
+  managed PATH block, installs the default wallpaper to
+  `~/Pictures/Wallpapers/Ellen.png`, applies the GTK and Thunar CSS, and
+  installs and enables the Nocturne SDDM login theme.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
 different name, such as `noctalia-git` providing `noctalia`, is left alone.
-When packages are already present, no pacman install transaction is started and
-sudo is not invoked. Setup is non-interactive and always installs the same
-fixed package set: 14 core packages, 101 official packages, and 4 AUR packages
+When packages are already present, no pacman install transaction is started.
+Setup still uses sudo for the SDDM theme and service installation. Setup is
+non-interactive and always installs the same fixed package set: 16 core
+packages, 101 official packages, and 4 AUR packages
 (`brave-origin-bin`, `feroxbuster`, `ffuf`, `suricata`). The full list is in
 [Setup](docs/setup.md#dependencies). The installer uses an installed `paru` or
 `yay` helper automatically, and bootstraps `paru` when neither is present.
@@ -73,13 +77,17 @@ The dotfile layer uses a hybrid isolation layout. Managed configs live under
 `~/.config/noctalia`, and `~/.config/alacritty` stay untouched. Noctalia and
 Alacritty get small wrappers in `~/.local/bin` that point them at the isolated
 config path. Niri reads its config through
-`~/.config/systemd/user/niri.service.d/nocturne.conf`. Conflicting target files
+`~/.config/systemd/user/niri.service.d/nocturne.conf` and
+`~/.config/uwsm/env-niri.d/nocturne` for UWSM sessions. Conflicting target files
 and symlinks are backed up before linking, and any stow or validation failure
-rolls the previous configs back. Theme switching writes eight generated color
-files under `~/.local/state/nocturne/theme/`, so the repository stays untouched.
-Setup also adds a managed `~/.local/bin` PATH block, links the `nocturne`
-wrapper plus bash, zsh, and fish completions, and removes historical
-Nocturne-layout symlinks before linking.
+rolls the previous configs back. Theme switching writes ten generated theme
+files under `~/.local/state/nocturne/theme/`, including GTK and Thunar CSS,
+and copies the CSS into `~/.config/gtk-3.0` and `~/.config/gtk-4.0` with
+backup and restore. The SDDM theme lives in `/usr/share/sddm/themes/nocturne`
+and is selected in `/etc/sddm.conf.d/99-nocturne.conf`. Setup also adds a
+managed `~/.local/bin` PATH block, links the `nocturne` wrapper plus bash, zsh,
+and fish completions, and removes historical Nocturne-layout symlinks before
+linking.
 
 ## Tech Stack
 
@@ -88,6 +96,8 @@ Nocturne-layout symlinks before linking.
 - GNU Stow - dotfile symlink manager
 - Bash - installer, manager, and CLI wrapper, strict mode, shellcheck clean
 - Alacritty - default terminal (`Mod+T`), colors imported from the generated theme
+- Thunar - installed file manager, themed with generated GTK 3 and GTK 4 CSS
+- SDDM - display manager running the static Nocturne Crimson login theme
 - Nocturne Crimson - default theme with dark, light, and auto modes
 - Swaylock - default screen lock (`Super+Alt+L`)
 - PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
@@ -107,15 +117,22 @@ cd ~/nocturne
 
 `./install.sh` installs the missing core, official, and AUR packages, links the
 `niri`, `noctalia`, and `alacritty` configs, validates the core configs,
-installs the CLI wrapper and PATH block, and generates the default theme
-files. If any package is missing it runs one
-`sudo pacman -Syu --needed --noconfirm` transaction, which upgrades the full
-system as Arch requires. On an already provisioned machine the package step is
-skipped.
+installs the CLI wrapper and PATH block, resets the theme to default
+`nocturne-crimson` dark, installs the GTK and Thunar CSS, installs the default
+wallpaper as `~/Pictures/Wallpapers/Ellen.png` from
+`data/wallpapers/Ellen.png`, installs the Nocturne SDDM theme under
+`/usr/share/sddm/themes/nocturne`, selects it in
+`/etc/sddm.conf.d/99-nocturne.conf`, and enables `sddm.service`. Every setup
+run overwrites any saved theme profile or mode, replaces the wallpaper file
+and saved Noctalia wallpaper overrides, and refreshes the GTK/Thunar and SDDM
+themes. Switch themes with `./install.sh theme set` afterward. If any package
+is missing it runs one `sudo pacman -Syu --needed --noconfirm` transaction,
+which upgrades the full system as Arch requires. On an already provisioned
+machine the package step is skipped; the SDDM theme step still uses sudo.
 
 Core packages managed by the installer:
 
-- `niri`, `noctalia`, `stow`, `uwsm`
+- `niri`, `noctalia`, `stow`, `uwsm`, `sddm`, `thunar`
 - `alacritty`, `swaylock`, `xwayland-satellite`
 - `xdg-desktop-portal`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`
 - `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`
@@ -124,17 +141,17 @@ Core packages managed by the installer:
 Start the session after setup:
 
 ```bash
-# From a TTY, or pick Niri in your display manager
+# From a TTY, or pick the Niri session in SDDM
 uwsm start niri-session
 ```
 
 Installer commands:
 
 ```bash
-./install.sh                  # install fixed packages, link core configs, apply theme
+./install.sh                  # install packages, link configs, reset theme and wallpaper, install SDDM theme
 ./install.sh doctor           # read-only package, config, service, and backup report
 ./install.sh --dry-run        # show the plan without changing anything
-./install.sh --skip-packages  # dotfiles, CLI, and theme only
+./install.sh --skip-packages  # dotfiles, CLI, theme, wallpaper, and SDDM when sddm is installed
 ./install.sh --profile workstation
 ./install.sh --save-profile workstation
 ./install.sh profile list     # list saved profiles
@@ -144,7 +161,7 @@ Installer commands:
 ./install.sh prune 10         # rotate backups, keeping the latest 10
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a specific snapshot
-./install.sh uninstall        # remove Nocturne symlinks and shell blocks
+./install.sh uninstall        # remove symlinks and shell blocks, restore GTK and SDDM backups
 ./install.sh theme list       # list theme profiles and modes
 ./install.sh theme preview nocturne-crimson dark
 ./install.sh theme set nocturne-crimson light
@@ -163,17 +180,28 @@ anything if a target is not writable, if `XDG_CONFIG_HOME` is not the default
 ## Manual Setup
 
 Without the installer, install the packages with pacman, link the core config
-trees by hand, install the integration files, and generate the theme files.
+trees by hand, install the integration files, copy the default wallpaper, and
+generate the theme files.
 
 ```bash
 mkdir -p ~/.config ~/.config/systemd/user/niri.service.d ~/.local/bin
+mkdir -p ~/.config/uwsm/env-niri.d ~/Pictures/Wallpapers
+cp data/wallpapers/Ellen.png ~/Pictures/Wallpapers/Ellen.png
 stow --no-folding -d stow -t "$HOME" -R niri noctalia alacritty
 ln -s "$PWD/data/integration/niri.service.conf" \
   ~/.config/systemd/user/niri.service.d/nocturne.conf
+ln -s "$PWD/data/integration/uwsm-niri-env.sh" \
+  ~/.config/uwsm/env-niri.d/nocturne
 ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/alacritty
 ln -s "$PWD/data/integration/wrapper.sh" ~/.local/bin/noctalia
 ./install.sh theme set nocturne-crimson dark
 ```
+
+`theme set` also writes the GTK and Thunar CSS into `~/.config/gtk-3.0` and
+`~/.config/gtk-4.0`. Install the SDDM theme files from `data/sddm/nocturne`
+and `data/wallpapers/Ellen.png` into `/usr/share/sddm/themes/nocturne`, select
+`Current=nocturne` in `/etc/sddm.conf.d/99-nocturne.conf`, and run
+`sudo systemctl enable sddm.service` if setting up SDDM by hand.
 
 Back up existing files before linking. Stow refuses to replace real files;
 the installer instead moves conflicts into a backup snapshot and restores
@@ -202,12 +230,20 @@ automatically. Install the tools with your package manager, then run
 │       ├── _nocturne
 │       └── nocturne.fish
 ├── data/
+│   ├── wallpapers/
+│   │   └── Ellen.png
+│   ├── sddm/
+│   │   └── nocturne/
+│   │       ├── Main.qml
+│   │       ├── metadata.desktop
+│   │       └── theme.conf
 │   ├── integration/
 │   │   ├── links.tsv
 │   │   ├── legacy.tsv
 │   │   ├── wrapper.sh
 │   │   ├── fish-nocturne.fish
-│   │   └── niri.service.conf
+│   │   ├── niri.service.conf
+│   │   └── uwsm-niri-env.sh
 │   └── themes/
 │       ├── nocturne-crimson/
 │       │   ├── dark.theme
@@ -226,6 +262,7 @@ automatically. Install the tools with your package manager, then run
 │   ├── source-block*.sh, path-block*.sh
 │   ├── restore*.sh, theme-core.sh, theme-state.sh, theme-render*.sh
 │   ├── theme-runtime.sh, theme-preview.sh, theme-command.sh
+│   ├── gtk-theme*.sh, sddm*.sh, wallpaper.sh
 │   ├── doctor*.sh, update.sh, summary.sh, usage.sh, cli*.sh
 │   └── profiles*.sh
 ├── stow/
@@ -298,13 +335,16 @@ bash tests/installer_test.sh
   `data/integration/`.
 - Generated theme files are written under `~/.local/state/nocturne/theme/`,
   never back into the repository. Shipped configs include or import them where
-  the application supports it.
+  the application supports it. GTK and Thunar CSS is also installed into
+  `~/.config/gtk-3.0` and `~/.config/gtk-4.0`; the SDDM theme is installed
+  system-wide under `/usr/share/sddm/themes/nocturne`.
 - Bash uses `set -euo pipefail`, passes shellcheck, and is tested in
   `tests/installer_test.sh` with a sandboxed HOME.
 - English only. No em dash, no emoji.
 - One concern per function or section, comments explain why, not what.
 - Machine-specific values use placeholders. Never commit personal data,
-  wallpapers, tokens, or credentials.
+  personal wallpapers, tokens, or credentials. `data/wallpapers/Ellen.png` is
+  the shipped default asset.
 
 ## Git Workflow
 
@@ -340,8 +380,11 @@ CRITICAL findings on every push, pull request, and weekly schedule.
 | X11 apps do not start | Install `xwayland-satellite`, Niri launches it automatically |
 | No audio or OSD volume | Enable `pipewire.socket`, `pipewire-pulse.socket`, and `wireplumber.service` as user units |
 | Theme colors do not change | Run `./install.sh theme set <profile> <mode>` inside the session, then save `config.kdl` or restart Niri |
+| Wallpaper stays on an old image | Rerun `./install.sh --skip-packages` to replace `~/Pictures/Wallpapers/Ellen.png` and clear saved Noctalia wallpaper overrides |
 | Noctalia did not switch palette | Check `./install.sh theme` for Noctalia runtime status and rerun `./install.sh theme set` while Noctalia is running |
-| A terminal or Neovim/Vim keeps old colors | Check `./install.sh theme` lists all eight generated files, rerun `theme set`, and confirm the shipped include or import line is unchanged |
+| A terminal or Neovim/Vim keeps old colors | Check `./install.sh theme` lists all ten generated files, rerun `theme set`, and confirm the shipped include or import line is unchanged |
+| Thunar ignores the Nocturne theme | Run `./install.sh theme set nocturne-crimson dark`, then restart Thunar; check `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` |
+| SDDM shows the old theme or fails to start | Run `./install.sh --skip-packages` with `sddm` installed, check `/etc/sddm.conf.d/99-nocturne.conf`, and confirm `systemctl status sddm.service` |
 | Existing shell rc settings disappeared | Nocturne appends the managed PATH block without deleting rc content; check that a symlinked rc file was not skipped |
 
 ## Credits

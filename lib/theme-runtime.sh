@@ -71,6 +71,10 @@ theme_apply() {
         err "Could not write theme files under $THEME_STATE_DIR."
         return 1
     fi
+    if ! gtk_theme_install; then
+        err "Could not install GTK and Thunar theme files."
+        return 1
+    fi
 
     if ((DRY_RUN)); then
         info "[dry-run] apply palette $(theme_palette_name "$profile") and mode $mode to Noctalia if running"

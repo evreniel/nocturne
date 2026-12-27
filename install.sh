@@ -10,8 +10,10 @@ for module in \
     conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore rc-block \
     path-block-targets path-block path-block-remove path-block-cli source-block source-block-cli \
     profiles profiles-command summary doctor-packages doctor update usage cli-args cli-setup cli \
-    theme-core theme-state theme-render-terminals theme-render-editors theme-render theme-runtime theme-setup \
-    theme-preview theme-command; do
+    theme-core theme-state theme-render-terminals theme-render-editors \
+    theme-render-gtk theme-render-thunar theme-render theme-runtime \
+    theme-setup theme-preview theme-command wallpaper \
+    gtk-theme-backup gtk-theme sddm-system sddm; do
     # shellcheck source=/dev/null
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done

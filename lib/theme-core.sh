@@ -19,6 +19,8 @@ THEME_FOOT_FILE="$THEME_STATE_DIR/foot-colors.ini"
 THEME_WEZTERM_FILE="$THEME_STATE_DIR/wezterm-colors.lua"
 THEME_NVIM_FILE="$THEME_STATE_DIR/nvim.lua"
 THEME_VIM_FILE="$THEME_STATE_DIR/vim.vim"
+THEME_GTK_FILE="$THEME_STATE_DIR/gtk.css"
+THEME_THUNAR_FILE="$THEME_STATE_DIR/thunar.css"
 
 THEME_PROFILES=(nocturne-crimson nocturne-monochrome)
 THEME_MODES=(dark light auto)
