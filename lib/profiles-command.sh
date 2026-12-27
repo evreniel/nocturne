@@ -30,7 +30,6 @@ profile_show() {
     section "Install Profile: $name"
     info "Packages: ${PROFILE_PACKAGES_CSV:-none}"
     info "Components: ${PROFILE_COMPONENTS_CSV:-none}"
-    info "AUR helper: $PROFILE_AUR_HELPER"
     info "Backup retention: $PROFILE_BACKUP_RETENTION"
 }
 

@@ -7,7 +7,6 @@ brave-bin	aur	privacy-browsers	Brave browser binary
 brave-origin-bin	aur	privacy-browsers	Brave Origin browser binary
 btop	official	cli-quality,system-utilities	Resource monitor with graphs
 buildah	official	containers	OCI container image builder
-burpsuite	aur	web-pentest	Web security testing proxy
 checksec	official	reverse-engineering	Binary mitigation inspection tool
 chromium	official	privacy-browsers	Chromium web browser
 clamav	official	blue-team	Open source antivirus engine
@@ -51,7 +50,6 @@ hydra	official	password-crypto	Network login brute force tool
 imv	official	creative-media	Wayland image viewer
 inkscape	official	creative-media	Vector graphics editor
 iproute2	official	virtualization	Network configuration tools
-jetbrains-toolbox	aur	editors	JetBrains IDE manager
 john	official	password-crypto	John the Ripper password cracker
 jq	official	dev-environment	Command-line JSON processor
 kdenlive	official	creative-media	Video editor
@@ -130,6 +128,5 @@ yara	official	reverse-engineering	Pattern matching tool for malware research
 zaproxy	official	web-pentest	OWASP Zed Attack Proxy
 zathura	official	productivity	Minimal PDF viewer
 zed	official	editors	High-performance collaborative code editor
-zeek	aur	blue-team	Network security monitor
 zoxide	official	cli-quality,system-utilities	Smarter cd command
 zsh	official	dev-environment	Z shell interactive shell

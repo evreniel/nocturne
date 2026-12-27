@@ -10,7 +10,8 @@ or an existing desktop.
 1. **Packages**: checks the core package set and any optional catalog packages
    you select. Missing official packages are installed from the Arch
    repositories with one `sudo pacman -Syu --needed --noconfirm` transaction.
-   AUR packages use the chosen AUR helper, `paru` by default or `yay`. If every
+   AUR packages use an installed helper (`paru`, or `yay` when `paru` is
+   absent); if neither exists, `paru` is bootstrapped automatically. If every
    requirement is already present, pacman and sudo are not touched.
 2. **Dotfiles**: removes historical Nocturne layout symlinks, scans the
    isolated config targets and integration paths for conflicts, backs up
@@ -84,7 +85,6 @@ command exists. Shipped optional configs are starter configs:
   Crimson dark themes or color customizations.
 - Terminal configs and Neovim/Vim include or import the generated files under
   `~/.local/state/nocturne/theme/`.
-- JetBrains Toolbox has no managed config and no component entry.
 - Recommended extensions and plugins are listed in [Theming](theming.md).
 
 The installer enables `pipewire.socket`, `pipewire-pulse.socket`, and
@@ -115,9 +115,10 @@ What happens after the selection is confirmed:
 1. Missing core and selected official packages are listed and installed. On
    Arch this is a full system upgrade, as required before installing packages.
    Configs are not touched if pacman fails.
-2. Missing selected AUR packages are installed with the chosen AUR helper. A
-   missing helper is bootstrapped from the AUR only when allowed. AUR builds
-   run as your user with `makepkg`, never as root.
+2. Missing selected AUR packages are installed with the detected AUR helper
+   (`paru`, or `yay` when `paru` is absent). If neither is installed, `paru` is
+   bootstrapped from the AUR automatically without a prompt. AUR builds run as
+   your user with `makepkg`, never as root.
 3. Historical Nocturne symlinks are removed before conflict scanning.
    Existing files or symlinks at the isolated targets
    (`~/.config/nocturne/<component>/...`), integration paths
@@ -155,8 +156,8 @@ Nocturne Crimson palette and an Ellen Joe inspired shark-fin banner:
 
 - Arrow keys or `j`/`k` move, and `PgUp`, `PgDn`, `Home`, and `End` jump.
 - `Space` toggles the highlighted item in multi-select lists and `Enter`
-  submits the screen. In single-select screens such as profiles, the AUR
-  helper, and confirmation, the highlighted row is the choice.
+  submits the screen. In single-select screens such as profiles and
+  confirmation, the highlighted row is the choice.
 - `A` toggles every visible unlocked item in multi-select lists.
 - The package selection screen is filterable: type to narrow by name,
   description, or tag, use `Backspace` to edit, and `Ctrl+U` to clear. `Space`
@@ -185,8 +186,9 @@ input, the wizard falls back to line-based prompts:
   as `package ghostty is not installed or selected`. Enter numbers, IDs,
   `all`, `core`, or `none`; `all` adds every available component, and a blank
   answer also selects all available components.
-- If any AUR package is selected, choose `paru` (default) or `yay`. If the
-  helper is missing, the wizard asks whether to bootstrap it from the AUR.
+- If any AUR package is selected, the installer uses `paru` or `yay` when one
+  is already installed, and otherwise bootstraps `paru` from the AUR
+  automatically without asking.
 - The wizard offers to save the selection as an install profile, prints the
   full install summary, and asks for confirmation before changing anything.
 - An invalid answer is rejected with a prompt; EOF aborts without changes.
@@ -197,7 +199,7 @@ core defaults unless flags or a profile provide a selection.
 
 ## Catalog and selection
 
-The catalog contains 21 package groups and 135 packages, including 11 AUR
+The catalog contains 21 package groups and 132 packages, including 8 AUR
 entries. AUR entries are labeled `[AUR]` in the catalog and package lists.
 
 ```bash
@@ -211,7 +213,7 @@ Headless selection flags:
 ```bash
 ./install.sh --packages kitty,starship --components core,kitty,starship --dry-run
 ./install.sh --groups cli-quality --components core,btop,fastfetch
-./install.sh --packages brave-bin --aur-helper yay
+./install.sh --packages brave-bin
 ./install.sh --components niri,noctalia,alacritty
 ./install.sh --components all
 ./install.sh --skip-packages --components core,kitty,starship
@@ -227,12 +229,10 @@ Headless selection flags:
   other optional components when their package or command is available.
   `--skip-packages` cannot make a missing package available; use it after
   installing the optional tools yourself.
-- `--aur-helper <paru|yay>` chooses the AUR helper for selected AUR packages;
-  the default is `paru`.
 - `--backup-retention <n>` sets how many backup snapshots to keep.
 - `--save-profile <name>` saves the final selection as a profile.
 - `--skip-packages` only sets up dotfiles, CLI, and theme; it cannot be
-  combined with package, group, or AUR helper selection.
+  combined with package or group selection.
 
 Optional components and their config paths:
 
@@ -257,17 +257,18 @@ Optional components and their config paths:
 | `emacs` | `emacs` | `~/.config/nocturne/emacs/init.el`, `themes/nocturne-crimson-theme.el`; wrapper `emacs` |
 | `sublime-text` | `sublime-text-4` | `~/.config/nocturne/sublime-text/Packages/User/Preferences.sublime-settings`, `Nocturne.sublime-color-scheme`; wrapper `subl` |
 
-AUR packages remain optional and are never selected by default. Headless AUR
-installation checks for `git`, `make`, `gcc`, and `fakeroot` before building
-a missing helper from `https://aur.archlinux.org/<helper>.git` and would skip
-AUR packages with a warning when the helper is unavailable and bootstrap is
-not allowed. On non-Arch systems, selected AUR packages are skipped with a
+AUR packages remain optional and are never selected by default. AUR
+installation auto-detects `paru` or `yay` and checks for `git`, `make`, `gcc`,
+and `fakeroot` before building a missing helper. When neither helper is
+installed, `paru` is bootstrapped from `https://aur.archlinux.org/paru.git`
+automatically. On non-Arch systems, selected AUR packages are skipped with a
 warning.
 
 ## Install profiles
 
 Profiles live in `~/.config/nocturne/install.conf`. Each profile stores the
-selected packages, components, AUR helper, and backup retention.
+selected packages, components, and backup retention. Legacy `aur_helper`
+lines are accepted and ignored; the AUR helper is auto-detected.
 
 ```bash
 ./install.sh profile list
@@ -626,8 +627,8 @@ stale symlinks, backups, rollback, uninstall, restore ownership, dry-run,
 non-Arch fallback, doctor reports, catalog parsing and search, scripted wizard
 flow, component picker, optional component linking for all 18 trees, legacy
 layout migration, integration wrappers and drop-ins, native config
-preservation, source blocks and shell PATH behavior, AUR helper selection and
-bootstrap, install profiles, backup rotation, path blocks, theme switching,
+preservation, source blocks and shell PATH behavior, AUR helper auto-detection
+and bootstrap, install profiles, backup rotation, path blocks, theme switching,
 preview, auto fallback, Noctalia IPC failures, and theme state validation. GNU Stow is used when
 available; local runs can point `PATH` at a Stow installation, and CI runs
 against the real Stow package.
@@ -646,8 +647,8 @@ config key checks, shell syntax checks, and a generated theme pass after
 - **Pacman fails or is locked**: finish the other package transaction, fix
   the error, then rerun `./install.sh`. No configs were changed yet.
 - **Keyring or mirror errors**: refresh with `sudo pacman -Syu` and rerun.
-- **AUR helper bootstrap fails**: install `base-devel` and `git`, or choose
-  the other helper with `--aur-helper`, then rerun.
+- **AUR helper bootstrap fails**: install `base-devel` and `git`, or install
+  `paru` or `yay` manually, then rerun.
 - **AUR package install fails**: fix the helper error and rerun; configs were
   not touched. Use `nocturne catalog <query>` to confirm the package name.
 - **Permission error on a config**: inspect with `./install.sh doctor`; fix

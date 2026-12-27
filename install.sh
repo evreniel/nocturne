@@ -11,7 +11,7 @@ for module in \
     path-block-targets path-block path-block-remove path-block-cli source-block source-block-cli selection \
     selection-components selection-query profiles profiles-command summary \
     tui-core tui-view tui-keys tui-picker tui-picker-keys tui-picker-draw tui-input \
-    wizard wizard-packages wizard-search wizard-components wizard-aur \
+    wizard wizard-packages wizard-search wizard-components \
     wizard-tui wizard-tui-packages wizard-tui-components \
     doctor-packages doctor update usage cli-args cli-setup cli \
     theme-core theme-state theme-render-terminals theme-render-editors theme-render theme-runtime theme-setup \

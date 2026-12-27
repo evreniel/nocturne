@@ -15,7 +15,7 @@ summary_join_components() {
 }
 
 selection_print_summary() {
-    local title=${1:-Install Summary} official aur helper_state
+    local title=${1:-Install Summary} official aur helper helper_state
     section "$title"
     official=$(selection_join_by_source official)
     aur=$(selection_join_by_source aur)
@@ -23,12 +23,13 @@ selection_print_summary() {
     info "Optional official packages: ${official:-none}"
     info "Optional AUR packages: ${aur:-none}"
     if [[ -n $aur ]]; then
-        if aur_helper_installed "$AUR_HELPER"; then
+        helper=$(aur_resolve_helper)
+        if aur_helper_installed "$helper"; then
             helper_state="installed"
         else
-            helper_state="not installed; bootstrap enabled if allowed"
+            helper_state="not installed; will be installed automatically"
         fi
-        info "AUR helper: $AUR_HELPER ($helper_state)"
+        info "AUR helper: $helper ($helper_state)"
     fi
     info "Dotfile components: $(summary_join_components)"
     info "Backup retention: $BACKUP_RETENTION snapshot(s)"

@@ -26,16 +26,6 @@ wizard_tui_pick_profile() {
     fi
 }
 
-wizard_tui_pick_aur_helper() {
-    local aur_list=$1
-    tui_pick_init "AUR Helper" "Selected AUR packages: $aur_list" "AUR HELPER" single
-    tui_pick_add "paru" "helper" "AUR helper written in Rust. Default choice." 0 ""
-    tui_pick_add "yay" "helper" "AUR helper written in Go." 0 ""
-    [[ $AUR_HELPER == yay ]] && TUI_PICK_CURSOR=1
-    tui_pick_run || return 1
-    WIZARD_REPLY=${TUI_PICK_ITEMS[$TUI_PICK_CHOICE]}
-}
-
 wizard_tui_confirm() {
     local prompt=$1 default=${2:-y} text
     text=${prompt%\[*\]*}

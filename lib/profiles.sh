@@ -10,7 +10,6 @@ NOCTURNE_PROFILES_LOADED=1
 PROFILES_FILE="$HOME/.config/nocturne/install.conf"
 PROFILE_PACKAGES_CSV=""
 PROFILE_COMPONENTS_CSV=""
-PROFILE_AUR_HELPER="paru"
 PROFILE_BACKUP_RETENTION="10"
 
 profile_valid_name() {
@@ -22,7 +21,6 @@ profile_read() {
     local seen_packages=0 seen_components=0 seen_helper=0 seen_retention=0
     PROFILE_PACKAGES_CSV=""
     PROFILE_COMPONENTS_CSV=""
-    PROFILE_AUR_HELPER="paru"
     PROFILE_BACKUP_RETENTION="10"
     profile_valid_name "$name" || return 2
     [[ -r $PROFILES_FILE ]] || return 1
@@ -55,9 +53,10 @@ profile_read() {
                 ((seen_components == 0)) || return 2
                 PROFILE_COMPONENTS_CSV=$value; seen_components=1 ;;
             aur_helper)
+                # Legacy helper choice; the helper is auto-detected now.
                 ((seen_helper == 0)) || return 2
                 case "$value" in paru|yay) ;; *) return 2 ;; esac
-                PROFILE_AUR_HELPER=$value; seen_helper=1 ;;
+                seen_helper=1 ;;
             backup_retention)
                 ((seen_retention == 0)) || return 2
                 [[ $value =~ ^[1-9][0-9]{0,5}$ ]] || return 2
@@ -79,7 +78,6 @@ profile_load() {
     SELECTED_COMPONENTS=()
     selection_add_packages_csv "$PROFILE_PACKAGES_CSV"
     selection_set_components_csv "$PROFILE_COMPONENTS_CSV"
-    selection_set_aur_helper "$PROFILE_AUR_HELPER"
     selection_set_retention "$PROFILE_BACKUP_RETENTION"
 }
 
@@ -118,7 +116,6 @@ profile_save() {
         printf '[profile %s]\n' "$name"
         printf 'packages=%s\n' "$(selection_join_selected)"
         printf 'components=%s\n' "$(selection_components_csv)"
-        printf 'aur_helper=%s\n' "$AUR_HELPER"
         printf 'backup_retention=%s\n' "$BACKUP_RETENTION"
     } >>"$tmp" || {
         rm -f -- "$tmp"
