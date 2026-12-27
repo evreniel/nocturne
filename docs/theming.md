@@ -237,8 +237,9 @@ are not linked by setup.
   `~/.config/nocturne/btop/themes/nocturne.theme` through the wrapper's
   `--themes-dir`.
 - **fastfetch** (`stow/fastfetch/.config/nocturne/fastfetch/config.jsonc`) is
-  an optional starter config using the Crimson dark palette and showing the
-  title, OS, hardware, and color modules.
+  an optional starter config using the Crimson dark palette, a colored ANSI
+  ASCII Ellen Joe portrait (`ellen-joe.ans`), and a bordered info card with
+  system, hardware, network, session, and status modules.
 
 ## Editor themes
 

@@ -21,6 +21,8 @@ Changelog and versions follow Semantic Versioning.
   shell on uninstall only when the login shell still matches.
 - Legacy cleanup for retired Nocturne symlinks, trees, generated terminal theme
   files, and v0.1.0 PATH and source shell blocks.
+- Fastfetch starter config with a colored ANSI ASCII Ellen Joe portrait and a
+  bordered Nocturne Crimson info card.
 
 ### Changed
 
