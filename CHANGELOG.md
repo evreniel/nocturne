@@ -39,6 +39,9 @@ Changelog and versions follow Semantic Versioning.
   lockscreen and wallpaper transitions, wallpaper transition on startup, and
   the `noctalia/mpvpaper` plugin with `video_directory =
   "~/Pictures/Wallpapers"`.
+- Noctalia dock defaults: enabled with 0.5 background opacity, radius 20,
+  Smart auto-hide without reserved space, and pinned apps in order: Brave
+  Origin, Kitty, Thunar, Obsidian, Zed, and Spotify.
 - Mandatory gaming compatibility packages: `vkd3d` in the official set and
   `dxvk-bin` plus `proton-ge-custom-bin` in the AUR set.
 - Mandatory OpenCode coding harness: `opencode` in the official package set,

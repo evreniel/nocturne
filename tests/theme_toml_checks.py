@@ -26,6 +26,16 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
         errors.append("Noctalia config theme table does not match the Nocturne default")
     if noctalia.get("bar", {}).get("default", {}).get("background_opacity") != 0.5:
         errors.append("Noctalia config bar opacity must be 0.5")
+    expected_dock = {
+        "enabled": True, "background_opacity": 0.5, "radius": 20,
+        "reserve_space": False, "auto_hide": False, "smart_auto_hide": True,
+        "pinned": [
+            "brave-origin", "kitty", "thunar", "obsidian",
+            "dev.zed.Zed", "spotify",
+        ],
+    }
+    if noctalia.get("dock") != expected_dock:
+        errors.append("Noctalia dock config does not match the Nocturne default")
     if noctalia.get("shell", {}).get("screen_corners", {}).get("enabled") is not True:
         errors.append("Noctalia config screen corners must be enabled")
     if noctalia.get("lockscreen", {}).get("transition") != ["pixel"]:
