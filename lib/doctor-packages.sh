@@ -46,7 +46,7 @@ doctor_packages() {
     else
         info "pacman not found; automatic package installation is disabled on this distribution."
         local cmd
-        for cmd in niri noctalia stow alacritty swaylock uwsm xwayland-satellite playerctl wpctl; do
+        for cmd in niri noctalia stow kitty fish starship swaylock uwsm xwayland-satellite playerctl wpctl; do
             if command -v "$cmd" >/dev/null 2>&1; then
                 ok "command $cmd"
             else

@@ -40,23 +40,9 @@ real_bin=$(find_real "$command_name") || {
 }
 
 case "$command_name" in
-    alacritty)
-        exec "$real_bin" --config-file "$config_root/alacritty/alacritty.toml" "$@"
-        ;;
     kitty)
         KITTY_CONFIG_DIRECTORY="$config_root/kitty"
         export KITTY_CONFIG_DIRECTORY
-        exec "$real_bin" "$@"
-        ;;
-    ghostty)
-        exec "$real_bin" --config-default-files=false --config-file="$config_root/ghostty/config" "$@"
-        ;;
-    foot)
-        exec "$real_bin" --config="$config_root/foot/foot.ini" "$@"
-        ;;
-    wezterm)
-        WEZTERM_CONFIG_FILE="$config_root/wezterm/wezterm.lua"
-        export WEZTERM_CONFIG_FILE
         exec "$real_bin" "$@"
         ;;
     nvim)

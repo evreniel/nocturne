@@ -82,10 +82,9 @@ uninstall_dotfiles() {
     if ((DRY_RUN)); then
         info "[dry-run] remove Nocturne symlinks from $HOME"
         remove_owned_links 1
-        path_block_remove_all 1
-        source_block_remove_all 1
         gtk_theme_remove
         sddm_remove
+        default_shell_restore || true
         return 0
     fi
 
@@ -98,11 +97,12 @@ uninstall_dotfiles() {
         prune_empty_dirs
         ok "Removed $REMOVED_COUNT Nocturne symlink(s)."
     fi
-    path_block_remove_all 0 || die "Could not remove some shell PATH blocks."
-    source_block_remove_all 0 || die "Could not remove some shell source blocks."
     gtk_theme_remove
     if ! sddm_remove; then
         warn "Could not fully remove the Nocturne SDDM theme or restore its backup."
+    fi
+    if ! default_shell_restore; then
+        warn "Could not restore the login shell."
     fi
     info "User files and backups in $BACKUP_ROOT were left untouched."
 }

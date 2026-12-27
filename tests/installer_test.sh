@@ -19,7 +19,7 @@ mkdir -p "$SANDBOX_BIN"
 BLOCKED_COMMANDS=(
     pacman sudo doas stow niri noctalia alacritty swaylock uwsm
     xwayland-satellite playerctl wpctl pipewire pipewire-pulse systemctl fc-list
-    sddm thunar
+    sddm thunar chsh getent
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     starship btop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
@@ -91,7 +91,6 @@ command_for_package() {
         uwsm) printf 'uwsm\n' ;;
         sddm) printf 'sddm\n' ;;
         thunar) printf 'thunar\n' ;;
-        alacritty) printf 'alacritty\n' ;;
         swaylock) printf 'swaylock\n' ;;
         xwayland-satellite) printf 'xwayland-satellite\n' ;;
         pipewire) printf 'pipewire\n' ;;
@@ -99,10 +98,6 @@ command_for_package() {
         wireplumber) printf 'wpctl\n' ;;
         playerctl) printf 'playerctl\n' ;;
         kitty) printf 'kitty\n' ;;
-        ghostty) printf 'ghostty\n' ;;
-        foot) printf 'foot\n' ;;
-        wezterm) printf 'wezterm\n' ;;
-        zsh) printf 'zsh\n' ;;
         fish) printf 'fish\n' ;;
         starship) printf 'starship\n' ;;
         btop) printf 'btop\n' ;;
@@ -164,9 +159,55 @@ write_template() {
 }
 
 setup_stubs() {
+    printf '/usr/bin/bash\n' >"$T_PACMAN/login-shell"
+    cat >"$T_STUB/getent" <<'EOF'
+#!/usr/bin/env bash
+if [[ ${1:-} == passwd && -n ${2:-} ]]; then
+    state=${TEST_PACMAN_STATE:?}
+    shell=$(cat "$state/login-shell" 2>/dev/null || printf '/usr/bin/bash\n')
+    printf '%s:x:1000:1000::%s:%s\n' "$2" "${HOME:-/}" "$shell"
+    exit 0
+fi
+exit 2
+EOF
+    chmod +x "$T_STUB/getent"
+
+    cat >"$T_STUB/chsh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf '%s\n' "$*" >>"$state/chsh.log"
+if [[ ${TEST_CHSH_FAIL:-0} == 1 ]]; then
+    printf 'chsh: simulated failure\n' >&2
+    exit 1
+fi
+target=""
+while (($#)); do
+    case "$1" in
+        -s)
+            target=${2:-}
+            shift 2 || shift
+            ;;
+        -*) shift ;;
+        *) shift ;;
+    esac
+done
+[[ -n $target ]] || exit 64
+printf '%s\n' "$target" >"$state/login-shell"
+EOF
+    chmod +x "$T_STUB/chsh"
+
     cat >"$T_STUB/sudo" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/sudo.log"
+while (($#)); do
+    case "$1" in
+        -n|-E|-H) shift ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
 exec "$@"
 EOF
     chmod +x "$T_STUB/sudo"
@@ -206,7 +247,6 @@ install_for_package() {
         uwsm) cmd=uwsm ;;
         sddm) cmd=sddm ;;
         thunar) cmd=thunar ;;
-        alacritty) cmd=alacritty ;;
         swaylock) cmd=swaylock ;;
         xwayland-satellite) cmd=xwayland-satellite ;;
         pipewire) cmd=pipewire ;;
@@ -214,10 +254,6 @@ install_for_package() {
         wireplumber) cmd=wpctl ;;
         playerctl) cmd=playerctl ;;
         kitty) cmd=kitty ;;
-        ghostty) cmd=ghostty ;;
-        foot) cmd=foot ;;
-        wezterm) cmd=wezterm ;;
-        zsh) cmd=zsh ;;
         fish) cmd=fish ;;
         starship) cmd=starship ;;
         btop) cmd=btop ;;
@@ -391,8 +427,8 @@ EOF
     chmod +x "$T_TEMPLATES/stow"
 
     local name
-    for name in uwsm sddm thunar alacritty swaylock xwayland-satellite pipewire pipewire-pulse \
-        wpctl playerctl kitty ghostty foot wezterm zsh fish starship btop fastfetch \
+    for name in uwsm sddm thunar swaylock xwayland-satellite pipewire pipewire-pulse \
+        wpctl playerctl kitty fish starship btop fastfetch \
         zeditor code codium nvim vim hx emacs subl; do
         write_template "$name" '#!/usr/bin/env bash
 exit 0'
@@ -418,6 +454,7 @@ run_installer() {
         "TEST_GIT_PULL_FAIL=${TEST_GIT_PULL_FAIL:-0}"
         "TEST_GIT_DIRTY=${TEST_GIT_DIRTY:-0}"
         "TEST_SYSTEMCTL_FAIL=${TEST_SYSTEMCTL_FAIL:-0}"
+        "TEST_CHSH_FAIL=${TEST_CHSH_FAIL:-0}"
         "SHELL=${TEST_SHELL:-}"
         "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
         "NOCTURNE_SDDM_THEME_DIR=$T_HOME/.test-sddm/themes/nocturne"
@@ -478,32 +515,63 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "-Syu --needed --noconfirm"
     assert_contains "$install_line" "niri"
     assert_contains "$install_line" "noctalia"
+    assert_contains "$install_line" "kitty"
+    assert_contains "$install_line" "fish"
     assert_contains "$install_line" "stow"
     assert_contains "$install_line" "noto-fonts"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
+    assert_link_to "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
     assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
     assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
-    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" "export NIRI_CONFIG=\"\${HOME}/.config/nocturne/niri/config.kdl\""
-    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" "export NOCTALIA_CONFIG_HOME=\"\${HOME}/.config/nocturne\""
+    # shellcheck disable=SC2016 # Assert the literal export written to the env file.
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export NIRI_CONFIG="${HOME}/.config/nocturne/niri/config.kdl"'
+    # shellcheck disable=SC2016 # Assert the literal export written to the env file.
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export NOCTALIA_CONFIG_HOME="${HOME}/.config/nocturne"'
+    # shellcheck disable=SC2016 # Assert the literal export written to the env file.
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export KITTY_CONFIG_DIRECTORY="${HOME}/.config/nocturne/kitty"'
+    # shellcheck disable=SC2016 # Assert the literal export written to the env file.
+    assert_contains "$(cat "$T_HOME/.config/uwsm/env-niri.d/nocturne")" 'export TERMINAL="kitty"'
     assert_contains "$(cat "$T_HOME/.config/gtk-3.0/gtk.css")" '@import "thunar.css";'
     assert_contains "$(cat "$T_HOME/.config/gtk-4.0/gtk.css")" '@define-color accent_color #EA5367;'
     assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_absent "$T_HOME/.local/bin/kitty"
+    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
+    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/ghostty"
+    assert_absent "$T_HOME/.local/bin/foot"
+    assert_absent "$T_HOME/.local/bin/wezterm"
     assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl'
     assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'NOCTALIA_CONFIG_HOME=%h/.config/nocturne'
+    assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'KITTY_CONFIG_DIRECTORY=%h/.config/nocturne/kitty'
+    assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" 'TERMINAL=kitty'
     assert_absent "$T_HOME/.config/niri"
     assert_absent "$T_HOME/.config/noctalia"
     assert_absent "$T_HOME/.config/alacritty"
+    assert_absent "$T_HOME/.config/kitty"
+    assert_absent "$T_HOME/.config/fish/config.fish"
     assert_file "$T_PACMAN/systemctl.log"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
     assert_file "$T_HOME/.local/state/nocturne/theme/state"
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/state")" "profile=nocturne-crimson"
-    assert_file "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl"
-    assert_file "$T_HOME/.local/state/nocturne/theme/alacritty.toml"
+    local file
+    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
+        assert_file "$T_HOME/.local/state/nocturne/theme/$file"
+    done
+    assert_absent "$T_HOME/.local/state/nocturne/theme/alacritty.toml"
+    assert_absent "$T_HOME/.local/state/nocturne/theme/ghostty-colors"
+    assert_absent "$T_HOME/.local/state/nocturne/theme/foot-colors.ini"
+    assert_absent "$T_HOME/.local/state/nocturne/theme/wezterm-colors.lua"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/palettes/NocturneCrimson.json" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/palettes/NocturneCrimson.json"
+    assert_eq "$(cat "$T_HOME/.local/state/nocturne/default-shell.tsv")" "$(printf '/usr/bin/bash\t%s' "$T_STUB/fish")" "saved login shell state"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "$T_STUB/fish" "applied login shell"
+    assert_contains "$(cat "$T_PACMAN/chsh.log")" "-s $T_STUB/fish $(id -un)"
+    assert_contains "$LAST_OUT" "Login shell: $T_STUB/fish (fish: $T_STUB/fish)"
 }
 
 test_default_wallpaper_install_and_sync() {
@@ -572,17 +640,19 @@ test_all_installed_skips_pacman() {
     assert_contains "$(cat "$T_PACMAN/sudo.log")" "systemctl enable sddm.service"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
 }
 
 test_backup_idempotent_uninstall_restore() {
     export TEST_FONTS=1
     preinstall_all
     mkdir -p "$T_HOME/.config/nocturne/niri" "$T_HOME/.config/nocturne/noctalia" \
-        "$T_HOME/.config/nocturne/alacritty" "$T_HOME/.config/niri"
+        "$T_HOME/.config/nocturne/kitty" "$T_HOME/.config/niri"
     printf 'old niri\n' >"$T_HOME/.config/nocturne/niri/config.kdl"
     printf 'old noctalia\n' >"$T_HOME/.config/nocturne/noctalia/config.toml"
-    printf 'old alacritty\n' >"$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    printf 'old kitty\n' >"$T_HOME/.config/nocturne/kitty/kitty.conf"
     printf 'keep\n' >"$T_HOME/.config/nocturne/niri/extra.conf"
     printf 'native niri\n' >"$T_HOME/.config/niri/config.kdl"
 
@@ -594,11 +664,11 @@ test_backup_idempotent_uninstall_restore() {
     assert_file "$snap/manifest.tsv"
     assert_file "$snap/.config/nocturne/niri/config.kdl"
     assert_file "$snap/.config/nocturne/noctalia/config.toml"
-    assert_file "$snap/.config/nocturne/alacritty/alacritty.toml"
+    assert_file "$snap/.config/nocturne/kitty/kitty.conf"
     assert_contains "$(cat "$snap/.config/nocturne/niri/config.kdl")" "old niri"
-    assert_contains "$(cat "$snap/.config/nocturne/alacritty/alacritty.toml")" "old alacritty"
+    assert_contains "$(cat "$snap/.config/nocturne/kitty/kitty.conf")" "old kitty"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
     assert_file "$T_HOME/.config/nocturne/niri/extra.conf"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
 
@@ -612,9 +682,10 @@ test_backup_idempotent_uninstall_restore() {
     assert_eq "$LAST_RC" 0 "uninstall exit code"
     assert_absent "$T_HOME/.config/nocturne/niri/config.kdl"
     assert_absent "$T_HOME/.config/nocturne/noctalia"
-    assert_absent "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    assert_absent "$T_HOME/.config/nocturne/kitty/kitty.conf"
     assert_absent "$T_HOME/.local/bin/noctalia"
-    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/kitty"
+    assert_absent "$T_HOME/.local/bin/starship"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
     assert_file "$T_HOME/.config/nocturne/niri/extra.conf"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
@@ -625,7 +696,7 @@ test_backup_idempotent_uninstall_restore() {
     [[ ! -L $T_HOME/.config/nocturne/niri/config.kdl ]] || fail "restored niri config should not be a symlink"
     assert_contains "$(cat "$T_HOME/.config/nocturne/niri/config.kdl")" "old niri"
     assert_contains "$(cat "$T_HOME/.config/nocturne/noctalia/config.toml")" "old noctalia"
-    assert_contains "$(cat "$T_HOME/.config/nocturne/alacritty/alacritty.toml")" "old alacritty"
+    assert_contains "$(cat "$T_HOME/.config/nocturne/kitty/kitty.conf")" "old kitty"
     assert_file "$T_HOME/.config/nocturne/niri/extra.conf"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
 }
@@ -654,16 +725,31 @@ test_stale_and_folded_symlinks() {
 test_legacy_layout_symlinks_migrate() {
     export TEST_FONTS=1
     preinstall_all
+    local theme_dir="$T_HOME/.local/state/nocturne/theme"
     mkdir -p "$T_HOME/.config/niri" "$T_HOME/.config/alacritty" \
-        "$T_HOME/.config/fish" "$T_HOME/.config/kitty" "$T_HOME/.local/bin"
+        "$T_HOME/.config/fish" "$T_HOME/.config/kitty" "$T_HOME/.local/bin" \
+        "$T_HOME/.local/share/bash-completion/completions" \
+        "$T_HOME/.local/share/zsh/site-functions" \
+        "$T_HOME/.config/nocturne/alacritty" "$theme_dir"
     ln -s "$REPO_ROOT/stow/niri/.config/niri/config.kdl" "$T_HOME/.config/niri/config.kdl"
     ln -s "$REPO_ROOT/stow/noctalia/.config/noctalia" "$T_HOME/.config/noctalia"
     ln -s "$REPO_ROOT/alacritty/.config/alacritty/alacritty.toml" "$T_HOME/.config/alacritty/alacritty.toml"
     ln -s "$REPO_ROOT/bin/nocturne" "$T_HOME/.local/bin/nocturne"
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/.local/bin/alacritty"
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/.local/bin/ghostty"
+    ln -s "$REPO_ROOT/cli/completions/nocturne.bash" \
+        "$T_HOME/.local/share/bash-completion/completions/nocturne"
+    ln -s "$REPO_ROOT/cli/completions/_nocturne" \
+        "$T_HOME/.local/share/zsh/site-functions/_nocturne"
     ln -s "$REPO_ROOT/stow/bash/.bashrc" "$T_HOME/.bashrc"
     ln -s "$REPO_ROOT/stow/fish/.config/fish/config.fish" "$T_HOME/.config/fish/config.fish"
     ln -s "$REPO_ROOT/stow/kitty/.config/kitty/kitty.conf" "$T_HOME/.config/kitty/kitty.conf"
+    ln -s "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml" \
+        "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
     printf 'native niri\n' >"$T_HOME/.config/niri/native.conf"
+    printf '# Generated by Nocturne theme: nocturne-crimson (dark).\nbackground = "#0B0E13"\n' \
+        >"$theme_dir/alacritty.toml"
+    printf 'user owned terminal theme\n' >"$theme_dir/ghostty-colors"
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "legacy layout migration exit code"
@@ -673,16 +759,26 @@ test_legacy_layout_symlinks_migrate() {
     assert_absent "$T_HOME/.config/alacritty/alacritty.toml"
     assert_absent "$T_HOME/.config/fish/config.fish"
     assert_absent "$T_HOME/.config/kitty/kitty.conf"
+    assert_absent "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    assert_absent "$T_HOME/.config/nocturne/alacritty"
+    assert_absent "$T_HOME/.bashrc"
+    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/ghostty"
+    assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
+    assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
+    assert_absent "$theme_dir/alacritty.toml"
+    assert_file "$theme_dir/ghostty-colors"
+    assert_contains "$(cat "$theme_dir/ghostty-colors")" "user owned terminal theme"
     assert_file "$T_HOME/.config/niri/native.conf"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
     assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_file "$T_HOME/.bashrc"
-    [[ ! -L $T_HOME/.bashrc ]] || fail "legacy shell symlink should be replaced by a real file"
-    assert_contains "$(cat "$T_HOME/.bashrc")" "# >>> nocturne path >>>"
+    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_absent "$T_HOME/.local/state/nocturne/backups"
+    assert_absent "$T_HOME/.local/state/nocturne/shell-backups"
 }
 
 test_validation_failure_rolls_back() {
@@ -699,8 +795,14 @@ test_validation_failure_rolls_back() {
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
     assert_absent "$T_HOME/.config/nocturne/noctalia"
     assert_absent "$T_HOME/.local/bin/noctalia"
-    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/kitty"
+    assert_absent "$T_HOME/.local/bin/starship"
+    assert_absent "$T_HOME/.local/bin/nocturne"
+    assert_absent "$T_HOME/.config/fish/conf.d/nocturne.fish"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "login shell unchanged after rollback"
+    assert_absent "$T_PACMAN/chsh.log"
+    assert_absent "$T_HOME/.local/state/nocturne/default-shell.tsv"
     local remaining=0
     if [[ -d $T_HOME/.local/state/nocturne/backups ]]; then
         remaining=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 | wc -l)
@@ -771,7 +873,9 @@ test_non_arch_fallback_with_commands() {
     preinstall niri
     preinstall noctalia
     preinstall stow
-    preinstall alacritty
+    preinstall kitty
+    preinstall fish
+    preinstall starship
     preinstall swaylock
     run_installer
     assert_eq "$LAST_RC" 0 "non-Arch setup exit code"
@@ -835,21 +939,20 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$log" "theme-mode-set dark"
     assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneCrimson, mode dark."
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme" file
-    for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
-        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim gtk.css thunar.css; do
+    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
-    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background "#0B0E13"'
-    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'color1 "#F05A68"'
-    assert_contains "$(cat "$theme_dir/ghostty-colors")" 'background = #0B0E13'
-    assert_contains "$(cat "$theme_dir/ghostty-colors")" 'palette = 1=#F05A68'
-    assert_contains "$(cat "$theme_dir/foot-colors.ini")" 'background=0B0E13'
-    assert_contains "$(cat "$theme_dir/foot-colors.ini")" 'regular1=F05A68'
-    assert_contains "$(cat "$theme_dir/wezterm-colors.lua")" 'background = "#0B0E13"'
+    assert_absent "$theme_dir/alacritty.toml"
+    assert_absent "$theme_dir/ghostty-colors"
+    assert_absent "$theme_dir/foot-colors.ini"
+    assert_absent "$theme_dir/wezterm-colors.lua"
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background #0B0E13'
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'color1 #F05A68'
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'active_tab_background #141922'
     assert_contains "$(cat "$theme_dir/nvim.lua")" 'set(0, "Normal", { fg = "#E8E4DD", bg = "#0B0E13" })'
     assert_contains "$(cat "$theme_dir/vim.vim")" 'highlight Normal guifg=#E8E4DD guibg=#0B0E13'
 
@@ -860,10 +963,8 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$LAST_OUT" "Noctalia palette updated: NocturneMonochrome, mode light."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "theme state"
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038"'
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#F2F1EE"'
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'foreground = "#15171A"'
-    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background "#F2F1EE"'
-    assert_contains "$(cat "$theme_dir/wezterm-colors.lua")" 'background = "#F2F1EE"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #F2F1EE'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'foreground #15171A'
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneMonochrome"
     assert_contains "$log" "theme-mode-set light"
@@ -874,7 +975,7 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$LAST_OUT" "Resetting theme to default nocturne-crimson (dark)."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=dark\nresolved=dark' "setup resets theme to default"
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneCrimson"
     assert_contains "$log" "theme-mode-set dark"
@@ -890,7 +991,7 @@ test_theme_auto_mode() {
     assert_contains "$LAST_OUT" "Noctalia palette updated: NocturneCrimson, mode auto."
     assert_contains "$LAST_OUT" "Auto mode: Noctalia follows its day/night schedule."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=auto\nresolved=light' "auto state"
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#F4EFE8"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #F4EFE8'
     local log
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneCrimson"
@@ -915,7 +1016,7 @@ EOF
     assert_eq "$LAST_RC" 0 "auto fallback exit code"
     assert_contains "$LAST_OUT" "Noctalia is not running; auto uses the local fallback (dark)"
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=auto\nresolved=dark' "auto fallback state"
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/alacritty.toml")" 'background = "#0B0E13"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
 }
 
 test_theme_preview_list_help() {
@@ -990,17 +1091,17 @@ test_theme_rollback_and_invalid_state() {
     run_installer theme set nocturne-crimson dark
     assert_eq "$LAST_RC" 0 "initial theme set"
     local theme_dir="$T_HOME/.local/state/nocturne/theme"
-    local before_state before_niri before_alacritty
+    local before_state before_niri before_kitty
     before_state=$(cat "$theme_dir/state")
     before_niri=$(cat "$theme_dir/niri-colors.kdl")
-    before_alacritty=$(cat "$theme_dir/alacritty.toml")
+    before_kitty=$(cat "$theme_dir/kitty-colors.conf")
 
     TEST_NIRI_FAIL=1 run_installer theme set nocturne-monochrome light
     [[ $LAST_RC -ne 0 ]] || fail "theme set should fail when niri validation fails"
     assert_contains "$LAST_OUT" "Generated Niri colors failed validation"
     assert_eq "$(cat "$theme_dir/state")" "$before_state" "state unchanged after failed validation"
     assert_eq "$(cat "$theme_dir/niri-colors.kdl")" "$before_niri" "niri colors unchanged after failed validation"
-    assert_eq "$(cat "$theme_dir/alacritty.toml")" "$before_alacritty" "alacritty colors unchanged after failed validation"
+    assert_eq "$(cat "$theme_dir/kitty-colors.conf")" "$before_kitty" "kitty colors unchanged after failed validation"
     local leftovers
     leftovers=$(find "$theme_dir" -maxdepth 1 -name '.render.*' | wc -l)
     assert_eq "$leftovers" 0 "no temporary render directories left behind"
@@ -1010,7 +1111,7 @@ test_theme_rollback_and_invalid_state() {
     assert_contains "$LAST_OUT" "Noctalia is not running; only generated theme files were updated"
     assert_contains "$(cat "$theme_dir/state")" "mode=light"
     assert_contains "$(cat "$theme_dir/state")" "resolved=light"
-    assert_contains "$(cat "$theme_dir/alacritty.toml")" 'background = "#F4EFE8"'
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background #F4EFE8'
 
     printf 'profile=nocturne-crimson\nmode=wrong\nresolved=light\n' >"$theme_dir/state"
     run_installer theme show
@@ -1059,7 +1160,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 16 101 4"
+    assert_contains "$out" "counts 17 101 4"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1080,44 +1181,69 @@ test_fixed_core_components_and_theme() {
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
     assert_contains "$LAST_OUT" "Official packages: 101 required"
-    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia alacritty"
+    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf suricata"
 
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_link_to "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
-    assert_link_to "$T_HOME/.config/nocturne/alacritty/alacritty.toml" "$REPO_ROOT/stow/alacritty/.config/nocturne/alacritty/alacritty.toml"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
+    assert_link_to "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
     assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
+    assert_link_to "$T_HOME/.config/uwsm/env-niri.d/nocturne" "$REPO_ROOT/data/integration/uwsm-niri-env.sh"
+    assert_link_to "$T_HOME/.config/fish/conf.d/nocturne.fish" "$REPO_ROOT/data/integration/fish-nocturne.fish"
     assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
-    assert_absent "$T_HOME/.local/bin/kitty"
-    assert_absent "$T_HOME/.local/bin/starship"
+    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
+    assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
+    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/ghostty"
+    assert_absent "$T_HOME/.local/bin/foot"
+    assert_absent "$T_HOME/.local/bin/wezterm"
     assert_absent "$T_HOME/.local/bin/zeditor"
-    assert_absent "$T_HOME/.config/nocturne/kitty/kitty.conf"
-    assert_absent "$T_HOME/.config/nocturne/starship/starship.toml"
-    assert_absent "$T_HOME/.config/nocturne/zed/settings.json"
-    assert_absent "$T_HOME/.config/fish/conf.d/nocturne.fish"
+    assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
+    assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
+    assert_absent "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
     assert_absent "$T_HOME/.config/nocturne/bash/bashrc"
+    assert_absent "$T_HOME/.config/nocturne/zsh/zshrc"
+    assert_absent "$T_HOME/.config/nocturne/zed/settings.json"
     assert_absent "$T_HOME/.config/niri"
+    assert_absent "$T_HOME/.config/noctalia"
+    assert_absent "$T_HOME/.config/kitty"
     assert_absent "$T_HOME/.config/fish/config.fish"
+    assert_absent "$T_HOME/.config/starship.toml"
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme"
     local file
-    for file in niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors \
-        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim gtk.css thunar.css; do
+    for file in niri-colors.kdl kitty-colors.conf nvim.lua vim.vim gtk.css thunar.css; do
         assert_file "$theme_dir/$file"
         assert_eq "$(stat -c %a "$theme_dir/$file")" 644 "mode of $file"
     done
-    assert_contains "$(cat "$theme_dir/alacritty.toml")" 'background = "#0B0E13"'
+    assert_absent "$theme_dir/alacritty.toml"
+    assert_absent "$theme_dir/ghostty-colors"
+    assert_absent "$theme_dir/foot-colors.ini"
+    assert_absent "$theme_dir/wezterm-colors.lua"
+    assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background #0B0E13'
     assert_contains "$(cat "$theme_dir/niri-colors.kdl")" 'active-color "#EA5367"'
 
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "uninstall core components exit code"
     assert_absent "$T_HOME/.config/nocturne/niri/config.kdl"
     assert_absent "$T_HOME/.config/nocturne/noctalia/config.toml"
-    assert_absent "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    assert_absent "$T_HOME/.config/nocturne/kitty/kitty.conf"
+    assert_absent "$T_HOME/.config/nocturne/fish/config.fish"
+    assert_absent "$T_HOME/.config/nocturne/starship/starship.toml"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
+    assert_absent "$T_HOME/.config/uwsm/env-niri.d/nocturne"
+    assert_absent "$T_HOME/.config/fish/conf.d/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/noctalia"
-    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.local/bin/kitty"
+    assert_absent "$T_HOME/.local/bin/starship"
+    assert_absent "$T_HOME/.local/bin/nocturne"
+    assert_absent "$T_HOME/.local/share/fish/completions/nocturne.fish"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "uninstall restores login shell"
+    assert_absent "$T_HOME/.local/state/nocturne/default-shell.tsv"
 }
 
 
@@ -1436,58 +1562,126 @@ test_non_tty_setup_dry_run() {
     assert_absent "$T_HOME/.config"
 }
 
-test_path_blocks_and_uninstall_ownership() {
+test_legacy_shell_blocks_and_uninstall_ownership() {
     export TEST_FONTS=1
-    preinstall stow
-    printf "alias ll='ls -l'\n" >"$T_HOME/.bashrc"
+    preinstall_all
+    local state_dir="$T_HOME/.local/state/nocturne"
+    local bashrc="$T_HOME/.bashrc"
+    local zshrc="$T_HOME/.zshrc"
+    local fish_path="$T_HOME/.config/fish/conf.d/nocturne-path.fish"
+    mkdir -p "${fish_path%/*}" "$state_dir/shell-backups"
+    printf "alias ll='ls -l'\n" >"$bashrc"
+    printf '# >>> nocturne source >>>\n. x\n# <<< nocturne source <<<\n' >>"$bashrc"
+    # shellcheck disable=SC2016 # Assert the literal block content from v0.1.0.
+    printf '# >>> nocturne path >>>\nexport PATH="$HOME/.local/bin:$PATH"\n# <<< nocturne path <<<\n' >>"$bashrc"
+    printf 'keep zsh\n# >>> nocturne source >>>\nsource x\n# <<< nocturne source <<<\n' >"$zshrc"
+    # shellcheck disable=SC2016 # Assert the literal block content from v0.1.0.
+    printf '# >>> nocturne path >>>\nfish_add_path --global $HOME/.local/bin\n# <<< nocturne path <<<\n' >"$fish_path"
+    printf 'backup\n' >"$state_dir/shell-backups/.bashrc.bak"
+    printf '.bashrc\t0\t%s\n.zshrc\t0\t%s\n.config/fish/conf.d/nocturne-path.fish\t1\t%s\n' \
+        "$state_dir/shell-backups/.bashrc.bak" "$state_dir/shell-backups/zshrc.bak" \
+        "$state_dir/shell-backups/nocturne-path.fish.bak" >"$state_dir/path-blocks.tsv"
+    printf '.bashrc\t0\t-\n.zshrc\t0\t-\n' >"$state_dir/source-blocks.tsv"
+
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "setup exit code"
-    local bashrc="$T_HOME/.bashrc"
-    local state_dir="$T_HOME/.local/state/nocturne"
-    assert_contains "$(cat "$bashrc")" "alias ll='ls -l'"
-    assert_contains "$(cat "$bashrc")" "# >>> nocturne path >>>"
-    # shellcheck disable=SC2016 # Assert the literal snippet written to the rc file.
-    assert_contains "$(cat "$bashrc")" 'export PATH="$HOME/.local/bin:$PATH"'
+    assert_eq "$(cat "$bashrc")" "alias ll='ls -l'" "bashrc user content preserved"
+    assert_eq "$(cat "$zshrc")" "keep zsh" "zshrc user content preserved"
+    [[ $(cat "$bashrc") != *"# >>> nocturne"* ]] || fail "setup should remove legacy bash blocks"
+    [[ $(cat "$zshrc") != *"# >>> nocturne"* ]] || fail "setup should remove legacy zsh blocks"
+    assert_absent "$fish_path"
+    assert_absent "$state_dir/path-blocks.tsv"
+    assert_absent "$state_dir/source-blocks.tsv"
+    assert_absent "$state_dir/shell-backups"
+    assert_absent "$T_HOME/.local/state/nocturne/backups"
     assert_link_to "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
-    assert_link_to "$T_HOME/.local/share/bash-completion/completions/nocturne" \
-        "$REPO_ROOT/cli/completions/nocturne.bash"
-    assert_link_to "$T_HOME/.local/share/zsh/site-functions/_nocturne" \
-        "$REPO_ROOT/cli/completions/_nocturne"
     assert_link_to "$T_HOME/.local/share/fish/completions/nocturne.fish" \
         "$REPO_ROOT/cli/completions/nocturne.fish"
-    assert_file "$state_dir/path-blocks.tsv"
-    assert_file "$state_dir/shell-backups/.bashrc.bak"
-    assert_contains "$(cat "$state_dir/shell-backups/.bashrc.bak")" "alias ll='ls -l'"
+    assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
+    assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "idempotent setup exit code"
-    local block_count
-    block_count=$(grep -cFx -- '# >>> nocturne path >>>' "$bashrc")
-    assert_eq "$block_count" 1 "bash PATH block count"
-
-    TEST_SHELL=/usr/bin/fish run_installer --skip-packages
-    assert_eq "$LAST_RC" 0 "fish PATH setup exit code"
-    local fish_file="$T_HOME/.config/fish/conf.d/nocturne-path.fish"
-    assert_file "$fish_file"
-    # shellcheck disable=SC2016 # Assert the literal snippet written to the fish file.
-    assert_contains "$(cat "$fish_file")" 'fish_add_path --global $HOME/.local/bin'
-    local state_lines
-    state_lines=$(wc -l <"$state_dir/path-blocks.tsv")
-    assert_eq "$state_lines" 2 "PATH block state records"
+    assert_eq "$(cat "$bashrc")" "alias ll='ls -l'" "bashrc unchanged on rerun"
+    assert_absent "$fish_path"
 
     rm -- "$T_HOME/.local/bin/nocturne"
     printf 'user wrapper\n' >"$T_HOME/.local/bin/nocturne"
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "uninstall exit code"
-    assert_contains "$(cat "$bashrc")" "alias ll='ls -l'"
-    [[ $(cat "$bashrc") != *"# >>> nocturne path >>>"* ]] || fail "uninstall should remove the bash PATH block"
-    assert_absent "$fish_file"
+    assert_eq "$(cat "$bashrc")" "alias ll='ls -l'" "uninstall leaves bashrc untouched"
+    assert_eq "$(cat "$zshrc")" "keep zsh" "uninstall leaves zshrc untouched"
     assert_absent "$state_dir/path-blocks.tsv"
+    assert_absent "$state_dir/source-blocks.tsv"
     assert_absent "$T_HOME/.local/share/bash-completion/completions/nocturne"
     assert_absent "$T_HOME/.local/share/zsh/site-functions/_nocturne"
     assert_absent "$T_HOME/.local/share/fish/completions/nocturne.fish"
     assert_file "$T_HOME/.local/bin/nocturne"
     assert_contains "$(cat "$T_HOME/.local/bin/nocturne")" "user wrapper"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "uninstall restores login shell"
+}
+
+test_default_shell_setup_and_restore() {
+    export TEST_FONTS=1
+    preinstall_all
+    local state_file="$T_HOME/.local/state/nocturne/default-shell.tsv"
+    local user
+    user=$(id -un)
+
+    run_installer --skip-packages --dry-run
+    assert_eq "$LAST_RC" 0 "dry-run default shell exit code"
+    assert_contains "$LAST_OUT" "[dry-run] chsh -s $T_STUB/fish $user"
+    assert_absent "$T_PACMAN/chsh.log"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "dry-run leaves login shell unchanged"
+    assert_absent "$state_file"
+
+    TEST_CHSH_FAIL=1 run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "chsh failure should not fail setup"
+    assert_contains "$LAST_OUT" "Could not change login shell to $T_STUB/fish."
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/bash" "failed chsh leaves login shell unchanged"
+    assert_absent "$state_file"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup applies fish login shell"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "$T_STUB/fish" "login shell set to fish"
+    assert_eq "$(cat "$state_file")" "$(printf '/usr/bin/bash\t%s' "$T_STUB/fish")" "saved shell state"
+    assert_contains "$LAST_OUT" "Login shell set to $T_STUB/fish (was /usr/bin/bash)."
+    assert_contains "$LAST_OUT" "Login shell: $T_STUB/fish (fish: $T_STUB/fish)"
+
+    : >"$T_PACMAN/chsh.log"
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "idempotent setup exit code"
+    assert_contains "$LAST_OUT" "Login shell is already $T_STUB/fish."
+    assert_eq "$(wc -l <"$T_PACMAN/chsh.log")" 0 "rerun should not invoke chsh"
+    assert_eq "$(cat "$state_file")" "$(printf '/usr/bin/bash\t%s' "$T_STUB/fish")" "state preserved on rerun"
+
+    printf '/usr/bin/zsh\n' >"$T_PACMAN/login-shell"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall with user-changed shell"
+    assert_contains "$LAST_OUT" "Login shell is /usr/bin/zsh, not the Nocturne-managed $T_STUB/fish; leaving it unchanged."
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/zsh" "user-changed shell preserved"
+    assert_absent "$state_file"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup after user shell change"
+    assert_eq "$(cat "$state_file")" "$(printf '/usr/bin/zsh\t%s' "$T_STUB/fish")" "saved shell state for changed previous shell"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall restores previous shell"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/zsh" "restored previous login shell"
+    assert_contains "$LAST_OUT" "Restored login shell to /usr/bin/zsh."
+    assert_absent "$state_file"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup before restore failure"
+    TEST_CHSH_FAIL=1 run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall survives restore failure"
+    assert_contains "$LAST_OUT" "Could not restore login shell to /usr/bin/zsh."
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "$T_STUB/fish" "failed restore leaves login shell unchanged"
+    assert_file "$state_file"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "uninstall retries restore"
+    assert_eq "$(cat "$T_PACMAN/login-shell")" "/usr/bin/zsh" "restored login shell after retry"
+    assert_absent "$state_file"
 }
 
 test_prune_rotation() {
@@ -1531,7 +1725,7 @@ test_prune_rotation() {
 test_restore_retention_and_ownership() {
     export TEST_FONTS=1
     preinstall stow
-    mkdir -p "$T_HOME/.config/nocturne/niri" "$T_HOME/.config/nocturne/alacritty"
+    mkdir -p "$T_HOME/.config/nocturne/niri" "$T_HOME/.config/nocturne/kitty"
     printf 'old niri\n' >"$T_HOME/.config/nocturne/niri/config.kdl"
     run_installer --skip-packages --backup-retention 1
     assert_eq "$LAST_RC" 0 "setup exit code"
@@ -1542,8 +1736,8 @@ test_restore_retention_and_ownership() {
 
     rm -- "$T_HOME/.config/nocturne/niri/config.kdl"
     printf 'current niri\n' >"$T_HOME/.config/nocturne/niri/config.kdl"
-    rm -- "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
-    ln -s /tmp/foreign-alacritty "$T_HOME/.config/nocturne/alacritty/alacritty.toml"
+    rm -- "$T_HOME/.config/nocturne/kitty/kitty.conf"
+    ln -s /tmp/foreign-kitty "$T_HOME/.config/nocturne/kitty/kitty.conf"
 
     NOCTURNE_BACKUP_RETENTION=1 run_installer restore
     assert_eq "$LAST_RC" 0 "restore exit code"
@@ -1553,8 +1747,8 @@ test_restore_retention_and_ownership() {
     pre_snap=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '*-pre-restore' | head -n 1)
     [[ -n $pre_snap ]] || fail "expected a pre-restore snapshot"
     assert_contains "$(cat "$pre_snap/.config/nocturne/niri/config.kdl")" "current niri"
-    [[ -L $T_HOME/.config/nocturne/alacritty/alacritty.toml ]] || fail "foreign symlink should remain"
-    assert_eq "$(readlink "$T_HOME/.config/nocturne/alacritty/alacritty.toml")" "/tmp/foreign-alacritty" "foreign symlink target"
+    [[ -L $T_HOME/.config/nocturne/kitty/kitty.conf ]] || fail "foreign symlink should remain"
+    assert_eq "$(readlink "$T_HOME/.config/nocturne/kitty/kitty.conf")" "/tmp/foreign-kitty" "foreign symlink target"
     local count
     count=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d | wc -l)
     assert_eq "$count" 2 "restore keeps source and pre-restore snapshots"
@@ -1565,12 +1759,12 @@ test_integration_wrappers_and_conflicts() {
     export TEST_FONTS=1
     preinstall_all
     mkdir -p "$T_HOME/.config/niri" "$T_HOME/.config/noctalia" \
-        "$T_HOME/.config/alacritty" "$T_HOME/.local/bin" \
+        "$T_HOME/.config/kitty" "$T_HOME/.local/bin" \
         "$T_HOME/.config/systemd/user/niri.service.d"
     printf 'native niri\n' >"$T_HOME/.config/niri/config.kdl"
     printf 'native noctalia\n' >"$T_HOME/.config/noctalia/config.toml"
-    printf 'native alacritty\n' >"$T_HOME/.config/alacritty/alacritty.toml"
-    printf 'native alacritty wrapper\n' >"$T_HOME/.local/bin/alacritty"
+    printf 'native kitty config\n' >"$T_HOME/.config/kitty/kitty.conf"
+    printf 'native kitty wrapper\n' >"$T_HOME/.local/bin/kitty"
     printf 'native niri drop-in\n' >"$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
     printf "alias keep='true'\n" >"$T_HOME/.bashrc"
 
@@ -1578,29 +1772,33 @@ test_integration_wrappers_and_conflicts() {
     assert_eq "$LAST_RC" 0 "integration setup exit code"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
     assert_contains "$(cat "$T_HOME/.config/noctalia/config.toml")" "native noctalia"
-    assert_contains "$(cat "$T_HOME/.config/alacritty/alacritty.toml")" "native alacritty"
-    assert_contains "$(cat "$T_HOME/.bashrc")" "alias keep='true'"
+    assert_contains "$(cat "$T_HOME/.config/kitty/kitty.conf")" "native kitty config"
+    assert_eq "$(cat "$T_HOME/.bashrc")" "alias keep='true'" "user bashrc preserved"
     assert_link_to "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
-    assert_link_to "$T_HOME/.local/bin/alacritty" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
+    assert_link_to "$T_HOME/.local/bin/kitty" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_link_to "$T_HOME/.local/bin/noctalia" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_link_to "$T_HOME/.local/bin/starship" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_link_to "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf" "$REPO_ROOT/data/integration/niri.service.conf"
 
     local snap
     snap=$(find "$T_HOME/.local/state/nocturne/backups" -mindepth 1 -maxdepth 1 -type d | head -n 1)
     assert_file "$snap/manifest.tsv"
-    assert_contains "$(cat "$snap/manifest.tsv")" ".local/bin/alacritty"
+    assert_contains "$(cat "$snap/manifest.tsv")" ".local/bin/kitty"
     assert_contains "$(cat "$snap/manifest.tsv")" ".config/systemd/user/niri.service.d/nocturne.conf"
-    assert_contains "$(cat "$snap/.local/bin/alacritty")" "native alacritty wrapper"
+    assert_contains "$(cat "$snap/.local/bin/kitty")" "native kitty wrapper"
     assert_contains "$(cat "$snap/.config/systemd/user/niri.service.d/nocturne.conf")" "native niri drop-in"
-    assert_file "$T_HOME/.local/state/nocturne/shell-backups/.bashrc.bak"
+    assert_absent "$T_HOME/.local/state/nocturne/shell-backups"
 
     local cmd
-    for cmd in alacritty noctalia; do
+    for cmd in kitty noctalia starship; do
         cat >"$T_STUB/$cmd" <<'EOF'
 #!/usr/bin/env bash
 {
     printf 'args=%s\n' "$*"
+    printf 'KITTY_CONFIG_DIRECTORY=%s\n' "${KITTY_CONFIG_DIRECTORY-}"
     printf 'NOCTALIA_CONFIG_HOME=%s\n' "${NOCTALIA_CONFIG_HOME-}"
+    printf 'STARSHIP_CONFIG=%s\n' "${STARSHIP_CONFIG-}"
 } >>"$TEST_WRAPPER_LOG"
 EOF
         chmod +x "$T_STUB/$cmd"
@@ -1616,28 +1814,32 @@ EOF
         cat "$wlog"
     }
     local out
-    out=$(wrapper_run alacritty)
-    assert_contains "$out" "args=--config-file $root/alacritty/alacritty.toml"
-    out=$(wrapper_run noctalia)
+    out=$(wrapper_run kitty --version)
+    assert_contains "$out" "args=--version"
+    assert_contains "$out" "KITTY_CONFIG_DIRECTORY=$root/kitty"
+    out=$(wrapper_run noctalia msg)
     assert_contains "$out" "NOCTALIA_CONFIG_HOME=$root"
+    out=$(wrapper_run starship --version)
+    assert_contains "$out" "STARSHIP_CONFIG=$root/starship/starship.toml"
 
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "integration uninstall exit code"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
     assert_contains "$(cat "$T_HOME/.config/noctalia/config.toml")" "native noctalia"
-    assert_contains "$(cat "$T_HOME/.config/alacritty/alacritty.toml")" "native alacritty"
-    assert_contains "$(cat "$T_HOME/.bashrc")" "alias keep='true'"
-    [[ $(cat "$T_HOME/.bashrc") != *"# >>> nocturne"* ]] || fail "uninstall should remove bash blocks"
+    assert_contains "$(cat "$T_HOME/.config/kitty/kitty.conf")" "native kitty config"
+    assert_eq "$(cat "$T_HOME/.bashrc")" "alias keep='true'" "uninstall preserves user bashrc"
     assert_absent "$T_HOME/.config/nocturne/niri/config.kdl"
-    assert_absent "$T_HOME/.local/bin/alacritty"
+    assert_absent "$T_HOME/.config/nocturne/kitty/kitty.conf"
+    assert_absent "$T_HOME/.local/bin/kitty"
     assert_absent "$T_HOME/.local/bin/noctalia"
+    assert_absent "$T_HOME/.local/bin/starship"
     assert_absent "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf"
 
     run_installer restore
     assert_eq "$LAST_RC" 0 "integration restore exit code"
-    assert_file "$T_HOME/.local/bin/alacritty"
-    [[ ! -L $T_HOME/.local/bin/alacritty ]] || fail "restored wrapper conflict should be a regular file"
-    assert_contains "$(cat "$T_HOME/.local/bin/alacritty")" "native alacritty wrapper"
+    assert_file "$T_HOME/.local/bin/kitty"
+    [[ ! -L $T_HOME/.local/bin/kitty ]] || fail "restored wrapper conflict should be a regular file"
+    assert_contains "$(cat "$T_HOME/.local/bin/kitty")" "native kitty wrapper"
     assert_contains "$(cat "$T_HOME/.config/systemd/user/niri.service.d/nocturne.conf")" "native niri drop-in"
     assert_contains "$(cat "$T_HOME/.config/niri/config.kdl")" "native niri"
 }
@@ -1734,21 +1936,21 @@ test_restore_failure_rolls_back() {
     local backup_root="$T_HOME/.local/state/nocturne/backups"
     local snap="$backup_root/20260101-000001"
     local niri="$T_HOME/.config/nocturne/niri/config.kdl"
-    local alacritty="$T_HOME/.config/nocturne/alacritty/alacritty.toml"
-    mkdir -p "${niri%/*}" "${alacritty%/*}" "$snap/.config/nocturne/niri" \
-        "$snap/.config/nocturne/alacritty"
+    local kitty="$T_HOME/.config/nocturne/kitty/kitty.conf"
+    mkdir -p "${niri%/*}" "${kitty%/*}" "$snap/.config/nocturne/niri" \
+        "$snap/.config/nocturne/kitty"
     printf 'current niri\n' >"$niri"
-    printf 'current alacritty\n' >"$alacritty"
+    printf 'current kitty\n' >"$kitty"
     printf 'snapshot niri\n' >"$snap/.config/nocturne/niri/config.kdl"
-    printf 'snapshot alacritty\n' >"$snap/.config/nocturne/alacritty/alacritty.toml"
-    printf 'file\t.config/nocturne/niri/config.kdl\t-\nfile\t.config/nocturne/alacritty/alacritty.toml\t-\n' \
+    printf 'snapshot kitty\n' >"$snap/.config/nocturne/kitty/kitty.conf"
+    printf 'file\t.config/nocturne/niri/config.kdl\t-\nfile\t.config/nocturne/kitty/kitty.conf\t-\n' \
         >"$snap/manifest.tsv"
 
     cat >"$T_STUB/cp" <<'EOF'
 #!/usr/bin/env bash
 for arg in "$@"; do
     case "$arg" in
-        */alacritty.toml)
+        */kitty.conf)
             printf 'simulated copy failure\n' >&2
             exit 1
             ;;
@@ -1762,7 +1964,7 @@ EOF
     [[ $LAST_RC -ne 0 ]] || fail "restore should fail when a copy fails"
     assert_contains "$LAST_OUT" "Restore failed after 1 of 2 entries. Rolling back."
     assert_contains "$(cat "$niri")" "current niri"
-    assert_contains "$(cat "$alacritty")" "current alacritty"
+    assert_contains "$(cat "$kitty")" "current kitty"
     assert_contains "$(cat "$snap/.config/nocturne/niri/config.kdl")" "snapshot niri"
     local pre_restore
     pre_restore=$(find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '*-pre-restore*' | wc -l)
@@ -1914,12 +2116,11 @@ test_shell_block_hardening() {
         export NOCTURNE_ROOT="$REPO_ROOT"
         source "$REPO_ROOT/lib/common.sh"
         source "$REPO_ROOT/lib/rc-block.sh"
-        source "$REPO_ROOT/lib/source-block.sh"
-        source "$REPO_ROOT/lib/source-block-cli.sh"
+        source "$REPO_ROOT/lib/shell-block-cleanup.sh"
         DRY_RUN=0
-        source_block_remove_all 0
+        legacy_shell_blocks_remove_all
     ); then
-        fail "source block removal should reject traversal state entries"
+        fail "legacy shell block removal should reject traversal state entries"
     fi
     assert_contains "$out" "Invalid path in source block state: ../escape"
     assert_contains "$(cat "$bashrc")" "# >>> nocturne source >>>"
@@ -1932,13 +2133,11 @@ test_shell_block_hardening() {
         export NOCTURNE_ROOT="$REPO_ROOT"
         source "$REPO_ROOT/lib/common.sh"
         source "$REPO_ROOT/lib/rc-block.sh"
-        source "$REPO_ROOT/lib/path-block.sh"
-        source "$REPO_ROOT/lib/path-block-remove.sh"
-        source "$REPO_ROOT/lib/path-block-cli.sh"
+        source "$REPO_ROOT/lib/shell-block-cleanup.sh"
         DRY_RUN=0
-        path_block_remove_all 0
+        legacy_shell_blocks_remove_all
     ); then
-        fail "PATH block removal should reject unexpected state targets"
+        fail "legacy PATH block removal should reject unexpected state targets"
     fi
     assert_contains "$out" "Unexpected target in PATH block state: .local/bin/nocturne"
     assert_contains "$(cat "$bashrc")" "# >>> nocturne path >>>"
@@ -2292,31 +2491,31 @@ test_aur_hardening() {
 test_wrapper_recursion_and_relative_path() {
     local selfbin="$T_HOME/selfbin"
     mkdir -p "$selfbin"
-    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$selfbin/alacritty"
-    cat >"$T_STUB/alacritty" <<'EOF'
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$selfbin/kitty"
+    cat >"$T_STUB/kitty" <<'EOF'
 #!/usr/bin/env bash
-printf 'stub args=%s\n' "$*"
+printf 'stub args=%s config=%s\n' "$*" "${KITTY_CONFIG_DIRECTORY-}"
 EOF
-    chmod +x "$T_STUB/alacritty"
+    chmod +x "$T_STUB/kitty"
 
     local out
     out=$(env -i HOME="$T_HOME" PATH="$selfbin:$T_STUB:$SANDBOX_BIN" \
-        "$selfbin/alacritty" --version)
-    assert_contains "$out" "stub args=--config-file $T_HOME/.config/nocturne/alacritty/alacritty.toml --version"
+        "$selfbin/kitty" --version)
+    assert_contains "$out" "stub args=--version config=$T_HOME/.config/nocturne/kitty"
 
     mkdir -p "$T_HOME/selfbin2" "$T_HOME/work/bin"
-    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/selfbin2/alacritty"
-    cat >"$T_HOME/work/bin/alacritty" <<'EOF'
+    ln -s "$REPO_ROOT/data/integration/wrapper.sh" "$T_HOME/selfbin2/kitty"
+    cat >"$T_HOME/work/bin/kitty" <<'EOF'
 #!/usr/bin/env bash
-printf 'relative args=%s\n' "$*"
+printf 'relative args=%s config=%s\n' "$*" "${KITTY_CONFIG_DIRECTORY-}"
 EOF
-    chmod +x "$T_HOME/work/bin/alacritty"
+    chmod +x "$T_HOME/work/bin/kitty"
     out=$(
         cd "$T_HOME/work"
         env -i HOME="$T_HOME" PATH="bin:$T_STUB:$SANDBOX_BIN" \
-            "$T_HOME/selfbin2/alacritty" --version
+            "$T_HOME/selfbin2/kitty" --version
     )
-    assert_contains "$out" "relative args=--config-file $T_HOME/.config/nocturne/alacritty/alacritty.toml --version"
+    assert_contains "$out" "relative args=--version config=$T_HOME/.config/nocturne/kitty"
 }
 
 test_update_rejects_dirty_tree() {
@@ -2367,7 +2566,8 @@ run_test "profiles save, load, delete" test_profiles_save_load_delete
 run_test "doctor reports fixed packages" test_doctor_reports_packages
 run_test "update reapplies profile" test_update_reapplies_profile
 run_test "non-TTY dry run" test_non_tty_setup_dry_run
-run_test "PATH blocks and uninstall ownership" test_path_blocks_and_uninstall_ownership
+run_test "legacy shell blocks and uninstall ownership" test_legacy_shell_blocks_and_uninstall_ownership
+run_test "default login shell setup and restore" test_default_shell_setup_and_restore
 run_test "prune rotation safety" test_prune_rotation
 run_test "restore retention and ownership" test_restore_retention_and_ownership
 run_test "restore rejects unsafe snapshots" test_restore_rejects_unsafe_snapshots

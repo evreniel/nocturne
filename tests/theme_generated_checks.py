@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -10,14 +9,11 @@ from pathlib import Path
 from theme_check_common import expect, fail, run_tool, temp_env
 from theme_generated_editor_checks import check_nvim, check_vim
 from theme_generated_gtk_checks import check_gtk
-from theme_generated_terminal_checks import (
-    check_alacritty, check_foot, check_ghostty, check_kitty, check_wezterm,
-)
+from theme_generated_terminal_checks import check_kitty, check_kitty_parse
 from theme_token_checks import ROOT, VARIANTS
 
 FILES = (
-    "niri-colors.kdl", "alacritty.toml", "kitty-colors.conf", "ghostty-colors",
-    "foot-colors.ini", "wezterm-colors.lua", "nvim.lua", "vim.vim",
+    "niri-colors.kdl", "kitty-colors.conf", "nvim.lua", "vim.vim",
     "gtk.css", "thunar.css",
 )
 RENDER_SCRIPT = """
@@ -58,26 +54,15 @@ def _validate_dir(
             fail(errors, label, "missing generated header")
         if "${" in text or "THEME_TOKENS" in text:
             fail(errors, label, "unexpanded template marker")
-    if "alacritty.toml" in contents:
-        check_alacritty(
-            "generated alacritty.toml", theme_dir / "alacritty.toml", tokens, errors
-        )
+    env = temp_env(home)
     if "kitty-colors.conf" in contents:
         check_kitty(
             "generated kitty-colors.conf", contents["kitty-colors.conf"], tokens, errors
         )
-    if "ghostty-colors" in contents:
-        check_ghostty(
-            "generated ghostty-colors", contents["ghostty-colors"], tokens, errors
-        )
-    if "foot-colors.ini" in contents:
-        check_foot(
-            "generated foot-colors.ini", contents["foot-colors.ini"], tokens, errors
-        )
-    if "wezterm-colors.lua" in contents:
-        check_wezterm(
-            "generated wezterm-colors.lua",
-            contents["wezterm-colors.lua"], tokens, errors,
+        check_kitty_parse(
+            "generated kitty-colors.conf parse",
+            ROOT / "stow/kitty/.config/nocturne/kitty/kitty.conf",
+            env, errors,
         )
     if "nvim.lua" in contents:
         check_nvim(
@@ -91,17 +76,15 @@ def _validate_dir(
     if "niri-colors.kdl" in contents:
         text = contents["niri-colors.kdl"]
         expect(errors, "generated niri-colors.kdl", text,
-                f'active-color "{tokens["primary"]}"')
+               f'active-color "{tokens["primary"]}"')
         expect(errors, "generated niri-colors.kdl", text,
-                f'inactive-color "{tokens["outline_variant"]}"')
+               f'inactive-color "{tokens["outline_variant"]}"')
         expect(errors, "generated niri-colors.kdl", text,
-                f'urgent-color "{tokens["error"]}"')
+               f'urgent-color "{tokens["error"]}"')
         run_tool("generated niri-colors.kdl",
-             ["niri", "validate", "-c", str(theme_dir / "niri-colors.kdl")], errors)
-    for name in ("wezterm-colors.lua", "nvim.lua"):
-        if name in contents:
-            run_tool(f"generated {name}", ["luac", "-p", str(theme_dir / name)], errors)
-    env = temp_env(home)
+                 ["niri", "validate", "-c", str(theme_dir / "niri-colors.kdl")], errors)
+    if "nvim.lua" in contents:
+        run_tool("generated nvim.lua", ["luac", "-p", str(theme_dir / "nvim.lua")], errors)
     error_check = 'lua if vim.v.errmsg ~= "" then vim.cmd("cquit 1") end'
     for name, command in (
         ("nvim.lua", ["nvim", "--headless", "--clean", "-c",
@@ -121,11 +104,6 @@ def _validate_dir(
              "-c", init_check, "-c", "qa!"],
             errors, env=env,
         )
-    if "foot-colors.ini" in contents and shutil.which("foot"):
-        config_dir = home / ".config/foot"
-        config_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "stow/foot/.config/nocturne/foot/foot.ini", config_dir / "foot.ini")
-        run_tool("generated foot-colors.ini", ["foot", "--check-config"], errors, env=env)
 
 
 def validate_generated_files(

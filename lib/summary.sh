@@ -7,7 +7,7 @@ fi
 NOCTURNE_SUMMARY_LOADED=1
 
 print_setup_summary() {
-    local theme_summary targets helper helper_state rc=0
+    local theme_summary helper helper_state rc=0 current_shell target_shell
     section "Summary"
     info "Official packages: ${#OFFICIAL_PACKAGES[@]} required"
     info "AUR packages: ${AUR_PACKAGES[*]}"
@@ -30,12 +30,9 @@ print_setup_summary() {
     ((rc == 1)) && theme_summary+=" [default]"
     info "Theme: $theme_summary"
     info "Wallpaper: $WALLPAPER_PATH"
-    if ((${#PATH_BLOCK_TARGETS[@]} > 0)); then
-        targets=${PATH_BLOCK_TARGETS[*]}
-    else
-        targets="none"
-    fi
-    info "PATH block targets: $targets"
+    current_shell=$(default_shell_current 2>/dev/null) || current_shell="unknown"
+    target_shell=$(default_shell_target 2>/dev/null) || target_shell="missing"
+    info "Login shell: $current_shell (fish: $target_shell)"
     info "CLI wrapper: $HOME/.local/bin/nocturne"
     if ((NOCTURNE_WARNINGS > 0)); then
         info "Warnings: $NOCTURNE_WARNINGS (see messages above)"
@@ -43,7 +40,7 @@ print_setup_summary() {
         info "Warnings: none"
     fi
     info "Next steps:"
-    info "  Open a new shell or source your shell config to pick up ~/.local/bin."
+    info "  Start a new Fish session to pick up ~/.local/bin."
     info "  Run: nocturne doctor"
     info "  Switch theme later with: nocturne theme set <profile> <mode>"
 }

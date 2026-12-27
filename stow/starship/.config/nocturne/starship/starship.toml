@@ -1,5 +1,5 @@
 # Nocturne: Starship prompt configuration.
-# Palette matches the Nocturne Crimson dark tokens.
+# Palette follows the active terminal ANSI colors.
 
 palette = "nocturne"
 add_newline = true
@@ -8,14 +8,14 @@ command_timeout = 1000
 format = "$username$hostname$directory$git_branch$git_status$python$nodejs$rust$golang$docker_context$cmd_duration$line_break$character"
 
 [palettes.nocturne]
-primary = "#EA5367"
-secondary = "#8FA3B8"
-tertiary = "#3FA7B2"
-error = "#FF6B6B"
-on_surface = "#E8E4DD"
-on_surface_variant = "#9AA3B2"
-surface = "#0B0E13"
-surface_container = "#141922"
+primary = "bright-red"
+secondary = "blue"
+tertiary = "cyan"
+error = "red"
+on_surface = "white"
+on_surface_variant = "bright-black"
+surface = "black"
+surface_container = "bright-black"
 
 [username]
 show_always = false

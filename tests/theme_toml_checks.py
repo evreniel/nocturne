@@ -51,11 +51,23 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     }
     if noctalia.get("theme") != expected_theme:
         errors.append("Noctalia config theme table does not match the Nocturne default")
-    alacritty = _load_toml("stow/alacritty/.config/nocturne/alacritty/alacritty.toml", errors)
-    if alacritty.get("general", {}).get("import") != [
-        "~/.local/state/nocturne/theme/alacritty.toml"
-    ]:
-        errors.append("Alacritty config does not import the generated theme file")
+
+
+ANSI_NAMES = {
+    "black", "red", "green", "yellow", "blue", "purple", "magenta", "cyan", "white",
+    "bright-black", "bright-red", "bright-green", "bright-yellow", "bright-blue",
+    "bright-purple", "bright-magenta", "bright-cyan", "bright-white",
+}
+STARSHIP_PALETTE = {
+    "primary": "bright-red",
+    "secondary": "blue",
+    "tertiary": "cyan",
+    "error": "red",
+    "on_surface": "white",
+    "on_surface_variant": "bright-black",
+    "surface": "black",
+    "surface_container": "bright-black",
+}
 
 
 def _validate_starship(dark: dict[str, str], errors: list[str]) -> None:
@@ -63,14 +75,11 @@ def _validate_starship(dark: dict[str, str], errors: list[str]) -> None:
     if starship.get("palette") != "nocturne":
         errors.append("starship config: palette must be nocturne")
     colors = starship.get("palettes", {}).get("nocturne", {})
-    for key, token in (
-        ("primary", "primary"), ("secondary", "secondary"),
-        ("tertiary", "tertiary"), ("error", "error"), ("surface", "surface"),
-        ("surface_container", "surface_container"),
-        ("on_surface", "on_surface"), ("on_surface_variant", "on_surface_variant"),
-    ):
-        if str(colors.get(key, "")).upper() != dark[token]:
-            errors.append(f"starship palette: {key} must match {token}")
+    if colors != STARSHIP_PALETTE:
+        errors.append("starship palette: must use the expected ANSI color names")
+    for key, value in colors.items():
+        if not isinstance(value, str) or value not in ANSI_NAMES:
+            errors.append(f"starship palette: {key} must be a named ANSI color")
     if "repo_root_style" not in starship.get("directory", {}):
         errors.append("starship config: directory.repo_root_style is required")
 
