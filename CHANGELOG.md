@@ -11,6 +11,8 @@ Changelog and versions follow Semantic Versioning.
   Font, padding, background opacity and blur, hidden window decorations,
   separator tabs, and generated colors. `Mod+T`, the Kitty wrapper, the Niri
   drop-in, and the UWSM environment set `KITTY_CONFIG_DIRECTORY`.
+- Custom app keybinds: `Mod+B` opens Brave Origin, `Mod+E` opens Thunar, and
+  `Mod+Z` opens Zed.
 - Fish as the default login and interactive shell, with Starship, direnv,
   zoxide, fzf, and eza integration loaded from the isolated Fish config and
   `~/.local/bin` added with `fish_add_path`.
