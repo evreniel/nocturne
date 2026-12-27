@@ -16,14 +16,7 @@ path_block_target_for() {
 }
 
 path_block_selected_shells() {
-    local id shells=() base
-    for id in bash zsh fish; do
-        selection_has_component "$id" && shells+=("$id")
-    done
-    if ((${#shells[@]} > 0)); then
-        printf '%s\n' "${shells[@]}"
-        return 0
-    fi
+    local base
     base=$(basename -- "${SHELL:-bash}")
     case "$base" in
         bash|zsh|fish) printf '%s\n' "$base" ;;

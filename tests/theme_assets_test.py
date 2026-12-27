@@ -12,11 +12,7 @@ from theme_generated_checks import validate_generated_files
 from theme_palette_checks import validate_palette
 from theme_token_checks import PROFILES, ROOT, VARIANTS, load_tokens, required_tokens
 
-EXPECTED_OPTIONAL = {
-    "kitty", "ghostty", "foot", "wezterm", "bash", "zsh", "fish",
-    "starship", "btop", "fastfetch", "zed", "code", "vscodium", "neovim",
-    "helix", "vim", "emacs", "sublime-text",
-}
+CORE_COMPONENTS = ("niri", "noctalia", "alacritty")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WINDOWS_HOME_RE = re.compile(r"C:\\+Users\\+")
 FORBIDDEN = (
@@ -39,26 +35,14 @@ def iter_texts():
             continue
 
 
-def validate_catalog(errors: list[str]) -> list[str]:
-    rows = []
-    path = ROOT / "data/catalog/components.tsv"
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line or line.startswith("#"):
-            continue
-        row = line.split("\t")
-        if len(row) != 6:
-            errors.append(f"data/catalog/components.tsv: malformed row {line!r}")
-            continue
-        rows.append(row)
-        tree = ROOT / "stow" / row[3]
+def validate_components(errors: list[str]) -> list[str]:
+    for component in CORE_COMPONENTS:
+        tree = ROOT / "stow" / component
         if not tree.is_dir():
-            errors.append(f"component {row[0]}: missing directory stow/{row[3]}")
+            errors.append(f"component {component}: missing directory stow/{component}")
         elif not any(item.is_file() for item in tree.rglob("*")):
-            errors.append(f"component {row[0]}: empty directory stow/{row[3]}")
-    optional = {row[0] for row in rows if row[1] != "core"}
-    if optional != EXPECTED_OPTIONAL:
-        errors.append(f"optional components mismatch: {sorted(optional)}")
-    return [row[3] for row in rows if row[1] != "core"]
+            errors.append(f"component {component}: empty directory stow/{component}")
+    return []
 
 
 def source_limited(relative: Path, component_dirs: list[str]) -> bool:
@@ -131,7 +115,7 @@ def main() -> int:
 
     dark = load_tokens("nocturne-crimson", "dark", errors)
     validate_static_configs(dark, errors)
-    component_dirs = validate_catalog(errors)
+    component_dirs = validate_components(errors)
     scan_repo(component_dirs, errors)
 
     if errors:
@@ -141,7 +125,7 @@ def main() -> int:
     print(
         f"theme assets valid: {len(PROFILES)} profiles, "
         f"{len(PROFILES) * len(VARIANTS)} variants, "
-        f"{len(EXPECTED_OPTIONAL)} optional components"
+        f"{len(CORE_COMPONENTS)} core components"
     )
     return 0
 

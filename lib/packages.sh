@@ -12,9 +12,27 @@ CORE_PACKAGES=(
     pipewire pipewire-pulse wireplumber playerctl
 )
 
+OFFICIAL_PACKAGES=(
+    age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
+    curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
+    fastfetch fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
+    gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
+    kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
+    mitmproxy mpv mtr nikto nmap noto-fonts-emoji obs-studio obsidian
+    openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
+    podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
+    rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
+    tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd
+    ttf-nerd-fonts-symbols ufw unzip virt-manager wget whois wifite wine
+    winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
+)
+
+# shellcheck disable=SC2034 # Shared global is consumed by other modules.
+AUR_PACKAGES=(brave-origin-bin feroxbuster ffuf suricata)
+
 MISSING_PACKAGES=()
 MISSING_CORE_PACKAGES=()
-MISSING_SELECTED_PACKAGES=()
+MISSING_MANDATORY_PACKAGES=()
 
 is_arch() { command -v pacman >/dev/null 2>&1; }
 
@@ -62,7 +80,7 @@ add_missing_package() {
 collect_missing_packages() {
     MISSING_PACKAGES=()
     MISSING_CORE_PACKAGES=()
-    MISSING_SELECTED_PACKAGES=()
+    MISSING_MANDATORY_PACKAGES=()
     local pkg
     for pkg in "${CORE_PACKAGES[@]}"; do
         if ! package_satisfied "$pkg"; then
@@ -74,9 +92,9 @@ collect_missing_packages() {
         MISSING_CORE_PACKAGES+=("noto-fonts")
         add_missing_package noto-fonts
     fi
-    while IFS= read -r pkg; do
+    for pkg in "${OFFICIAL_PACKAGES[@]}"; do
         package_satisfied "$pkg" && continue
-        MISSING_SELECTED_PACKAGES+=("$pkg")
+        MISSING_MANDATORY_PACKAGES+=("$pkg")
         add_missing_package "$pkg"
-    done < <(selection_packages_by_source official)
+    done
 }

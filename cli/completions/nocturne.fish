@@ -43,17 +43,12 @@ function __nocturne_using
 end
 
 complete -c nocturne -f
-complete -c nocturne -n __nocturne_no_subcommand -a "setup doctor restore uninstall theme update catalog profile prune help"
+complete -c nocturne -n __nocturne_no_subcommand -a "setup doctor restore uninstall theme update profile prune help"
 complete -c nocturne -s h -l help -d "Show help"
 complete -c nocturne -l dry-run -d "Print planned changes without applying them"
 complete -c nocturne -l skip-packages -d "Skip package installation for setup"
-complete -c nocturne -l wizard -d "Force the interactive wizard"
-complete -c nocturne -l no-wizard -d "Disable the interactive wizard"
-complete -c nocturne -l packages -r -d "Comma-separated catalog packages"
-complete -c nocturne -l groups -r -d "Comma-separated catalog groups"
-complete -c nocturne -l components -r -d "Component IDs or core/all/none"
 complete -c nocturne -l profile -r -a "(__nocturne_profiles)" -d "Load an install profile"
-complete -c nocturne -l save-profile -r -d "Save the selection as a profile"
+complete -c nocturne -l save-profile -r -d "Save backup retention as a profile"
 complete -c nocturne -l backup-retention -r -d "Number of backup snapshots to keep"
 complete -c nocturne -n "__nocturne_using theme; and __nocturne_at_depth 2" -a "show list preview set mode help"
 complete -c nocturne -n "__nocturne_using profile; and __nocturne_at_depth 2" -a "list show delete"

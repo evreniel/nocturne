@@ -28,8 +28,6 @@ profile_show() {
     profile_valid_name "$name" || die "Invalid profile name: $name"
     profile_read "$name" || die "Install profile not found: $name"
     section "Install Profile: $name"
-    info "Packages: ${PROFILE_PACKAGES_CSV:-none}"
-    info "Components: ${PROFILE_COMPONENTS_CSV:-none}"
     info "Backup retention: $PROFILE_BACKUP_RETENTION"
 }
 

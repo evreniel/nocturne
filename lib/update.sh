@@ -28,7 +28,7 @@ update_command() {
     info "Checking $NOCTURNE_ROOT for fast-forward updates."
     if ((DRY_RUN)); then
         info "[dry-run] git -C $NOCTURNE_ROOT pull --ff-only"
-        info "[dry-run] reapply dotfiles, wrapper, and theme with --skip-packages --no-wizard"
+        info "[dry-run] reapply dotfiles, wrapper, and theme with --skip-packages"
         return 0
     fi
 
@@ -37,7 +37,7 @@ update_command() {
     fi
     ok "Repository updated."
 
-    local -a args=(--skip-packages --no-wizard)
+    local -a args=(--skip-packages)
     if profile_read default; then
         args+=(--profile default)
     fi
