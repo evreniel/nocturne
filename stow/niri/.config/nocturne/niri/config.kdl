@@ -662,7 +662,9 @@ debug {
 }
 
 // Blur behind windows and Noctalia surfaces (Niri 26.04+).
+// Draw focus rings as outlines so translucent windows keep their blur.
 window-rule {
+    draw-border-with-background false
     background-effect {
         blur true
         xray false

@@ -37,6 +37,9 @@ Changelog and versions follow Semantic Versioning.
   `~/.config` and `~/.local`. Old symlinks pointing into the repository are
   backed up and replaced, so deleting the local checkout no longer breaks the
   installed configuration.
+- Niri draws focus rings and borders as outlines instead of solid background
+  rectangles, so translucent windows such as Kitty keep their transparency and
+  background blur when focused.
 - Theme rendering emits six files: Niri, Kitty, Neovim, Vim, GTK, and Thunar
   CSS.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;

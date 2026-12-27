@@ -43,6 +43,7 @@ TEXT_CHECKS = {
         'include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"',
         'TERMINAL "kitty"',
         'spawn-sh "KITTY_CONFIG_DIRECTORY=\\"$HOME/.config/nocturne/kitty\\" exec kitty"',
+        "draw-border-with-background false",
     ],
     "stow/starship/.config/nocturne/starship/starship.toml": [
         "palette = \"nocturne\"",
