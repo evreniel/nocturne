@@ -27,6 +27,7 @@ Changelog and versions follow Semantic Versioning.
 - Installer state for managed file copies under
   `~/.local/state/nocturne/managed-files.tsv`, preserving user-modified files
   on uninstall.
+- Nano in the mandatory official package set as the terminal text editor.
 
 ### Changed
 
@@ -39,7 +40,7 @@ Changelog and versions follow Semantic Versioning.
 - Theme rendering emits six files: Niri, Kitty, Neovim, Vim, GTK, and Thunar
   CSS.
 - Core package set is now 17 packages, including Kitty, Fish, and Fastfetch;
-  the mandatory official set is 100 packages.
+  the mandatory official set is 101 packages, including Nano.
 - Installed dotfile components are now six: `niri`, `noctalia`, `kitty`,
   `fish`, `starship`, and `fastfetch`.
 - Installer test suite expanded to 50 tests.

@@ -70,7 +70,7 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (100):
+Mandatory official packages (101):
 
 ```text
 age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
@@ -78,7 +78,7 @@ curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
 fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
 gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
 kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
-mitmproxy mpv mtr nikto nmap noto-fonts-emoji obs-studio obsidian
+mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
 openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
 podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
 rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump

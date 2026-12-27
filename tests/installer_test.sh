@@ -20,7 +20,7 @@ BLOCKED_COMMANDS=(
     sddm thunar chsh getent
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
-    starship btop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
+    nano starship btop fastfetch fzf zoxide lua luac feroxbuster ffuf suricata
 )
 
 for file in /usr/bin/*; do
@@ -97,6 +97,7 @@ command_for_package() {
         starship) printf 'starship\n' ;;
         btop) printf 'btop\n' ;;
         fastfetch) printf 'fastfetch\n' ;;
+        nano) printf 'nano\n' ;;
         zed) printf 'zeditor\n' ;;
         code) printf 'code\n' ;;
         vscodium-bin) printf 'codium\n' ;;
@@ -248,6 +249,7 @@ install_for_package() {
         starship) cmd=starship ;;
         btop) cmd=btop ;;
         fastfetch) cmd=fastfetch ;;
+        nano) cmd=nano ;;
         zed) cmd=zeditor ;;
         code) cmd=code ;;
         vscodium-bin) cmd=codium ;;
@@ -371,7 +373,7 @@ EOF
 
     local name
     for name in uwsm sddm thunar swaylock xwayland-satellite pipewire pipewire-pulse \
-        wpctl playerctl kitty fish starship btop fastfetch \
+        wpctl playerctl kitty fish nano starship btop fastfetch \
         zeditor code codium nvim vim hx emacs subl; do
         write_template "$name" '#!/usr/bin/env bash
 exit 0'
@@ -460,6 +462,7 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "kitty"
     assert_contains "$install_line" "fish"
     assert_contains "$install_line" "fastfetch"
+    assert_contains "$install_line" "nano"
     assert_contains "$install_line" "noto-fonts"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
@@ -1160,7 +1163,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 100 4"
+    assert_contains "$out" "counts 17 101 4"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1180,7 +1183,7 @@ test_fixed_core_components_and_theme() {
     preinstall_all
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 100 required"
+    assert_contains "$LAST_OUT" "Official packages: 101 required"
     assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin feroxbuster ffuf suricata"
 
@@ -1531,7 +1534,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 104 of 104"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 105 of 105"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -1557,7 +1560,7 @@ test_update_reapplies_profile() {
 test_non_tty_setup_dry_run() {
     run_installer --dry-run </dev/null
     assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 100 required"
+    assert_contains "$LAST_OUT" "Official packages: 101 required"
     assert_contains "$LAST_OUT" "Next steps:"
     assert_absent "$T_HOME/.config"
 }
