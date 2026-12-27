@@ -29,6 +29,7 @@ print_setup_summary() {
     theme_summary="$THEME_STATE_PROFILE ($THEME_STATE_MODE, resolved $THEME_STATE_RESOLVED)"
     ((rc == 1)) && theme_summary+=" [default]"
     info "Theme: $theme_summary"
+    info "Wallpaper: $WALLPAPER_PATH"
     if ((${#PATH_BLOCK_TARGETS[@]} > 0)); then
         targets=${PATH_BLOCK_TARGETS[*]}
     else

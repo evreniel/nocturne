@@ -12,24 +12,31 @@ or an existing desktop.
    `sudo pacman -Syu --needed --noconfirm` transaction. Missing AUR packages
    are installed with an existing helper (`paru`, or `yay` when `paru` is
    absent); if neither exists, `paru` is bootstrapped automatically. If every
-   requirement is already present, pacman and sudo are not touched.
+   requirement is already present, pacman is not touched; sudo is still used
+   for the SDDM theme and service installation.
 2. **Dotfiles**: removes historical Nocturne layout symlinks, scans the
    isolated config targets and integration paths for conflicts, backs up
    anything in the way, links the `niri`, `noctalia`, and `alacritty` config
    components with `stow --no-folding`, and validates the Niri and Noctalia
    configs when those tools are present. A stow or validation failure restores
    the previous state. Setup also installs application wrappers, the Niri
-   systemd drop-in, the `nocturne` CLI wrapper, shell completions, and a
-   managed PATH block.
-3. **Theme**: writes eight generated color files under
-   `~/.local/state/nocturne/theme/` for the saved profile and mode, or
-   `nocturne-crimson` dark on a fresh install, and applies the palette to a
-   running Noctalia shell. The generated set covers Niri, Alacritty, Kitty,
-   Ghostty, Foot, WezTerm, Neovim, and Vim.
+   systemd drop-in, the UWSM Niri environment file, the `nocturne` CLI
+   wrapper, shell completions, and a managed PATH block.
+3. **Theme, wallpaper, and login manager**: writes ten generated theme files
+   under `~/.local/state/nocturne/theme/` for the saved profile and mode, or
+   `nocturne-crimson` dark on a fresh install, applies the palette to a running
+   Noctalia shell, and installs the GTK 3, GTK 4, and Thunar CSS into
+   `~/.config/gtk-3.0` and `~/.config/gtk-4.0` after backing up conflicting
+   files. Setup copies `data/wallpapers/Ellen.png` to
+   `~/Pictures/Wallpapers/Ellen.png`, overwriting any existing file, clears
+   saved Noctalia wallpaper overrides, and applies the wallpaper to a running
+   Noctalia shell. It also installs the Nocturne SDDM theme under
+   `/usr/share/sddm/themes/nocturne`, selects it in
+   `/etc/sddm.conf.d/99-nocturne.conf`, and enables `sddm.service`.
 
-Run it as your normal user. The script refuses to run as root and only uses
-sudo or doas for the package step. Setup has no wizard and no package,
-group, or component selection flags.
+Run it as your normal user. The script refuses to run as root and uses sudo or
+doas for package installation and for the SDDM theme and service installation.
+Setup has no wizard and no package, group, or component selection flags.
 
 ## Dependencies
 
@@ -45,7 +52,10 @@ Core packages handled by the installer:
 - `niri`: scrollable-tiling Wayland compositor
 - `noctalia`: shell, bar, launcher, notifications, OSD, and lock helpers
 - `stow`: symlink manager
-- `uwsm`: session launcher
+- `uwsm`: session launcher; reads `NIRI_CONFIG` from
+  `~/.config/uwsm/env-niri.d/nocturne`
+- `sddm`: display manager; Nocturne installs and enables its login theme
+- `thunar`: file manager themed by the generated GTK 3 and GTK 4 CSS
 - `alacritty`: terminal on `Mod+T`
 - `swaylock`: screen lock on `Super+Alt+L`
 - `xwayland-satellite`: X11 application support
@@ -122,11 +132,34 @@ Setup runs non-interactively:
    and `noctalia config validate` check the installed files when those tools
    are available. If validation fails, installed links are removed and the
    backup snapshot is restored.
-5. Eight theme files are generated under `~/.local/state/nocturne/theme/` and
-   written atomically with mode 644. Generated Niri colors are validated with
-   `niri validate` when Niri is installed. A running Noctalia shell receives
-   the saved palette and mode; an existing saved theme is kept.
-6. The managed PATH block is written to the shell reported by `$SHELL`
+5. Ten theme files are generated under `~/.local/state/nocturne/theme/` and
+   written atomically with mode 644. They cover Niri, Alacritty, Kitty,
+   Ghostty, Foot, WezTerm, Neovim, Vim, and the GTK/Thunar CSS pair. Generated
+   Niri colors are validated with `niri validate` when Niri is installed.
+   Setup always resets the theme state to default `nocturne-crimson` dark,
+   overwriting any saved profile or mode, and applies it to a running Noctalia
+   shell. The generated `gtk.css` and `thunar.css` are installed to both
+   `~/.config/gtk-3.0/` and `~/.config/gtk-4.0/`; existing non-Nocturne files
+   are backed up under `~/.local/state/nocturne/gtk-backups/` and restored by
+   `uninstall`.
+6. `data/wallpapers/Ellen.png` is copied to
+   `~/Pictures/Wallpapers/Ellen.png` with mode 644, replacing any existing
+   file at that path. Saved `path` values for `[wallpaper.default]`,
+   `[wallpaper.last]`, and `[wallpaper.monitors.<connector>]` are removed
+   from `~/.local/state/noctalia/settings.toml`, and a running Noctalia shell
+   receives `noctalia msg wallpaper-set ~/Pictures/Wallpapers/Ellen.png`.
+   The shipped Noctalia config declares the same path under
+   `[wallpaper.default]`.
+7. The static Nocturne SDDM theme is installed to
+   `/usr/share/sddm/themes/nocturne` together with `Ellen.png`. Existing SDDM
+   theme or config files are backed up under
+   `~/.local/state/nocturne/sddm-backups/`. Setup writes
+   `/etc/sddm.conf.d/99-nocturne.conf` with `Current=nocturne` and runs
+   `sudo systemctl enable sddm.service`. A failed install restores the
+   previous files and removes the backup snapshot it just created. When
+   `--skip-packages` is used and the `sddm` command is absent, this step is
+   skipped with a message.
+8. The managed PATH block is written to the shell reported by `$SHELL`
    (`~/.bashrc`, `~/.zshrc`, or `~/.config/fish/conf.d/nocturne-path.fish`).
    Existing rc files are backed up to `~/.local/state/nocturne/shell-backups/`
    before a block is added, and `~/.local/state/nocturne/path-blocks.tsv`
@@ -145,14 +178,29 @@ Linked dotfile components:
 
 | Component | Managed config paths and integration |
 | --- | --- |
-| `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf` |
+| `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf`; UWSM `~/.config/uwsm/env-niri.d/nocturne` |
 | `noctalia` | `~/.config/nocturne/noctalia/config.toml` and palettes; wrapper `~/.local/bin/noctalia` |
 | `alacritty` | `~/.config/nocturne/alacritty/alacritty.toml`; wrapper `~/.local/bin/alacritty` |
 
 Optional starter config trees for other terminals, shells, CLI tools, and
 editors remain in `stow/` for reference, but the installer does not link them
 and their applications are not configured. The theme renderer still generates
-all eight color files so those configs work if used manually.
+all ten theme files so those configs work if used manually.
+
+`data/wallpapers/Ellen.png` is the shipped default wallpaper asset. Setup
+copies it to `~/Pictures/Wallpapers/Ellen.png` on every run, replacing any
+existing file at that destination. The file is a plain copy, not a Stow
+symlink, and `uninstall` leaves it in place. The same image is installed as
+`Ellen.png` inside the Nocturne SDDM theme and shown beside the login form.
+
+SDDM uses an original static Qt 6 theme in `data/sddm/nocturne/`. It places
+the clock, date, user and password fields, Login button, four power controls,
+session label, and keyboard label on the left, with the framed Ellen portrait
+over a nested perspective grid on the right, using the Nocturne Crimson dark
+palette. Metadata credits `Author=Evren` and no external theme assets or code
+are copied. System SDDM paths can be redirected for tests or staging with
+`NOCTURNE_SDDM_THEME_DIR`, `NOCTURNE_SDDM_CONFIG_DIR`, and
+`NOCTURNE_SDDM_CONFIG_FILE`.
 
 AUR installation auto-detects `paru` or `yay` and checks for `git`, `make`,
 `gcc`, and `fakeroot` before building a missing helper. When neither helper
@@ -195,14 +243,24 @@ and `~/.config/alacritty` are never modified. Generated theme files live
 outside `~/.config` under `~/.local/state/nocturne/theme/` and are not
 symlinks into the repository. They cover Niri, Alacritty, Kitty, Ghostty,
 Foot, WezTerm, Neovim, and Vim, and are regenerated by
-`./install.sh theme set` or setup.
+`./install.sh theme set` or setup. The default wallpaper is copied to
+`~/Pictures/Wallpapers/Ellen.png` and is not managed as a symlink.
+`~/.local/state/noctalia/settings.toml` is app-managed state; setup only
+removes stale wallpaper path keys from it, leaving other settings intact.
+GTK and Thunar CSS is copied as regular files to
+`~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css`,
+`~/.config/gtk-4.0/gtk.css`, and `~/.config/gtk-4.0/thunar.css`; existing
+files are backed up before replacement. The SDDM theme and configuration are
+installed under `/usr/share/sddm/themes/nocturne` and `/etc/sddm.conf.d` with
+their own backup under `~/.local/state/nocturne/sddm-backups/`.
 
 Each linked component points its application at the isolated tree through
 `data/integration/links.tsv`:
 
 - **Niri** uses `~/.config/systemd/user/niri.service.d/nocturne.conf`, which
   sets `NIRI_CONFIG=%h/.config/nocturne/niri/config.kdl` for the user
-  `niri.service`.
+  `niri.service`, and `~/.config/uwsm/env-niri.d/nocturne`, which exports the
+  same path for UWSM Niri session units.
 - **Wrappers** in `~/.local/bin` are symlinks to
   `data/integration/wrapper.sh`. The wrapper derives the real command from its
   own name, finds the real binary outside `~/.local/bin`, and applies the
@@ -235,13 +293,13 @@ kept so `uninstall` can remove those blocks without touching user content.
 ## Installer commands
 
 ```bash
-./install.sh                  # install fixed packages, link core configs, apply theme
+./install.sh                  # install fixed packages, link core configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, theme, service, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip package checks and pacman, install configs and theme
+./install.sh --skip-packages  # skip package checks and pacman, install configs, theme, and wallpaper
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
-./install.sh uninstall        # remove Nocturne symlinks and managed shell blocks
+./install.sh uninstall        # remove symlinks and shell blocks, restore GTK and SDDM backups
 ./install.sh update           # pull fast-forward updates and reapply configs
 ./install.sh prune            # rotate backups using the configured retention
 ./install.sh prune 5          # keep the latest 5 backup snapshots
@@ -338,13 +396,17 @@ and the new pre-restore snapshot.
 ### Uninstall
 
 `./install.sh uninstall` removes only symlinks that point into the current
-clone, including the CLI wrapper, completions, application wrappers, and the
-Niri drop-in, plus folded directory symlinks from older Stow invocations. It
-also removes managed source blocks and PATH blocks, and deletes a shell rc
-file that Nocturne created itself when a block was its only content. Shell
-backups, user-created files, extra configs, native configs, and backup
-snapshots are left untouched. A user file at `~/.local/bin/nocturne` or
-`~/.local/bin/<cmd>` is never deleted.
+clone, including the CLI wrapper, completions, application wrappers, the
+Niri drop-in, and the UWSM Niri environment file, plus folded directory
+symlinks from older Stow invocations. It also removes managed source blocks
+and PATH blocks, and deletes a shell rc file that Nocturne created itself when
+a block was its only content. Generated GTK and Thunar CSS files are removed
+and backed-up CSS files are restored. The Nocturne SDDM theme and configuration
+are removed and their backup, when present, is restored; `sddm.service` stays
+enabled. Shell backups, user-created files, extra configs, native configs,
+backup snapshots, and the copied wallpaper at
+`~/Pictures/Wallpapers/Ellen.png` are left untouched. A user file at
+`~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 
 ### Doctor
 
@@ -368,8 +430,10 @@ snapshots are left untouched. A user file at `~/.local/bin/nocturne` or
 
 This skips pacman and AUR entirely and only requires `stow`. Missing runtime
 commands such as `niri` or `noctalia` produce warnings, not failures. The
-theme layer still generates the local color files and updates Noctalia when
-it is running.
+theme layer still generates the local theme files, installs GTK and Thunar
+CSS, copies the default wallpaper, and clears saved overrides. Noctalia is
+updated when it is running. If `sddm` is installed, its Nocturne theme and
+service are still applied; otherwise the SDDM step is skipped with a message.
 
 ## Other distributions
 
@@ -451,9 +515,13 @@ them with links under `~/.config/nocturne/`, and adds the matching wrappers
 and systemd drop-in. Native configs and real user files are left alone and
 backed up only if they conflict with a new isolated target.
 
-Noctalia hot reloads its TOML files, and setup regenerates the saved theme
-files for all eight generated targets. Niri normally reloads config changes
-live; save `config.kdl` once or restart the session if colors do not refresh.
+Noctalia hot reloads its TOML files, and setup resets the theme to default
+`nocturne-crimson` dark, regenerates all ten generated targets, reinstalls the
+GTK and Thunar CSS, replaces `~/Pictures/Wallpapers/Ellen.png`, clears stale
+Noctalia wallpaper overrides, and applies the wallpaper when Noctalia is
+reachable. It also refreshes the SDDM theme when `sddm` is installed. Niri
+normally reloads config changes live; save `config.kdl` once or restart the
+session if colors do not refresh.
 
 ## Tests
 
@@ -475,12 +543,16 @@ non-Arch fallback, doctor reports, fixed package and component lists, removed
 CLI flags, legacy layout migration, integration wrappers and drop-ins, native
 config preservation, shell PATH behavior, AUR helper auto-detection and
 bootstrap, retention-only install profiles, backup rotation, theme switching,
-preview, auto fallback, Noctalia IPC failures, and theme state validation.
+preview, auto fallback, Noctalia IPC failures, theme state validation,
+default wallpaper copy, overwrite, and Noctalia sync, UWSM environment
+delivery, GTK and Thunar CSS installation and restore, and SDDM theme
+installation, backup, rollback, and uninstall.
 GNU Stow is used when available; local runs can point `PATH` at a Stow
 installation, and CI runs against the real Stow package.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
-palette JSON, static config syntax and wiring, and renders all eight generated
+palette JSON, static config syntax and wiring, the SDDM theme metadata and
+palette wiring, the UWSM integration link, and renders all ten generated
 theme files for every profile and variant in a temporary HOME. When local
 tools are present it also runs `niri validate`, `luac -p`, headless Neovim
 loads, and `foot --check-config` against generated files. CI additionally runs
@@ -504,10 +576,19 @@ shell syntax checks, and a generated theme pass after
 - **`XDG_CONFIG_HOME` warning**: unset it so Niri and Noctalia use
   `~/.config`, or apply the configs manually.
 - **A terminal or editor still uses default colors**: run
-  `./install.sh theme set <profile> <mode>` to generate all eight files, check
+  `./install.sh theme set <profile> <mode>` to generate all ten files, check
   `./install.sh theme` for their paths, and confirm the shipped include,
   import, or load line is present. Optional editor config trees are not
   linked by the installer.
+- **Thunar ignores the Nocturne theme**: run `./install.sh theme set
+  nocturne-crimson dark`, then restart Thunar. Check
+  `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` exist and
+  contain the generated header.
+- **SDDM shows the old theme or does not start**: confirm `sddm` is installed,
+  rerun `./install.sh --skip-packages`, inspect
+  `/etc/sddm.conf.d/99-nocturne.conf` for `Current=nocturne`, and check
+  `systemctl status sddm.service` and
+  `~/.local/state/nocturne/sddm-backups/` if an old theme needs restoring.
 - **Theme command fails**: confirm the checkout is intact with
   `python3 tests/theme_assets_test.py`. Theme state lives under
   `~/.local/state/nocturne/theme/`; an invalid state file is reported by
@@ -516,6 +597,9 @@ shell syntax checks, and a generated theme pass after
   when the theme command ran. Start the session and rerun
   `./install.sh theme set <profile> <mode>` or
   `./install.sh theme mode <mode>`.
+- **Wallpaper stays on an old image**: rerun `./install.sh --skip-packages`
+  to replace `~/Pictures/Wallpapers/Ellen.png` and clear saved Noctalia
+  wallpaper overrides, then restart Noctalia if it was already running.
 - **`nocturne: command not found`**: open a new shell or source your shell
   config so `~/.local/bin` is on `PATH`, then run `nocturne doctor`.
 - **Too many backups**: run `nocturne prune 10` or lower the retention with

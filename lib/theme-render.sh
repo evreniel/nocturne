@@ -80,14 +80,16 @@ theme_render_all() {
         theme_render_foot "$dir/foot-colors.ini" "$profile" "$resolved" &&
         theme_render_wezterm "$dir/wezterm-colors.lua" "$profile" "$resolved" &&
         theme_render_nvim "$dir/nvim.lua" "$profile" "$resolved" &&
-        theme_render_vim "$dir/vim.vim" "$profile" "$resolved"
+        theme_render_vim "$dir/vim.vim" "$profile" "$resolved" &&
+        theme_render_gtk "$dir/gtk.css" "$profile" "$resolved" &&
+        theme_render_thunar "$dir/thunar.css" "$profile" "$resolved"
 }
 
 theme_write_state_files() {
     local profile=$1 mode=$2 resolved=$3
     local -a files=(
         niri-colors.kdl alacritty.toml kitty-colors.conf ghostty-colors
-        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim
+        foot-colors.ini wezterm-colors.lua nvim.lua vim.vim gtk.css thunar.css
     )
     if ! theme_selection_valid "$profile" "$mode" "$resolved"; then
         err "Invalid theme selection: profile=$profile mode=$mode resolved=$resolved"

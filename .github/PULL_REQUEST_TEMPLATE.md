@@ -21,7 +21,7 @@ Closes #<!-- issue number, or remove this line -->
 **Config**
 
 - [ ] Follows existing config style and conventions
-- [ ] No personal data: no paths, tokens, credentials, locations, or wallpapers
+- [ ] No personal data: no home paths, tokens, credentials, locations, or personal wallpapers (the shipped default asset is allowed)
 - [ ] English only, no em dash, no emoji
 
 **Quality**

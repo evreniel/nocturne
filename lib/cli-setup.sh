@@ -37,6 +37,18 @@ cmd_setup() {
         die "Theme setup failed. Dotfiles are installed, but generated theme files could not be written."
     fi
     theme_sync_noctalia_after_setup
+    if ! wallpaper_install; then
+        die "Default wallpaper installation failed. Dotfiles and theme are installed, but $WALLPAPER_PATH could not be written."
+    fi
+    wallpaper_sync_noctalia_after_setup
+    if command -v sddm >/dev/null 2>&1; then
+        if ! sddm_setup; then
+            die "SDDM setup failed. Dotfiles, theme, and wallpaper are installed, but the SDDM theme or service could not be applied."
+        fi
+    else
+        section "Display Manager"
+        info "SDDM not installed; skipping SDDM theme setup."
+    fi
     if ! source_block_apply_all; then
         die "Could not update the managed shell source blocks."
     fi

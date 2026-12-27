@@ -9,6 +9,7 @@ from pathlib import Path
 
 from theme_check_common import expect, fail, run_tool, temp_env
 from theme_generated_editor_checks import check_nvim, check_vim
+from theme_generated_gtk_checks import check_gtk
 from theme_generated_terminal_checks import (
     check_alacritty, check_foot, check_ghostty, check_kitty, check_wezterm,
 )
@@ -17,11 +18,13 @@ from theme_token_checks import ROOT, VARIANTS
 FILES = (
     "niri-colors.kdl", "alacritty.toml", "kitty-colors.conf", "ghostty-colors",
     "foot-colors.ini", "wezterm-colors.lua", "nvim.lua", "vim.vim",
+    "gtk.css", "thunar.css",
 )
 RENDER_SCRIPT = """
 set -euo pipefail
 for module in common theme-core theme-state \
-    theme-render-terminals theme-render-editors theme-render; do
+    theme-render-terminals theme-render-editors \
+    theme-render-gtk theme-render-thunar theme-render; do
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done
 DRY_RUN=0
@@ -84,6 +87,7 @@ def _validate_dir(
         check_vim(
             "generated vim.vim", contents["vim.vim"], tokens, resolved, errors
         )
+    check_gtk(contents, tokens, errors)
     if "niri-colors.kdl" in contents:
         text = contents["niri-colors.kdl"]
         expect(errors, "generated niri-colors.kdl", text,
