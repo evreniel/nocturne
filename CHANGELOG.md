@@ -37,6 +37,12 @@ Changelog and versions follow Semantic Versioning.
   to `~/Pictures/Wallpapers/Ellen.mp4`, with a wildcard Noctalia mpvpaper
   assignment written to `~/.local/state/noctalia/mpvpaper/assignments.json`.
 - `mpvpaper` in the mandatory AUR package set for the animated wallpaper.
+- Focus-aware animated wallpaper daemon
+  (`~/.local/bin/nocturne-wallpaper-focus`) that pauses mpvpaper through
+  Noctalia IPC whenever any Niri window is focused, resumes playback only on
+  an empty desktop, and restores playback on exit. The Noctalia mpvpaper
+  plugin `auto_pause` setting is turned off so the daemon is the single pause
+  controller.
 - Noctalia defaults for bar opacity 0.5, shell screen corners, pixel
   lockscreen and wallpaper transitions, wallpaper transition on startup, and
   the `noctalia/mpvpaper` plugin with `video_directory =
@@ -81,7 +87,7 @@ Changelog and versions follow Semantic Versioning.
 - Installed dotfile components are now eight: `niri`, `noctalia`, `kitty`,
   `fish`, `starship`, `fastfetch`, `btop`, and `opencode`, plus
   wrapper-managed `htop`.
-- Installer test suite expanded to 52 tests.
+- Installer test suite expanded to 53 tests.
 
 ### Removed
 

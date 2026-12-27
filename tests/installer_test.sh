@@ -632,6 +632,9 @@ test_fresh_minimal_arch() {
     assert_copy_of "$T_HOME/.local/bin/fastfetch" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/btop" "$REPO_ROOT/data/integration/wrapper.sh"
     assert_copy_of "$T_HOME/.local/bin/htop" "$REPO_ROOT/data/integration/wrapper.sh"
+    assert_copy_of "$T_HOME/.local/bin/nocturne-wallpaper-focus" "$REPO_ROOT/data/integration/wallpaper-focus.py"
+    [[ -x $T_HOME/.local/bin/nocturne-wallpaper-focus ]] || fail "wallpaper focus daemon should be executable"
+    assert_contains "$(cat "$T_HOME/.config/nocturne/niri/config.kdl")" 'nocturne-wallpaper-focus'
     assert_copy_of "$T_HOME/.local/bin/nocturne" "$REPO_ROOT/cli/bin/nocturne"
     assert_copy_of "$T_HOME/.local/share/fish/completions/nocturne.fish" "$REPO_ROOT/cli/completions/nocturne.fish"
     assert_absent "$T_HOME/.local/bin/alacritty"
@@ -2854,6 +2857,14 @@ test_harness_failure_modes() {
     assert_contains "$LAST_OUT" "OpenCode harness ready."
 }
 
+test_wallpaper_focus_daemon() {
+    local out
+    if ! out=$(python3 "$REPO_ROOT/tests/wallpaper_focus_test.py" 2>&1); then
+        fail "wallpaper focus daemon test failed: $out"
+    fi
+    assert_contains "$out" "wallpaper focus daemon: valid"
+}
+
 test_update_rejects_dirty_tree() {
     TEST_GIT_DIRTY=1 run_installer --dry-run update
     [[ $LAST_RC -ne 0 ]] || fail "update should reject a dirty worktree"
@@ -2918,6 +2929,7 @@ run_test "AUR hardening" test_aur_hardening
 run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relative_path
 run_test "harness setup and mandatory skills" test_harness_setup_and_mandatory_skills
 run_test "harness failure modes and retry" test_harness_failure_modes
+run_test "wallpaper focus daemon pauses and resumes" test_wallpaper_focus_daemon
 run_test "update rejects dirty worktree" test_update_rejects_dirty_tree
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"

@@ -205,9 +205,13 @@ Setup runs non-interactively:
    assignment `*` to `~/Pictures/Wallpapers/Ellen.mp4`, so the Noctalia
    mpvpaper plugin starts the animated wallpaper on every output. The shipped
    Noctalia config enables `noctalia/mpvpaper`, points its video directory at
-   `~/Pictures/Wallpapers`, and declares the static fallback under
-   `[wallpaper.default]`. A running Noctalia shell must be restarted to load
-   the new assignment.
+   `~/Pictures/Wallpapers`, turns its own `auto_pause` off, and declares the
+   static fallback under `[wallpaper.default]`. The Niri config starts
+   `~/.local/bin/nocturne-wallpaper-focus` with `spawn-sh-at-startup`; the
+   daemon subscribes to the Niri event stream and sends Noctalia mpvpaper IPC
+   `pause` while any window is focused and `resume` when the desktop is empty.
+   A running Noctalia shell and Niri session must be restarted to load the new
+   assignment and start the daemon.
 8. The static Nocturne SDDM theme is installed to
    `/usr/share/sddm/themes/nocturne` together with `Ellen.png`. Existing SDDM
    theme or config files are backed up under
@@ -247,7 +251,7 @@ Installed dotfile components:
 
 | Component | Managed config paths and integration |
 | --- | --- |
-| `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf`; UWSM `~/.config/uwsm/env-niri.d/nocturne` |
+| `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf`; UWSM `~/.config/uwsm/env-niri.d/nocturne`; wrapper `~/.local/bin/nocturne-wallpaper-focus` |
 | `noctalia` | `~/.config/nocturne/noctalia/config.toml` and palettes; wrapper `~/.local/bin/noctalia` |
 | `kitty` | `~/.config/nocturne/kitty/kitty.conf`; wrapper `~/.local/bin/kitty`; `KITTY_CONFIG_DIRECTORY` in the Niri drop-in, UWSM environment, and `Mod+T` bind |
 | `fish` | `~/.config/nocturne/fish/config.fish`; loader `~/.config/fish/conf.d/nocturne.fish`; adds `~/.local/bin` with `fish_add_path`; runs the Fastfetch greeting; setup sets the login shell to Fish |
@@ -391,6 +395,9 @@ removes stale wallpaper path keys from it, leaving other settings intact.
 `~/.local/state/noctalia/mpvpaper/assignments.json` is written by setup with
 the default wildcard assignment to `~/Pictures/Wallpapers/Ellen.mp4` so the
 Noctalia video wallpaper plugin starts it on every output.
+`~/.local/bin/nocturne-wallpaper-focus` is installed from
+`data/integration/wallpaper-focus.py`; Niri starts it at session startup and
+it freezes mpvpaper through Noctalia IPC whenever a window has focus.
 GTK and Thunar CSS is copied as regular files to
 `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css`,
 `~/.config/gtk-4.0/gtk.css`, and `~/.config/gtk-4.0/thunar.css`; existing
@@ -759,8 +766,8 @@ retention-only install profiles, backup rotation, theme switching, preview,
 auto fallback, Noctalia IPC failures, theme state validation, default
 wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
 and Thunar CSS installation and restore, SDDM theme installation, backup,
-rollback, and uninstall, and OpenCode harness configuration, mandatory skill
-replacement, and failure retry.
+rollback, and uninstall, OpenCode harness configuration, mandatory skill
+replacement, and failure retry, plus the focus-aware wallpaper pause daemon.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and

@@ -35,7 +35,7 @@ enabled = ["noctalia/mpvpaper"]
 video_directory = "~/Pictures/Wallpapers"
 mute = true
 hardware_decode = true
-auto_pause = "full"
+auto_pause = "off"
 extract_last_frame = true
 
 [wallpaper]

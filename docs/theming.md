@@ -174,7 +174,10 @@ replacing any existing files. The Noctalia config enables the
 setup writes `~/.local/state/noctalia/mpvpaper/assignments.json` with a
 wildcard `*` assignment to `~/Pictures/Wallpapers/Ellen.mp4` so mpvpaper plays
 the animation on every output. Noctalia declares the PNG under
-`[wallpaper.default]` as the static fallback.
+`[wallpaper.default]` as the static fallback. The `auto_pause` plugin setting
+is `off`; the focus daemon `~/.local/bin/nocturne-wallpaper-focus` pauses
+mpvpaper through Noctalia IPC when any Niri window is focused and resumes it
+only when the active workspace is empty.
 
 Setup clears saved `path` values for `[wallpaper.default]`,
 `[wallpaper.last]`, `[wallpaper.monitors.<connector>]`, and
