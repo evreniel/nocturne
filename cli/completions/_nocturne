@@ -19,15 +19,10 @@ _arguments -C \
     '(-h --help)'{-h,--help}'[Show help]' \
     '--dry-run[Print planned changes without applying them]' \
     '--skip-packages[Skip package installation for setup]' \
-    '--wizard[Force the interactive wizard]' \
-    '--no-wizard[Disable the interactive wizard]' \
-    '--packages[Comma-separated catalog packages]:packages:' \
-    '--groups[Comma-separated catalog groups]:groups:' \
-    '--components[Comma-separated component IDs or core/all/none]:components:' \
     '--profile[Load a saved install profile]:profile:($(_nocturne_profiles))' \
-    '--save-profile[Save the selection as a profile]:profile:' \
+    '--save-profile[Save backup retention as a profile]:profile:' \
     '--backup-retention[Number of backup snapshots to keep]:count:' \
-    '1:command:(setup doctor restore uninstall theme update catalog profile prune help)' \
+    '1:command:(setup doctor restore uninstall theme update profile prune help)' \
     '*::argument:->args'
 
 case "$words[2]" in

@@ -79,9 +79,9 @@ setup_packages() {
         if ((${#missing_core[@]})); then
             die "Missing required commands: ${missing_core[*]}. Install them with your package manager, then rerun ./install.sh."
         fi
-        while IFS= read -r pkg; do
-            package_satisfied "$pkg" || warn "Optional package $pkg is not installed; install it with your package manager."
-        done < <(selection_packages_by_source official)
+        for pkg in "${OFFICIAL_PACKAGES[@]}"; do
+            package_satisfied "$pkg" || warn "Package $pkg is not installed; install it with your package manager."
+        done
         warn_missing_runtime
         check_gpu_hint
         return 0

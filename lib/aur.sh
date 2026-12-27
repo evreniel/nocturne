@@ -31,10 +31,10 @@ aur_resolve_helper() {
 aur_collect_missing() {
     MISSING_AUR_PACKAGES=()
     local pkg
-    while IFS= read -r pkg; do
+    for pkg in "${AUR_PACKAGES[@]}"; do
         package_satisfied "$pkg" && continue
         MISSING_AUR_PACKAGES+=("$pkg")
-    done < <(selection_packages_by_source aur)
+    done
 }
 
 aur_bootstrap_helper() {
@@ -91,17 +91,15 @@ aur_bootstrap_helper() {
 
 aur_skip_non_arch() {
     local pkg
-    while IFS= read -r pkg; do
+    for pkg in "${AUR_PACKAGES[@]}"; do
         warn "Skipping AUR package $pkg: pacman is not available on this distribution."
-    done < <(selection_packages_by_source aur)
+    done
 }
 
 setup_aur() {
     section "AUR"
-    local selected=()
-    mapfile -t selected < <(selection_packages_by_source aur)
-    if ((${#selected[@]} == 0)); then
-        info "No AUR packages selected."
+    if ((${#AUR_PACKAGES[@]} == 0)); then
+        info "No AUR packages configured."
         return 0
     fi
     if ! is_arch; then
@@ -111,7 +109,7 @@ setup_aur() {
 
     aur_collect_missing
     if ((${#MISSING_AUR_PACKAGES[@]} == 0)); then
-        ok "All selected AUR packages are installed."
+        ok "All required AUR packages are installed."
         return 0
     fi
 

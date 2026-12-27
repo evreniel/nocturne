@@ -107,8 +107,20 @@ valid_tab_fields() {
     ((${#tabs} == count - 1))
 }
 
-valid_retention() {
-    [[ $1 =~ ^[1-9][0-9]{0,5}$ ]]
+valid_retention() { [[ $1 =~ ^[1-9][0-9]{0,5}$ ]]; }
+
+# shellcheck disable=SC2034 # Shared global is consumed by other modules.
+BACKUP_RETENTION=10
+
+retention_set() {
+    valid_retention "$1" || die "Backup retention must be a positive integer: $1"
+    BACKUP_RETENTION=$1
+}
+
+retention_apply_defaults() {
+    # shellcheck disable=SC2034 # Shared global is consumed by other modules.
+    BACKUP_RETENTION=10
+    [[ -z ${NOCTURNE_BACKUP_RETENTION:-} ]] || retention_set "$NOCTURNE_BACKUP_RETENTION"
 }
 
 snapshot_cleanup_empty() {

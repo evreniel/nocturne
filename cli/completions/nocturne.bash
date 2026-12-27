@@ -18,8 +18,8 @@ _nocturne_complete_words() {
 
 _nocturne_completions() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    local commands="setup doctor restore uninstall theme update catalog profile prune help"
-    local options="--dry-run --skip-packages --wizard --no-wizard --packages --groups --components --profile --save-profile --backup-retention -h --help"
+    local commands="setup doctor restore uninstall theme update profile prune help"
+    local options="--dry-run --skip-packages --profile --save-profile --backup-retention -h --help"
     local themes="nocturne-crimson nocturne-monochrome"
     local modes="dark light auto"
 
@@ -42,9 +42,6 @@ _nocturne_completions() {
             theme) _nocturne_complete_words "show list preview set mode help" ;;
             profile) _nocturne_complete_words "list show delete" ;;
             restore) _nocturne_complete_words "$(_nocturne_snapshots)" ;;
-            catalog)
-                _nocturne_complete_words "containers editors dev-environment cli-quality browser-media gaming terminals security-recon web-pentest password-crypto reverse-engineering blue-team wireless-rf virtualization privacy-browsers creative-media productivity communication system-utilities extra-fonts gaming-extras"
-                ;;
         esac
         return 0
     fi

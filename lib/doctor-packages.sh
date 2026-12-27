@@ -6,35 +6,15 @@ if [[ -n ${NOCTURNE_DOCTOR_PACKAGES_LOADED:-} ]]; then
 fi
 NOCTURNE_DOCTOR_PACKAGES_LOADED=1
 
-doctor_optional_packages() {
-    local total=${#CATALOG_PACKAGE_NAMES[@]} installed=0 pkg
-    local -a installed_names=()
-    if is_arch; then
-        mapfile -t installed_names < <(pacman -Qq 2>/dev/null || true)
-        while IFS= read -r pkg; do
-            if array_contains "$pkg" "${installed_names[@]:-}"; then
-                installed=$((installed + 1))
-            fi
-        done < <(selection_packages_by_source official; selection_packages_by_source aur)
-        total=$(selection_join_by_source official | grep -c . || true)
-        local aur_count
-        aur_count=$(selection_join_by_source aur | grep -c . || true)
-        total=$((total + aur_count))
-        if ((total == 0)); then
-            info "No optional packages selected for this check."
-        else
-            info "Selected optional packages installed: $installed of $total"
-        fi
-        if aur_helper_installed paru; then ok "AUR helper: paru"; else info "AUR helper: paru not installed"; fi
-        if aur_helper_installed yay; then ok "AUR helper: yay"; else info "AUR helper: yay not installed"; fi
-        local count=0
-        for pkg in "${CATALOG_PACKAGE_NAMES[@]}"; do
-            array_contains "$pkg" "${installed_names[@]:-}" && count=$((count + 1))
-        done
-        info "Catalog packages installed: $count of ${#CATALOG_PACKAGE_NAMES[@]}"
-    else
-        info "Catalog package count: ${#CATALOG_PACKAGE_NAMES[@]} (pacman unavailable)."
-    fi
+doctor_package_counts() {
+    local pkg installed=0 total=0
+    for pkg in "${OFFICIAL_PACKAGES[@]}" "${AUR_PACKAGES[@]}"; do
+        total=$((total + 1))
+        package_satisfied "$pkg" && installed=$((installed + 1))
+    done
+    info "Required packages satisfied: $installed of $total"
+    if aur_helper_installed paru; then ok "AUR helper: paru"; else info "AUR helper: paru not installed"; fi
+    if aur_helper_installed yay; then ok "AUR helper: yay"; else info "AUR helper: yay not installed"; fi
 }
 
 doctor_packages() {
@@ -62,6 +42,7 @@ doctor_packages() {
                 warn "Neither sudo nor doas is available."
             fi
         fi
+        doctor_package_counts
     else
         info "pacman not found; automatic package installation is disabled on this distribution."
         local cmd
@@ -75,8 +56,8 @@ doctor_packages() {
         if ! fonts_available; then
             info "no fonts detected; install a font package such as noto-fonts"
         fi
+        doctor_package_counts
     fi
-    doctor_optional_packages
 }
 
 doctor_services() {

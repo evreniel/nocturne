@@ -6,11 +6,6 @@ if [[ -n ${NOCTURNE_CLI_LOADED:-} ]]; then
 fi
 NOCTURNE_CLI_LOADED=1
 
-cli_init_all_components() {
-    selection_apply_defaults || die "Could not load the Nocturne catalog."
-    selection_set_maintenance_packages
-}
-
 cli_require_no_args() {
     ((${#CLI_ARGS[@]} == 0)) || die "unexpected argument: ${CLI_ARGS[0]}"
 }
@@ -24,9 +19,6 @@ cli_dispatch() {
     if [[ $CLI_COMMAND != setup && $SKIP_PACKAGES == 1 ]]; then
         die "--skip-packages only applies to setup"
     fi
-    if ((WIZARD_FORCE && WIZARD_DISABLE)); then
-        die "--wizard cannot be combined with --no-wizard."
-    fi
 
     case "$CLI_COMMAND" in
         setup)
@@ -35,7 +27,7 @@ cli_dispatch() {
             ;;
         doctor)
             cli_require_no_args
-            cli_init_all_components
+            retention_apply_defaults
             doctor_command
             ;;
         restore)
@@ -43,7 +35,7 @@ cli_dispatch() {
             if ((EUID == 0)); then
                 die "Do not run restore as root. Run it as your user."
             fi
-            cli_init_all_components
+            retention_apply_defaults
             restore_dotfiles "${CLI_ARGS[0]:-}"
             ;;
         uninstall)
@@ -51,7 +43,6 @@ cli_dispatch() {
             if ((EUID == 0)); then
                 die "Do not run uninstall as root. Run it as your user."
             fi
-            cli_init_all_components
             uninstall_dotfiles
             ;;
         theme)
@@ -61,14 +52,11 @@ cli_dispatch() {
             cli_require_no_args
             update_command
             ;;
-        catalog)
-            catalog_command "${CLI_ARGS[@]}"
-            ;;
         profile)
             profile_command "${CLI_ARGS[@]}"
             ;;
         prune)
-            selection_apply_defaults || die "Could not load the Nocturne catalog."
+            retention_apply_defaults
             prune_command "${CLI_ARGS[@]}"
             ;;
         *)

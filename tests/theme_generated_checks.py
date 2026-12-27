@@ -20,7 +20,7 @@ FILES = (
 )
 RENDER_SCRIPT = """
 set -euo pipefail
-for module in common catalog components theme-core theme-state \
+for module in common theme-core theme-state \
     theme-render-terminals theme-render-editors theme-render; do
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done
