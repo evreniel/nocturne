@@ -13,7 +13,8 @@ for module in \
     theme-core theme-state theme-render-terminals theme-render-tui \
     theme-render-gtk theme-render-thunar theme-render theme-runtime \
     theme-setup theme-preview theme-command wallpaper wallpaper-video \
-    gtk-theme-backup gtk-theme sddm-system sddm; do
+    gtk-theme-backup gtk-theme sddm-system sddm harness harness-opencode \
+    harness-caveman harness-rtk harness-skills; do
     # shellcheck source=/dev/null
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done

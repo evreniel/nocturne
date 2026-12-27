@@ -19,7 +19,7 @@ OFFICIAL_PACKAGES=(
     gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
     kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
     mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
-    openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
+    openbsd-netcat opencode openssh openssl pacman-contrib pass patchelf podman
     podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
     rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
     tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd

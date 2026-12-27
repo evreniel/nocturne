@@ -59,8 +59,9 @@ Nocturne has four layers:
   UWSM environment file, `nocturne` CLI wrapper, and Fish completion, sets the
   login shell to Fish, installs the animated default wallpaper to
   `~/Pictures/Wallpapers/Ellen.mp4` with the static `Ellen.png` fallback,
-  applies the GTK and Thunar CSS, and installs and enables the Nocturne SDDM
-  login theme.
+  applies the GTK and Thunar CSS, installs and enables the Nocturne SDDM
+  login theme, and provisions the mandatory OpenCode harness: Caveman, RTK,
+  Ponytail, and the curated 27-skill set.
 
 `./install.sh` handles a minimal Arch install or an existing desktop. It checks
 package state with commands and `pacman -T`, so a package installed under a
@@ -68,25 +69,30 @@ different name, such as `noctalia-git` providing `noctalia`, is left alone.
 When packages are already present, no pacman install transaction is started.
 Setup still uses sudo for the SDDM theme, service installation, and login shell
 change. Setup is non-interactive and always installs the same fixed package
-set: 17 core packages, 102 official packages, and 7 AUR packages
+set: 17 core packages, 103 official packages, and 7 AUR packages
 (`brave-origin-bin`, `dxvk-bin`, `feroxbuster`, `ffuf`, `mpvpaper`,
-`proton-ge-custom-bin`, `suricata`). The full list is in
+`proton-ge-custom-bin`, `suricata`), for 127 mandatory packages plus the
+conditional `noto-fonts` fallback. The full list is in
 [Setup](docs/setup.md#dependencies). The installer uses an installed `paru` or
 `yay` helper automatically, and bootstraps `paru` when neither is present.
 
-The installer copies seven dotfile components: `niri`, `noctalia`, `kitty`,
-`fish`, `starship`, `fastfetch`, and `btop`, plus an `htop` wrapper whose
-config is generated in the theme state directory. The `zed` config tree
-remains an optional reference that Nocturne does not copy. The `stow/`
-directory name is historical: it is the source tree copied by the installer,
-and Nocturne does not depend on GNU Stow. The system Bash package and kernel
-TTY remain untouched as the
-Linux baseline; setup only changes the user's login shell to Fish and records
-the previous shell for uninstall.
+The installer copies eight dotfile components: `niri`, `noctalia`, `kitty`,
+`fish`, `starship`, `fastfetch`, `btop`, and `opencode`, plus an `htop` wrapper
+whose config is generated in the theme state directory. The `opencode`
+component installs `cli.json`, the Ponytail `config.json`, and the `caveman`
+wrapper; the harness setup also merges `~/.config/opencode/opencode.json`,
+installs Caveman and RTK with their OpenCode plugins, and replaces global
+OpenCode skills with the 27 mandatory skills. The `zed` config tree remains an
+optional reference that Nocturne does not copy. The `stow/` directory name is
+historical: it is the source tree copied by the installer, and Nocturne does
+not depend on GNU Stow. The system Bash package and kernel TTY remain untouched
+as the Linux baseline; setup only changes the user's login shell to Fish and
+records the previous shell for uninstall.
 
-The dotfile layer uses an isolated copy layout. Managed configs are copied as
-regular files under `~/.config/nocturne/<component>/`, so native locations such
-as `~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
+The dotfile layer uses an isolated copy layout for the desktop components.
+Managed configs are copied as regular files under
+`~/.config/nocturne/<component>/`, so native locations such as
+`~/.config/niri`, `~/.config/noctalia`, `~/.config/kitty`, and
 `~/.config/fish/config.fish` stay untouched. The copies are independent of the
 repository checkout: deleting or moving the local clone does not break the
 installed configuration. Noctalia, Kitty, Starship, Fastfetch, btop, and htop
@@ -94,9 +100,14 @@ get small wrapper files in `~/.local/bin` that point them at the isolated
 config paths, and Fish loads its isolated config through
 `~/.config/fish/conf.d/nocturne.fish`. Niri reads its config through
 `~/.config/systemd/user/niri.service.d/nocturne.conf` and
-`~/.config/uwsm/env-niri.d/nocturne` for UWSM sessions. Conflicting files or old
-symlinks at target paths are backed up before copies are installed, and any
-copy or validation failure rolls the previous configs back. Managed file
+`~/.config/uwsm/env-niri.d/nocturne` for UWSM sessions. OpenCode uses native
+paths instead: `~/.config/opencode/opencode.json` is backed up and merged in
+place, `~/.config/opencode/cli.json` and `~/.config/ponytail/config.json` are
+managed copies, and `~/.config/opencode/skills` holds the mandatory skills.
+OpenCode session data under `~/.local/share/opencode` is never touched.
+Conflicting files or old symlinks at target paths are backed up before copies
+are installed, and any copy or validation failure rolls the previous configs
+back. Managed file
 hashes are recorded in `~/.local/state/nocturne/managed-files.tsv` so uninstall
 removes unchanged installed files and preserves files edited by the user.
 Theme switching writes six generated theme files under
@@ -130,6 +141,9 @@ startup; setup does not append PATH blocks to Bash or Zsh rc files.
 - PipeWire and WirePlumber - audio for volume keys and Noctalia OSD
 - paru or yay - AUR helper for the fixed AUR packages, auto-detected;
   `paru` is bootstrapped automatically when neither helper is installed
+- OpenCode with Caveman, RTK, and Ponytail - mandatory coding harness,
+  installed from upstream latest with local proxy compression, command-output
+  filtering, and the 27-skill Lean Core set
 
 ## Quick Start
 
@@ -143,10 +157,11 @@ cd ~/nocturne
 ```
 
 `./install.sh` installs the missing core, official, and AUR packages, copies
-the `niri`, `noctalia`, `kitty`, `fish`, `starship`, `fastfetch`, and `btop`
-configs plus the `htop` wrapper, validates the core configs, installs the CLI
-wrapper, application wrappers, and
-Fish completion, sets the login shell to Fish, resets the theme to default
+the `niri`, `noctalia`, `kitty`, `fish`, `starship`, `fastfetch`, `btop`, and
+`opencode` configs plus the `htop` wrapper, validates the core configs,
+installs the CLI wrapper, application wrappers, and Fish completion, installs
+Caveman, RTK, and Ponytail plus the 27 mandatory OpenCode skills, sets the
+login shell to Fish, resets the theme to default
 `nocturne-crimson` dark, installs the GTK and
 Thunar CSS, installs the default animated wallpaper as
 `~/Pictures/Wallpapers/Ellen.mp4` from `data/wallpapers/Ellen.mp4` with
@@ -183,7 +198,7 @@ Installer commands:
 ./install.sh                  # install packages, copy configs, reset theme and wallpaper, install SDDM theme, set login shell to Fish
 ./install.sh doctor           # read-only package, config, service, and backup report
 ./install.sh --dry-run        # show the plan without changing anything
-./install.sh --skip-packages  # dotfiles, CLI, theme, wallpaper, SDDM, and login shell when tools are installed
+./install.sh --skip-packages  # dotfiles, OpenCode harness and skills, theme, wallpaper, SDDM, and login shell
 ./install.sh --profile workstation
 ./install.sh --save-profile workstation
 ./install.sh profile list     # list saved profiles

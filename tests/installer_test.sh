@@ -21,6 +21,7 @@ BLOCKED_COMMANDS=(
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper vkd3d suricata
+    opencode npm npx curl
 )
 
 for file in /usr/bin/*; do
@@ -99,6 +100,7 @@ command_for_package() {
         htop) printf 'htop\n' ;;
         fastfetch) printf 'fastfetch\n' ;;
         nano) printf 'nano\n' ;;
+        opencode) printf 'opencode\n' ;;
         zed) printf 'zeditor\n' ;;
         code) printf 'code\n' ;;
         vscodium-bin) printf 'codium\n' ;;
@@ -225,6 +227,136 @@ exit 0
 EOF
     chmod +x "$T_STUB/fc-list"
 
+    cat >"$T_STUB/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'curl %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_CURL_FAIL:-0} == 1 ]]; then
+    printf 'curl: simulated failure\n' >&2
+    exit 1
+fi
+out=""
+prev=""
+for arg in "$@"; do
+    if [[ $prev == -o || $prev == --output ]]; then out=$arg; fi
+    prev=$arg
+done
+[[ -n $out ]] || exit 0
+cat >"$out" <<'SCRIPT'
+#!/bin/sh
+set -eu
+mkdir -p "$HOME/.local/bin"
+cat >"$HOME/.local/bin/rtk" <<'RTK'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'rtk %s\n' "$*" >> "$state/harness.log"
+case "${1:-}" in
+    init)
+        mkdir -p "$HOME/.config/opencode/plugins" "$HOME/.claude"
+        printf '// RTK OpenCode plugin\n' >"$HOME/.config/opencode/plugins/rtk.ts"
+        printf '# Command output\n' >"$HOME/.claude/RTK.md"
+        if [[ ! -f "$HOME/.claude/CLAUDE.md" ]]; then
+            printf '# Policy\n' >"$HOME/.claude/CLAUDE.md"
+        fi
+        if ! grep -q '@RTK[.]md' "$HOME/.claude/CLAUDE.md" 2>/dev/null; then
+            printf '\n@%s\n' 'RTK.md' >>"$HOME/.claude/CLAUDE.md"
+        fi
+        ;;
+esac
+exit 0
+RTK
+chmod +x "$HOME/.local/bin/rtk"
+SCRIPT
+EOF
+    chmod +x "$T_STUB/curl"
+
+    cat >"$T_STUB/npm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'npm %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_NPM_FAIL:-0} == 1 ]]; then
+    printf 'npm: simulated failure\n' >&2
+    exit 1
+fi
+prefix=""
+prev=""
+for arg in "$@"; do
+    if [[ $prev == --prefix ]]; then prefix=$arg; fi
+    prev=$arg
+done
+if [[ " $* " == *" install "* && -n $prefix ]]; then
+    mkdir -p "$prefix/bin"
+    cat >"$prefix/bin/caveman" <<'CAVEMAN'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'caveman %s\n' "$*" >> "$state/harness.log"
+case "${1:-}" in
+    setup)
+        if [[ " $* " == *" --install "* ]]; then
+            mkdir -p "$HOME/.caveman/bin"
+            for bin in caveman-proxy caveman-engine caveman-mcp cavemem caveman-shrink; do
+                printf '#!/bin/sh\nexit 0\n' >"$HOME/.caveman/bin/$bin"
+                chmod +x "$HOME/.caveman/bin/$bin"
+            done
+        fi
+        ;;
+    enable)
+        if [[ ${2:-} == opencode ]]; then
+            mkdir -p "$HOME/.config/opencode/plugins"
+            printf '// Caveman OpenCode plugin\n' >"$HOME/.config/opencode/plugins/caveman-native.js"
+        fi
+        ;;
+esac
+exit 0
+CAVEMAN
+    chmod +x "$prefix/bin/caveman"
+fi
+exit 0
+EOF
+    chmod +x "$T_STUB/npm"
+
+    cat >"$T_STUB/npx" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'npx %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_SKILLS_FAIL:-0} == 1 ]]; then
+    printf 'npx: simulated failure\n' >&2
+    exit 1
+fi
+mkdir -p "$HOME/.config/opencode/skills"
+prev=""
+for arg in "$@"; do
+    if [[ $prev == --skill ]]; then
+        mkdir -p "$HOME/.config/opencode/skills/$arg"
+        printf -- '---\nname: %s\ndescription: stub skill\n---\n' "$arg" >"$HOME/.config/opencode/skills/$arg/SKILL.md"
+    fi
+    prev=$arg
+done
+exit 0
+EOF
+    chmod +x "$T_STUB/npx"
+
+    cat >"$T_TEMPLATES/opencode" <<'EOF'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'opencode %s\n' "$*" >> "$state/harness.log"
+if [[ ${1:-} == plugin && ${2:-} == add && ${TEST_OPENCODE_PLUGIN_FAIL:-0} == 1 ]]; then
+    printf 'opencode: simulated plugin failure\n' >&2
+    exit 1
+fi
+if [[ ${1:-} == --version ]]; then
+    printf 'opencode v2.6.7\n'
+fi
+exit 0
+EOF
+    chmod +x "$T_TEMPLATES/opencode"
+
     cat >"$T_STUB/pacman" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -252,6 +384,7 @@ install_for_package() {
         htop) cmd=htop ;;
         fastfetch) cmd=fastfetch ;;
         nano) cmd=nano ;;
+        opencode) cmd=opencode ;;
         zed) cmd=zeditor ;;
         code) cmd=code ;;
         vscodium-bin) cmd=codium ;;
@@ -401,6 +534,10 @@ run_installer() {
         "TEST_GIT_DIRTY=${TEST_GIT_DIRTY:-0}"
         "TEST_SYSTEMCTL_FAIL=${TEST_SYSTEMCTL_FAIL:-0}"
         "TEST_CHSH_FAIL=${TEST_CHSH_FAIL:-0}"
+        "TEST_NPM_FAIL=${TEST_NPM_FAIL:-0}"
+        "TEST_CURL_FAIL=${TEST_CURL_FAIL:-0}"
+        "TEST_SKILLS_FAIL=${TEST_SKILLS_FAIL:-0}"
+        "TEST_OPENCODE_PLUGIN_FAIL=${TEST_OPENCODE_PLUGIN_FAIL:-0}"
         "SHELL=${TEST_SHELL:-}"
         "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
         "NOCTURNE_SDDM_THEME_DIR=$T_HOME/.test-sddm/themes/nocturne"
@@ -465,6 +602,7 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "fish"
     assert_contains "$install_line" "fastfetch"
     assert_contains "$install_line" "nano"
+    assert_contains "$install_line" "opencode"
     assert_contains "$install_line" "vkd3d"
     assert_contains "$install_line" "noto-fonts"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
@@ -877,6 +1015,7 @@ test_dry_run_makes_no_changes() {
     assert_contains "$LAST_OUT" "[dry-run] install default wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.png"
     assert_contains "$LAST_OUT" "[dry-run] install animated wallpaper to $T_HOME/Pictures/Wallpapers/Ellen.mp4"
     assert_contains "$LAST_OUT" "[dry-run] write mpvpaper default assignment for $T_HOME/Pictures/Wallpapers/Ellen.mp4"
+    assert_contains "$LAST_OUT" "[dry-run] replace global OpenCode skills with 27 mandatory skills"
     [[ ! -e $T_STUB/niri ]] || fail "dry-run should not install package commands"
     [[ ! -e $T_STUB/fastfetch ]] || fail "dry-run should not install fastfetch"
 }
@@ -1199,7 +1338,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 102 7"
+    assert_contains "$out" "counts 17 103 7"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1219,8 +1358,8 @@ test_fixed_core_components_and_theme() {
     preinstall_all
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 102 required"
-    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop"
+    assert_contains "$LAST_OUT" "Official packages: 103 required"
+    assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop opencode"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
 
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
@@ -1576,7 +1715,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 109 of 109"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 110 of 110"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -1602,7 +1741,7 @@ test_update_reapplies_profile() {
 test_non_tty_setup_dry_run() {
     run_installer --dry-run </dev/null
     assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 102 required"
+    assert_contains "$LAST_OUT" "Official packages: 103 required"
     assert_contains "$LAST_OUT" "Next steps:"
     assert_absent "$T_HOME/.config"
 }
@@ -2572,6 +2711,149 @@ EOF
     assert_contains "$out" "relative args=--version config=$T_HOME/.config/nocturne/kitty"
 }
 
+test_harness_setup_and_mandatory_skills() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/opencode" "$T_HOME/.config/rtk" \
+        "$T_HOME/.agents/skills/old-skill" "$T_HOME/.claude/skills" \
+        "$T_HOME/.local/state/skills"
+    cat >"$T_HOME/.config/opencode/opencode.json" <<'EOF'
+{
+  "instructions": ["/keep/policy.md"],
+  "rtk_instruction": true,
+  "rtk_compress": true,
+  "ponytail": "ultra",
+  "caveman": "ultra",
+  "custom": {"keep": true}
+}
+EOF
+    printf 'old skill\n' >"$T_HOME/.agents/skills/old-skill/SKILL.md"
+    ln -s ../../.agents/skills/old-skill "$T_HOME/.claude/skills/old-skill"
+    printf '{"version":3,"skills":{"old-skill":{}}}\n' >"$T_HOME/.local/state/skills/.skill-lock.json"
+    printf 'schema_version = 1\n' >"$T_HOME/.config/rtk/pipeline.toml"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "harness setup exit code"
+    assert_contains "$LAST_OUT" "OpenCode harness ready."
+    assert_contains "$LAST_OUT" "Harness: OpenCode, Caveman, RTK, Ponytail"
+    assert_contains "$LAST_OUT" "Harness skills: 27 required"
+    assert_contains "$LAST_OUT" "Backed up previous skills to"
+
+    assert_copy_of "$T_HOME/.config/opencode/cli.json" \
+        "$REPO_ROOT/stow/opencode/.config/opencode/cli.json"
+    assert_copy_of "$T_HOME/.config/ponytail/config.json" \
+        "$REPO_ROOT/stow/opencode/.config/ponytail/config.json"
+    assert_copy_of "$T_HOME/.local/bin/caveman" \
+        "$REPO_ROOT/stow/opencode/.local/bin/caveman"
+    [[ -x $T_HOME/.local/bin/caveman ]] || fail "caveman wrapper should be executable"
+    [[ $(cat "$T_HOME/.config/opencode/cli.json") != *rtk_instruction* ]] ||
+        fail "cli.json should not contain unused rtk_instruction"
+    [[ $(cat "$T_HOME/.config/opencode/cli.json") != *ponytail* ]] ||
+        fail "cli.json should not contain unused ponytail key"
+    assert_eq "$(cat "$T_HOME/.config/ponytail/config.json" | tr -d '\n ')" '{"defaultMode":"ultra"}' "ponytail mode"
+
+    local cfg="$T_HOME/.config/opencode/opencode.json"
+    assert_eq "$(jq -r '.provider.openai.options.baseURL' "$cfg")" \
+        "http://127.0.0.1:8787/w/opencode/openai/v1" "openai proxy route"
+    assert_eq "$(jq -r '.provider.anthropic.options.baseURL' "$cfg")" \
+        "http://127.0.0.1:8787/w/opencode/anthropic/v1" "anthropic proxy route"
+    assert_eq "$(jq -r '.provider["opencode-go"].options.baseURL' "$cfg")" \
+        "http://127.0.0.1:8787/w/opencode/compat/opencode-go/v1" "opencode-go proxy route"
+    assert_eq "$(jq -r '.mcp.caveman.command[0]' "$cfg")" \
+        "$T_HOME/.caveman/bin/caveman-mcp" "caveman MCP path"
+    assert_eq "$(jq -r '.mcp.caveman.enabled' "$cfg")" "true" "caveman MCP enabled"
+    assert_eq "$(jq -r '.plugins | index("@dietrichgebert/ponytail") != null' "$cfg")" \
+        "true" "ponytail plugin listed"
+    assert_eq "$(jq -r '.custom.keep' "$cfg")" "true" "existing user config preserved"
+    assert_eq "$(jq -r '.instructions[0]' "$cfg")" "/keep/policy.md" "existing instructions preserved"
+    assert_eq "$(jq -r 'has("rtk_instruction") or has("rtk_compress") or has("ponytail") or has("caveman")' "$cfg")" \
+        "false" "unused OpenCode keys removed"
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/harness-backups/opencode.json")" \
+        '"custom": {"keep": true}'
+    assert_contains "$(cat "$T_HOME/.caveman/caveman.yaml")" 'mode: compress'
+    assert_contains "$(cat "$T_HOME/.caveman/caveman.yaml")" 'savings_profile: max'
+    assert_contains "$(cat "$T_HOME/.caveman/caveman.yaml")" 'trim_level: smart_max'
+    assert_eq "$(jq -r '.modules["waste-fixes"]' "$T_HOME/.caveman/cloud.json")" "true" "caveman waste-fixes"
+    assert_eq "$(jq -r '.modules.routing' "$T_HOME/.caveman/cloud.json")" "false" "caveman routing off"
+    assert_eq "$(jq -r '.telemetry.enabled' "$T_HOME/.caveman/cloud.json")" "false" "caveman telemetry off"
+    assert_file "$T_HOME/.config/opencode/plugins/caveman-native.js"
+    assert_file "$T_HOME/.config/opencode/plugins/rtk.ts"
+    assert_file "$T_HOME/.claude/RTK.md"
+    assert_contains "$(cat "$T_HOME/.claude/CLAUDE.md")" "@RTK"
+    assert_absent "$T_HOME/.config/rtk/pipeline.toml"
+
+    local skills_dir="$T_HOME/.config/opencode/skills"
+    local count
+    count=$(find "$skills_dir" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    assert_eq "$count" 27 "mandatory skill directory count"
+    local skill
+    for skill in audit-context-building codeql gh-cli obsidian-markdown defuddle doc-coauthoring skill-creator; do
+        assert_file "$skills_dir/$skill/SKILL.md"
+    done
+    assert_absent "$skills_dir/old-skill"
+    assert_absent "$T_HOME/.agents/skills/old-skill"
+    assert_absent "$T_HOME/.claude/skills/old-skill"
+    [[ -z $(find "$T_HOME/.agents/skills" -mindepth 1 -maxdepth 1 2>/dev/null) ]] ||
+        fail "compatibility skills directory should be empty"
+    [[ -z $(find "$T_HOME/.claude/skills" -mindepth 1 -maxdepth 1 2>/dev/null) ]] ||
+        fail "Claude skills directory should be empty"
+    assert_absent "$T_HOME/.local/state/skills/.skill-lock.json"
+    local backup_skill backup_count backup_count_after
+    backup_skill=$(find "$T_HOME/.local/state/nocturne/harness-backups" -path '*/agents/old-skill/SKILL.md' | head -n 1)
+    assert_file "$backup_skill"
+    backup_count=$(find "$T_HOME/.local/state/nocturne/harness-backups" -mindepth 1 -maxdepth 1 -type d | wc -l)
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "harness rerun exit code"
+    assert_eq "$(jq -r '.custom.keep' "$cfg")" "true" "user config preserved on rerun"
+    assert_eq "$(find "$skills_dir" -mindepth 1 -maxdepth 1 -type d | wc -l)" 27 "skills count on rerun"
+    backup_count_after=$(find "$T_HOME/.local/state/nocturne/harness-backups" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    assert_eq "$backup_count_after" "$backup_count" "no extra skills backup on rerun"
+
+    local log
+    log=$(cat "$T_PACMAN/harness.log")
+    assert_contains "$log" "npm install --global --prefix $T_HOME/.caveman/cli @caveman-ai/cli@latest"
+    assert_contains "$log" "caveman setup --install"
+    assert_contains "$log" "caveman telemetry off"
+    assert_contains "$log" "caveman tools config set think.mode compress"
+    assert_contains "$log" "caveman tools config set execute.proxy true"
+    assert_contains "$log" "caveman enable opencode"
+    assert_contains "$log" "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh -o"
+    assert_contains "$log" "rtk telemetry disable"
+    assert_contains "$log" "rtk config recall sqlite"
+    assert_contains "$log" "rtk init -g --opencode --no-patch"
+    assert_contains "$log" "opencode plugin add @dietrichgebert/ponytail"
+    assert_contains "$log" "npx --yes skills@latest add trailofbits/skills -g -a opencode -y --copy --skill audit-context-building"
+    assert_contains "$log" "npx --yes skills@latest add kepano/obsidian-skills -g -a opencode -y --copy --skill obsidian-markdown"
+    assert_contains "$log" "npx --yes skills@latest add anthropics/skills -g -a opencode -y --copy --skill doc-coauthoring"
+    assert_contains "$log" "--skill skill-creator"
+}
+
+test_harness_failure_modes() {
+    export TEST_FONTS=1
+    preinstall_all
+
+    TEST_NPM_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "harness setup should fail when npm install fails"
+    assert_contains "$LAST_OUT" "Could not install the Caveman CLI with npm."
+
+    TEST_CURL_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "harness setup should fail when RTK download fails"
+    assert_contains "$LAST_OUT" "Could not download the RTK installer."
+
+    TEST_OPENCODE_PLUGIN_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "harness setup should fail when Ponytail plugin install fails"
+    assert_contains "$LAST_OUT" "Could not install the Ponytail plugin"
+
+    TEST_SKILLS_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "harness setup should fail when skills install fails"
+    assert_contains "$LAST_OUT" "Could not install mandatory Trail of Bits skills."
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "harness setup should recover on retry"
+    assert_contains "$LAST_OUT" "OpenCode harness ready."
+}
+
 test_update_rejects_dirty_tree() {
     TEST_GIT_DIRTY=1 run_installer --dry-run update
     [[ $LAST_RC -ne 0 ]] || fail "update should reject a dirty worktree"
@@ -2634,6 +2916,8 @@ run_test "integration and input validation" test_integration_and_input_validatio
 run_test "profile and theme hardening" test_profiles_and_theme_hardening
 run_test "AUR hardening" test_aur_hardening
 run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relative_path
+run_test "harness setup and mandatory skills" test_harness_setup_and_mandatory_skills
+run_test "harness failure modes and retry" test_harness_failure_modes
 run_test "update rejects dirty worktree" test_update_rejects_dirty_tree
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"

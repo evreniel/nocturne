@@ -6,7 +6,7 @@ if [[ -n ${NOCTURNE_MANAGED_LOADED:-} ]]; then
 fi
 NOCTURNE_MANAGED_LOADED=1
 
-DOTFILES_PACKAGES=(niri noctalia kitty fish starship fastfetch btop)
+DOTFILES_PACKAGES=(niri noctalia kitty fish starship fastfetch btop opencode)
 MANAGED_RELS=()
 MANAGED_SOURCES=()
 EXTRA_MANAGED_RELS=()

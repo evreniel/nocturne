@@ -5,7 +5,7 @@ or an existing desktop.
 
 ## What the installer does
 
-`./install.sh` runs three layers:
+`./install.sh` runs four layers:
 
 1. **Packages**: checks the fixed core and mandatory package set. Missing
    official packages are installed from the Arch repositories with one
@@ -17,14 +17,20 @@ or an existing desktop.
 2. **Dotfiles**: removes historical Nocturne layout symlinks and legacy v0.1.0
    shell blocks, scans the isolated config targets and integration paths for
    conflicts, backs up anything in the way, copies the `niri`, `noctalia`,
-   `kitty`, `fish`, `starship`, `fastfetch`, and `btop` config components as
-   regular files, and validates the Niri and Noctalia configs when those tools
-   are present. A copy or validation failure restores the previous state.
-   Setup also installs application wrappers for Noctalia, Kitty, Starship,
-   Fastfetch, btop, and htop, the Niri systemd drop-in, the UWSM Niri
-   environment file, the `nocturne` CLI wrapper, the Fish completion, and the
-   Fish conf.d loader.
-3. **Theme, wallpaper, login manager, and login shell**: writes six generated
+   `kitty`, `fish`, `starship`, `fastfetch`, `btop`, and `opencode` config
+   components as regular files, and validates the Niri and Noctalia configs
+   when those tools are present. A copy or validation failure restores the
+   previous state. Setup also installs application wrappers for Noctalia,
+   Kitty, Starship, Fastfetch, btop, htop, and Caveman, the Niri systemd
+   drop-in, the UWSM Niri environment file, the `nocturne` CLI wrapper, the
+   Fish completion, and the Fish conf.d loader.
+3. **Harness**: provisions the mandatory OpenCode coding stack in native
+   config paths. It backs up and merges `~/.config/opencode/opencode.json`,
+   installs Caveman and its companion runtime under `~/.caveman`, installs RTK
+   into `~/.local/bin`, adds the Ponytail plugin, and replaces global OpenCode
+   skills with the 27 mandatory Lean Core skills. The detail is under
+   [Harness](#harness).
+4. **Theme, wallpaper, login manager, and login shell**: writes six generated
    theme files under `~/.local/state/nocturne/theme/` for the saved profile and
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
    a running Noctalia shell, and installs the GTK 3, GTK 4, and Thunar CSS into
@@ -73,7 +79,7 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (102):
+Mandatory official packages (103):
 
 ```text
 age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
@@ -82,7 +88,7 @@ fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
 gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
 kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
 mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
-openbsd-netcat openssh openssl pacman-contrib pass patchelf podman
+openbsd-netcat opencode openssh openssl pacman-contrib pass patchelf podman
 podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
 rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
 tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd
@@ -130,16 +136,20 @@ Setup runs non-interactively:
    targets (`~/.config/nocturne/<component>/...`), integration paths
    (`~/.local/bin/noctalia`, `~/.local/bin/kitty`, `~/.local/bin/starship`,
    `~/.local/bin/fastfetch`, `~/.local/bin/btop`, `~/.local/bin/htop`,
-   `~/.config/fish/conf.d/nocturne.fish`, the Niri drop-in, and the UWSM
-   environment file), and parent paths along those routes are copied to
+   `~/.local/bin/caveman`, `~/.config/opencode/cli.json`,
+   `~/.config/ponytail/config.json`, `~/.config/fish/conf.d/nocturne.fish`,
+   the Niri drop-in, and the UWSM environment file), and parent paths along
+   those routes are copied to
    `~/.local/state/nocturne/backups/<timestamp>/` with a `manifest.tsv`. Old
    symlinks pointing into the repository are backed up and replaced with
    regular file copies. Native config locations such as `~/.config/niri` are
    never touched.
-4. The seven config components are copied as regular files under
-   `~/.config/nocturne/<component>/`. Application wrappers for Noctalia,
-   Kitty, Starship, Fastfetch, btop, and htop are copied from
-   `data/integration/wrapper.sh`; Niri gets copies of
+4. The eight config components are copied as regular files under
+   `~/.config/nocturne/<component>/`, except OpenCode which uses native paths:
+   `~/.config/opencode/cli.json`, `~/.config/ponytail/config.json`, and
+   `~/.local/bin/caveman`. Application wrappers for Noctalia, Kitty, Starship,
+   Fastfetch, btop, and htop are copied from `data/integration/wrapper.sh`;
+   Niri gets copies of
    `~/.config/systemd/user/niri.service.d/nocturne.conf` and
    `~/.config/uwsm/env-niri.d/nocturne`; Fish gets a copy at
    `~/.config/fish/conf.d/nocturne.fish` that loads its config and runs the
@@ -150,7 +160,31 @@ Setup runs non-interactively:
    and `noctalia config validate` check the installed files when those tools
    are available. If copying or validation fails, installed copies are
    removed and the backup snapshot is restored.
-5. Six theme files are generated under `~/.local/state/nocturne/theme/` and
+5. The mandatory OpenCode harness is installed. `~/.config/opencode/opencode.json`
+   is backed up once to
+   `~/.local/state/nocturne/harness-backups/opencode.json`, then merged to set
+   the local Caveman proxy routes, the `caveman` MCP command, and the
+   `@dietrichgebert/ponytail` plugin while preserving unrelated user keys and
+   removing the unused `rtk_instruction`, `rtk_compress`, `ponytail`, and
+   `caveman` keys. Caveman CLI is installed under `~/.caveman/cli` with
+   `npm install --global --prefix`, its signed runtime is installed with
+   `caveman setup --install`, telemetry is disabled, feature defaults are set
+   to local `compress` mode, and `~/.caveman/caveman.yaml` pins the max savings
+   profile. RTK is installed from the upstream installer into `~/.local/bin`,
+   telemetry is disabled, recall is set to `sqlite`, and
+   `rtk init -g --opencode --no-patch` generates its OpenCode plugin and
+   `~/.claude/RTK.md`; `~/.config/rtk/pipeline.toml` is removed so RTK stays
+   on the built-in hook-only pipeline without an `rtk-proxy` daemon. Ponytail
+   is installed with `opencode plugin add @dietrichgebert/ponytail` and uses
+   `~/.config/ponytail/config.json` with `defaultMode: "ultra"`. Global skills
+   are backed up under
+   `~/.local/state/nocturne/harness-backups/skills-<timestamp>/`, cleared from
+   `~/.config/opencode/skills`, `~/.agents/skills`, and `~/.claude/skills`,
+   and replaced from upstream latest through
+   `npx --yes skills@latest add ... --copy` with the 27 mandatory skills under
+   `~/.config/opencode/skills`. The old skills lock is removed. Harness setup
+   requires network access and stops setup if an installation step fails.
+6. Six theme files are generated under `~/.local/state/nocturne/theme/` and
    written atomically with mode 644. They cover Niri colors, Kitty colors, the
    GTK/Thunar CSS pair, the btop theme (`nocturne.theme`), and the htop config
    (`htoprc`). Generated Niri colors are validated with
@@ -160,7 +194,7 @@ Setup runs non-interactively:
    `thunar.css` are installed to both `~/.config/gtk-3.0/` and
    `~/.config/gtk-4.0/`; existing non-Nocturne files are backed up under
    `~/.local/state/nocturne/gtk-backups/` and restored by `uninstall`.
-6. `data/wallpapers/Ellen.png` and `data/wallpapers/Ellen.mp4` are copied to
+7. `data/wallpapers/Ellen.png` and `data/wallpapers/Ellen.mp4` are copied to
    `~/Pictures/Wallpapers/` with mode 644, replacing any existing files.
    Saved `path` values for `[wallpaper.default]`, `[wallpaper.last]`,
    `[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]` are
@@ -174,7 +208,7 @@ Setup runs non-interactively:
    `~/Pictures/Wallpapers`, and declares the static fallback under
    `[wallpaper.default]`. A running Noctalia shell must be restarted to load
    the new assignment.
-7. The static Nocturne SDDM theme is installed to
+8. The static Nocturne SDDM theme is installed to
    `/usr/share/sddm/themes/nocturne` together with `Ellen.png`. Existing SDDM
    theme or config files are backed up under
    `~/.local/state/nocturne/sddm-backups/`. Setup writes
@@ -183,7 +217,7 @@ Setup runs non-interactively:
    previous files and removes the backup snapshot it just created. When
    `--skip-packages` is used and the `sddm` command is absent, this step is
    skipped with a message.
-8. Fish loads its isolated configuration from
+9. Fish loads its isolated configuration from
    `~/.config/fish/conf.d/nocturne.fish`, adds `~/.local/bin` to `PATH` with
    `fish_add_path --global`, and defines `fish_greeting` to run
    `fastfetch --key-padding-left 5` on every interactive startup. Setup does
@@ -193,7 +227,7 @@ Setup runs non-interactively:
    `source-blocks.tsv` state files, and old `shell-backups/`; other rc content
    is preserved and symlinked rc files are skipped. The system Bash package
    and the TTY remain untouched.
-9. Setup sets the login shell to the installed `fish` path with `chsh`.
+10. Setup sets the login shell to the installed `fish` path with `chsh`.
    Inside a terminal it uses `sudo` or `doas` when available; without a
    terminal it tries `sudo -n` or `doas -n`, and if no privilege path works it
    leaves the shell unchanged. The previous and applied shells are written to
@@ -220,6 +254,7 @@ Installed dotfile components:
 | `starship` | `~/.config/nocturne/starship/starship.toml`; wrapper `~/.local/bin/starship` exporting `STARSHIP_CONFIG` |
 | `fastfetch` | `~/.config/nocturne/fastfetch/config.jsonc` and `ellen-joe.ans`; wrapper `~/.local/bin/fastfetch` passing `--config ~/.config/nocturne/fastfetch/config.jsonc` |
 | `btop` | `~/.config/nocturne/btop/btop.conf`; wrapper `~/.local/bin/btop` passing `--config` and the generated theme directory; generated theme `~/.local/state/nocturne/theme/nocturne.theme` |
+| `opencode` | Native config paths: `~/.config/opencode/cli.json`, `~/.config/ponytail/config.json`; wrapper `~/.local/bin/caveman`; `~/.config/opencode/opencode.json`, plugins, and skills are provisioned by the harness setup |
 
 The `htop` package is required too; its wrapper `~/.local/bin/htop` sets
 `HTOPRC` to the generated `~/.local/state/nocturne/theme/htoprc` so htop
@@ -249,6 +284,57 @@ AUR installation auto-detects `paru` or `yay` and checks for `git`, `make`,
 is installed, `paru` is bootstrapped from
 `https://aur.archlinux.org/paru.git` automatically. On non-Arch systems, AUR
 packages are skipped with a warning.
+
+## Harness
+
+The installer provisions the mandatory OpenCode harness from upstream latest
+on every setup run. It writes through native user config paths instead of the
+isolated `~/.config/nocturne` tree. OpenCode session data under
+`~/.local/share/opencode` is never modified.
+
+- **Caveman**: CLI installed under `~/.caveman/cli` with npm, companion
+  binaries under `~/.caveman/bin` with `caveman setup --install`, local proxy
+  routes on `127.0.0.1:8787`, OpenCode plugin
+  `~/.config/opencode/plugins/caveman-native.js`, MCP command
+  `~/.caveman/bin/caveman-mcp`, feature settings for `compress` mode with
+  core, TOON, shrink, memory offload, MCP, and proxy enabled, pixel/browse/
+  delegate/recall disabled, telemetry disabled, and `~/.caveman/caveman.yaml`
+  pinned to the max savings profile. Cloud credentials are never written by
+  Nocturne.
+- **RTK**: installed into `~/.local/bin/rtk` from the upstream installer, with
+  telemetry disabled, recall mode `sqlite`, OpenCode plugin
+  `~/.config/opencode/plugins/rtk.ts`, and `~/.claude/RTK.md`. The hook-only
+  setup uses the built-in `rtk:default` pipeline; `pipeline.toml` and the
+  `rtk-proxy` daemon are not used.
+- **Ponytail**: plugin `@dietrichgebert/ponytail` is installed with
+  `opencode plugin add`, and `~/.config/ponytail/config.json` sets
+  `defaultMode` to `ultra`.
+- **OpenCode config**: `~/.config/opencode/opencode.json` is backed up once to
+  `~/.local/state/nocturne/harness-backups/opencode.json` and merged with `jq`
+  to set the three Caveman proxy base URLs, the Caveman MCP entry, and the
+  Ponytail plugin while preserving unrelated user keys. The unused
+  `rtk_instruction`, `rtk_compress`, `ponytail`, and `caveman` keys are
+  removed.
+- **Mandatory skills**: the 27 Lean Core skills replace all global skills in
+  `~/.config/opencode/skills`, `~/.agents/skills`, and `~/.claude/skills`.
+  Existing skills are backed up under
+  `~/.local/state/nocturne/harness-backups/skills-<timestamp>/` before
+  removal, and the old skills lock is removed. Skills are installed from
+  upstream latest with `npx --yes skills@latest add ... -g -a opencode -y
+  --copy` and telemetry disabled:
+
+```text
+audit-context-building differential-review c-review rust-review fp-check
+variant-analysis vulnerability-triage-brocards cvss-scoring sharp-edges
+supply-chain-risk-auditor semgrep semgrep-rule-creator
+semgrep-rule-variant-creator sarif-parsing codeql gh-cli
+obsidian-markdown obsidian-bases obsidian-cli json-canvas defuddle knap
+doc-coauthoring pdf docx xlsx skill-creator
+```
+
+Harness installation requires network access. If npm, RTK, Ponytail, or the
+skills download fails, setup stops with an error; managed dotfiles remain
+installed and the failing harness step can be retried by rerunning setup.
 
 ## Install profiles
 
@@ -283,6 +369,9 @@ components:
 - `~/.config/nocturne/fastfetch/config.jsonc`
 - `~/.config/nocturne/fastfetch/ellen-joe.ans`
 - `~/.config/nocturne/btop/btop.conf`
+- `~/.config/opencode/cli.json`
+- `~/.config/ponytail/config.json`
+- `~/.local/bin/caveman`
 
 Managed files are regular files, not symlinks into the repository, so deleting
 or moving the local checkout leaves the installed configs working.
@@ -308,6 +397,12 @@ GTK and Thunar CSS is copied as regular files to
 files are backed up before replacement. The SDDM theme and configuration are
 installed under `/usr/share/sddm/themes/nocturne` and `/etc/sddm.conf.d` with
 their own backup under `~/.local/state/nocturne/sddm-backups/`.
+`~/.config/opencode/opencode.json` is merged in place after backing up its
+original content to
+`~/.local/state/nocturne/harness-backups/opencode.json`; OpenCode plugins are
+generated by Caveman and RTK under `~/.config/opencode/plugins/`, and the 27
+mandatory skills live under `~/.config/opencode/skills/`. Previous skills are
+backed up under `~/.local/state/nocturne/harness-backups/skills-<timestamp>/`.
 
 Each installed component points its application at the isolated tree through
 `data/integration/links.tsv`:
@@ -344,6 +439,10 @@ Each installed component points its application at the isolated tree through
   (`theme_background = false`) and keeps the GPU box enabled.
 - **htop** uses generated colors from `~/.local/state/nocturne/theme/htoprc`
   while preserving non-color layout fields across theme changes.
+- **OpenCode** reads native `~/.config/opencode/opencode.json` and `cli.json`,
+  with Caveman proxy routes on `127.0.0.1:8787`, the Caveman MCP server,
+  Ponytail in ultra mode, RTK's hook-only plugin, and the 27 mandatory skills
+  under `~/.config/opencode/skills/`.
 
 Setup also copies:
 
@@ -374,7 +473,7 @@ choice in place and removes the state file.
 ./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip package checks and pacman; install configs, theme, wallpaper, login shell, and SDDM when available
+./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, theme, wallpaper, login shell, and SDDM when available
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
 ./install.sh uninstall        # remove managed files, restore GTK/SDDM backups and login shell
@@ -528,8 +627,9 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 
 This skips pacman and AUR entirely and does not require `stow` or any package
 manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
-`fastfetch`, or `starship` produce warnings, not failures. The theme layer
-still generates the local theme files,
+`fastfetch`, or `starship` produce warnings, not failures. The harness layer
+still updates the OpenCode stack from upstream latest, which needs network
+access. The theme layer still generates the local theme files,
 installs GTK and Thunar CSS, copies the default wallpapers, writes the
 mpvpaper default assignment, and clears saved overrides. Noctalia is updated
 when it is running. If `sddm` is installed, its
@@ -598,7 +698,9 @@ nocturne update
 ```
 
 This runs `git pull --ff-only` in the repository checkout, then reapplies the
-managed file copies, theme, and login shell with packages skipped. It reloads
+managed file copies, OpenCode harness and skills, theme, and login shell with
+packages skipped. The harness step still uses network access for upstream
+tools and skills. It reloads
 the `default` install profile when one is saved, otherwise it uses the default
 retention. If the pull fails, nothing is reapplied. The equivalent manual
 sequence is:
@@ -656,8 +758,9 @@ shell setup and restore, AUR helper auto-detection and bootstrap,
 retention-only install profiles, backup rotation, theme switching, preview,
 auto fallback, Noctalia IPC failures, theme state validation, default
 wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
-and Thunar CSS installation and restore, and SDDM theme installation, backup,
-rollback, and uninstall.
+and Thunar CSS installation and restore, SDDM theme installation, backup,
+rollback, and uninstall, and OpenCode harness configuration, mandatory skill
+replacement, and failure retry.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and

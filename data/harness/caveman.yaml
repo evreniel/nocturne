@@ -1,0 +1,6 @@
+mode: compress
+listen: 127.0.0.1:8787
+savings_profile: max
+trim_level: smart_max
+epoch_compact: ttl_aware
+toolschema_strip: shrink
