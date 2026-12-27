@@ -5,6 +5,15 @@
 [bar.default]
 background_opacity = 0.5
 
+[dock]
+enabled = true
+background_opacity = 0.5
+radius = 20
+reserve_space = false
+auto_hide = false
+smart_auto_hide = true
+pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "spotify"]
+
 [shell.screen_corners]
 enabled = true
 
