@@ -1,5 +1,7 @@
 alacritty	.config/alacritty/alacritty.toml
+alacritty	.config/nocturne/alacritty/alacritty.toml
 bash	.bashrc
+bash	.config/nocturne/bash/bashrc
 btop	.config/btop/btop.conf
 btop	.config/btop/themes/nocturne.theme
 code	.config/Code/User/keybindings.json
@@ -9,7 +11,9 @@ emacs	.config/emacs/themes/nocturne-crimson-theme.el
 fastfetch	.config/fastfetch/config.jsonc
 fish	.config/fish/config.fish
 foot	.config/foot/foot.ini
+foot	.config/nocturne/foot/foot.ini
 ghostty	.config/ghostty/config
+ghostty	.config/nocturne/ghostty/config
 helix	.config/helix/config.toml
 helix	.config/helix/themes/nocturne.toml
 kitty	.config/kitty/kitty.conf
@@ -25,7 +29,9 @@ vim	.config/vim/vimrc
 vscodium	.config/VSCodium/User/keybindings.json
 vscodium	.config/VSCodium/User/settings.json
 wezterm	.config/wezterm/wezterm.lua
+wezterm	.config/nocturne/wezterm/wezterm.lua
 zed	.config/zed/keymap.json
 zed	.config/zed/settings.json
 zed	.config/zed/themes/nocturne-crimson.json
 zsh	.zshrc
+zsh	.config/nocturne/zsh/zshrc

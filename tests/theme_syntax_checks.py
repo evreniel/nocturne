@@ -59,17 +59,16 @@ def _check_elisp(relative: str, errors: list[str]) -> None:
 
 
 def validate_syntax(errors: list[str]) -> None:
-    for tool, relative in (
-        ("bash", "stow/bash/.config/nocturne/bash/bashrc"),
-        ("zsh", "stow/zsh/.config/nocturne/zsh/zshrc"),
-        ("fish", "stow/fish/.config/nocturne/fish/config.fish"),
-    ):
-        _check_command(relative, [tool, "-n", str(ROOT / relative)], errors)
-    for relative in (
-        "stow/wezterm/.config/nocturne/wezterm/wezterm.lua",
+    _check_command(
+        "stow/fish/.config/nocturne/fish/config.fish",
+        ["fish", "-n", str(ROOT / "stow/fish/.config/nocturne/fish/config.fish")],
+        errors,
+    )
+    _check_command(
         "stow/neovim/.config/nocturne/neovim/init.lua",
-    ):
-        _check_command(relative, ["luac", "-p", str(ROOT / relative)], errors)
+        ["luac", "-p", str(ROOT / "stow/neovim/.config/nocturne/neovim/init.lua")],
+        errors,
+    )
     for relative in (
         "stow/emacs/.config/nocturne/emacs/init.el",
         "stow/emacs/.config/nocturne/emacs/themes/nocturne-crimson-theme.el",

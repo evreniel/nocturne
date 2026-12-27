@@ -23,7 +23,7 @@ warn_missing_runtime() {
             warn "$cmd is not installed; the Nocturne session will not start until it is."
         fi
     done
-    for cmd in alacritty swaylock uwsm xwayland-satellite playerctl wpctl; do
+    for cmd in kitty fish starship swaylock uwsm xwayland-satellite playerctl wpctl; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
             warn "$cmd is not installed; some keybinds or session helpers may not work."
         fi
@@ -73,7 +73,7 @@ setup_packages() {
         info "pacman not found; automatic package installation is disabled on this distribution."
         local -a missing_core=()
         local cmd pkg
-        for cmd in niri noctalia stow; do
+        for cmd in niri noctalia stow kitty fish starship; do
             command -v "$cmd" >/dev/null 2>&1 || missing_core+=("$cmd")
         done
         if ((${#missing_core[@]})); then

@@ -52,6 +52,5 @@ doctor_command() {
     doctor_dotfiles
     doctor_services
     theme_show
-    source_block_report
-    path_block_report
+    default_shell_report
 }

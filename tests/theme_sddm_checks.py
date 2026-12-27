@@ -103,11 +103,27 @@ def validate_sddm_theme(dark: dict[str, str], errors: list[str]) -> None:
             errors.append("UWSM integration: NIRI_CONFIG export missing")
         if 'export NOCTALIA_CONFIG_HOME="${HOME}/.config/nocturne"' not in env_text:
             errors.append("UWSM integration: NOCTALIA_CONFIG_HOME export missing")
+        if 'export KITTY_CONFIG_DIRECTORY="${HOME}/.config/nocturne/kitty"' not in env_text:
+            errors.append("UWSM integration: KITTY_CONFIG_DIRECTORY export missing")
+        if 'export TERMINAL="kitty"' not in env_text:
+            errors.append("UWSM integration: TERMINAL export missing")
     service_file = ROOT / "data/integration/niri.service.conf"
     if not service_file.is_file():
         errors.append("Niri integration: missing niri.service.conf")
-    elif 'Environment="NOCTALIA_CONFIG_HOME=%h/.config/nocturne"' not in service_file.read_text(encoding="utf-8"):
-        errors.append("Niri integration: NOCTALIA_CONFIG_HOME environment missing")
+    else:
+        service_text = service_file.read_text(encoding="utf-8")
+        for needle in (
+            'Environment="NOCTALIA_CONFIG_HOME=%h/.config/nocturne"',
+            'Environment="KITTY_CONFIG_DIRECTORY=%h/.config/nocturne/kitty"',
+            'Environment="TERMINAL=kitty"',
+        ):
+            if needle not in service_text:
+                errors.append(f"Niri integration: missing {needle}")
+    if (
+        "kitty\t.local/bin/kitty\tdata/integration/wrapper.sh"
+        not in links
+    ):
+        errors.append("Integration: missing kitty wrapper link")
 
 
 def validate_sddm_and_uwsm(dark: dict[str, str], errors: list[str]) -> None:

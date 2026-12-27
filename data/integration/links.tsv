@@ -1,11 +1,7 @@
 niri	.config/systemd/user/niri.service.d/nocturne.conf	data/integration/niri.service.conf
 niri	.config/uwsm/env-niri.d/nocturne	data/integration/uwsm-niri-env.sh
 noctalia	.local/bin/noctalia	data/integration/wrapper.sh
-alacritty	.local/bin/alacritty	data/integration/wrapper.sh
 kitty	.local/bin/kitty	data/integration/wrapper.sh
-ghostty	.local/bin/ghostty	data/integration/wrapper.sh
-foot	.local/bin/foot	data/integration/wrapper.sh
-wezterm	.local/bin/wezterm	data/integration/wrapper.sh
 fish	.config/fish/conf.d/nocturne.fish	data/integration/fish-nocturne.fish
 starship	.local/bin/starship	data/integration/wrapper.sh
 btop	.local/bin/btop	data/integration/wrapper.sh

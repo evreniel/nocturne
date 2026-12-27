@@ -57,13 +57,11 @@ theme_show() {
     local entry label file
     for entry in \
         "Niri colors=$THEME_NIRI_FILE" \
-        "Alacritty colors=$THEME_ALACRITTY_FILE" \
         "Kitty colors=$THEME_KITTY_FILE" \
-        "Ghostty colors=$THEME_GHOSTTY_FILE" \
-        "Foot colors=$THEME_FOOT_FILE" \
-        "WezTerm colors=$THEME_WEZTERM_FILE" \
         "Neovim colors=$THEME_NVIM_FILE" \
-        "Vim colors=$THEME_VIM_FILE"; do
+        "Vim colors=$THEME_VIM_FILE" \
+        "GTK styles=$THEME_GTK_FILE" \
+        "Thunar styles=$THEME_THUNAR_FILE"; do
         label=${entry%%=*}
         file=${entry#*=}
         if [[ -f $file ]]; then

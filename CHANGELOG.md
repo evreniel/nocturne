@@ -3,6 +3,41 @@
 All notable changes to Nocturne are documented here. The format follows Keep a
 Changelog and versions follow Semantic Versioning.
 
+## Unreleased
+
+### Added
+
+- Kitty as the default terminal with a Nocturne config using JetBrainsMono Nerd
+  Font, padding, background opacity and blur, hidden window decorations,
+  separator tabs, and generated colors. `Mod+T`, the Kitty wrapper, the Niri
+  drop-in, and the UWSM environment set `KITTY_CONFIG_DIRECTORY`.
+- Fish as the default login and interactive shell, with Starship, direnv,
+  zoxide, fzf, and eza integration loaded from the isolated Fish config and
+  `~/.local/bin` added with `fish_add_path`.
+- Starship config using the named ANSI `nocturne` palette so the prompt follows
+  the active terminal theme.
+- Login shell setup through `chsh` that records the previous and applied shells
+  in `~/.local/state/nocturne/default-shell.tsv` and restores the previous
+  shell on uninstall only when the login shell still matches.
+- Legacy cleanup for retired Nocturne symlinks, trees, generated terminal theme
+  files, and v0.1.0 PATH and source shell blocks.
+
+### Changed
+
+- Theme rendering emits six files: Niri, Kitty, Neovim, Vim, GTK, and Thunar
+  CSS.
+- Core package set is now 17 packages, including Kitty and Fish.
+- Linked dotfile components are now five: `niri`, `noctalia`, `kitty`, `fish`,
+  and `starship`.
+- Installer test suite expanded to 48 tests.
+
+### Removed
+
+- Alacritty, Ghostty, Foot, WezTerm, Bash, and Zsh starter config trees,
+  wrappers, shell completions, and generated theme outputs.
+- Bash and Zsh PATH and source block modules and their managed completion
+  links.
+
 ## 0.1.0 - 2026-12-27
 
 First beta release. Nocturne is a keyboard driven Niri and Noctalia desktop for

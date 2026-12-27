@@ -10,17 +10,10 @@ TEXT_CHECKS = {
     "stow/kitty/.config/nocturne/kitty/kitty.conf": [
         "include ~/.local/state/nocturne/theme/kitty-colors.conf",
         "font_family JetBrainsMono Nerd Font",
-    ],
-    "stow/ghostty/.config/nocturne/ghostty/config": [
-        "config-file = ?~/.local/state/nocturne/theme/ghostty-colors",
-    ],
-    "stow/foot/.config/nocturne/foot/foot.ini": [
-        "include=-~/.local/state/nocturne/theme/foot-colors.ini",
-    ],
-    "stow/wezterm/.config/nocturne/wezterm/wezterm.lua": [
-        "/.local/state/nocturne/theme/wezterm-colors.lua",
-        "pcall(dofile, theme_path)",
-        "config.colors = generated",
+        "window_padding_width 8",
+        "background_opacity 0.82",
+        "background_blur 20",
+        "hide_window_decorations yes",
     ],
     "stow/neovim/.config/nocturne/neovim/init.lua": [
         "~/.local/state/nocturne/theme/nvim.lua",
@@ -35,30 +28,29 @@ TEXT_CHECKS = {
         "nocturne-crimson-theme.el",
         "(load-theme 'nocturne-crimson t)",
     ],
-    "stow/bash/.config/nocturne/bash/bashrc": [
-        'export PATH="$HOME/.local/bin:$PATH"',
-        "starship init bash",
-        "zoxide init bash",
-        "fzf --bash",
-    ],
-    "stow/zsh/.config/nocturne/zsh/zshrc": [
-        'path=("$HOME/.local/bin" $path)',
-        "starship init zsh",
-        "zoxide init zsh",
-        "fzf --zsh",
-    ],
     "stow/fish/.config/nocturne/fish/config.fish": [
         "fish_add_path --global $HOME/.local/bin",
         "starship init fish | source",
+        "direnv hook fish | source",
         "zoxide init fish | source",
         "fzf --fish | source",
+        "alias ls='eza --icons --group-directories-first -1'",
+        "abbr gd 'git diff'",
     ],
     "stow/niri/.config/nocturne/niri/config.kdl": [
         'include optional=true "~/.local/state/nocturne/theme/niri-colors.kdl"',
+        'TERMINAL "kitty"',
+        'spawn-sh "KITTY_CONFIG_DIRECTORY=\\"$HOME/.config/nocturne/kitty\\" exec kitty"',
     ],
-    "stow/alacritty/.config/nocturne/alacritty/alacritty.toml": [
-        "~/.local/state/nocturne/theme/alacritty.toml",
+    "stow/starship/.config/nocturne/starship/starship.toml": [
+        "palette = \"nocturne\"",
+        "primary = \"bright-red\"",
     ],
+}
+
+RETIRED_TEXT = {
+    "stow/fish/.config/nocturne/fish/config.fish": ["caelestia", "sequences.txt", "foot"],
+    "stow/niri/.config/nocturne/niri/config.kdl": ["alacritty", "wezterm"],
 }
 
 
@@ -98,4 +90,12 @@ def validate_text_configs(errors: list[str]) -> None:
         for needle in needles:
             if needle not in text:
                 errors.append(f"{relative}: missing {needle!r}")
+    for relative, banned in RETIRED_TEXT.items():
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8").lower()
+        for needle in banned:
+            if needle in text:
+                errors.append(f"{relative}: unexpected retired reference {needle!r}")
     _validate_btop(errors)

@@ -8,7 +8,7 @@ export NOCTURNE_ROOT
 for module in \
     common packages packages-install aur backup prune managed legacy \
     conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore rc-block \
-    path-block-targets path-block path-block-remove path-block-cli source-block source-block-cli \
+    shell-block-cleanup default-shell \
     profiles profiles-command summary doctor-packages doctor update usage cli-args cli-setup cli \
     theme-core theme-state theme-render-terminals theme-render-editors \
     theme-render-gtk theme-render-thunar theme-render theme-runtime \

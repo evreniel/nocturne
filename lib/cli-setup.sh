@@ -49,11 +49,6 @@ cmd_setup() {
         section "Display Manager"
         info "SDDM not installed; skipping SDDM theme setup."
     fi
-    if ! source_block_apply_all; then
-        die "Could not update the managed shell source blocks."
-    fi
-    if ! path_block_apply_all; then
-        die "Could not update the managed shell PATH block."
-    fi
+    default_shell_apply
     print_setup_summary
 }

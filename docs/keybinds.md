@@ -16,7 +16,7 @@ Niri hotkey overlay.
 
 | Key | Action |
 | --- | --- |
-| `Mod+T` | Terminal (Alacritty) |
+| `Mod+T` | Terminal (Kitty) |
 | `Mod+Q` | Close window |
 | `Mod+V` | Toggle floating |
 | `Mod+W` | Toggle column tabbed display |
