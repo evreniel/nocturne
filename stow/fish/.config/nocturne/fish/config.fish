@@ -1,12 +1,17 @@
-# Nocturne: Fish starter configuration.
-# Stow manages this file. Existing files are backed up by ./install.sh.
+# Nocturne: Fish configuration.
+# Nocturne installs this file as a copy; existing files are backed up by ./install.sh.
 
 # Managed PATH for the nocturne CLI; idempotent.
 if not contains -- $HOME/.local/bin $PATH
     fish_add_path --global $HOME/.local/bin
 end
 
-set -g fish_greeting ""
+# Fastfetch portrait runs on every interactive Fish startup.
+function fish_greeting
+    if command -q fastfetch
+        fastfetch --key-padding-left 5
+    end
+end
 
 if status is-interactive
     if command -q starship

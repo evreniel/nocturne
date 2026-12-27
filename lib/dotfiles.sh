@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dotfile linking, verification, and link removal for Nocturne.
+# Managed file copies, verification, removal, and rollback for Nocturne.
 
 if [[ -n ${NOCTURNE_DOTFILES_LOADED:-} ]]; then
     return 0
@@ -7,68 +7,66 @@ fi
 NOCTURNE_DOTFILES_LOADED=1
 
 REMOVED_COUNT=0
+INSTALLED_CHANGED_RELS=()
 
-stow_apply() {
-    if ((${#DOTFILES_PACKAGES[@]} == 0)); then
-        info "No Stow packages selected."
-        return 0
-    fi
-    if ((DRY_RUN)); then
-        info "[dry-run] stow --no-folding -d $NOCTURNE_ROOT/stow -t $HOME -R ${DOTFILES_PACKAGES[*]}"
-        return 0
-    fi
-    stow --no-folding -d "$NOCTURNE_ROOT/stow" -t "$HOME" -R "${DOTFILES_PACKAGES[@]}"
-}
-
-link_extra_managed() {
-    local rel target source
-    for rel in "${EXTRA_MANAGED_RELS[@]}"; do
+install_managed_files() {
+    INSTALLED_CHANGED_RELS=()
+    local rel target source parent tmp
+    for rel in "${MANAGED_RELS[@]}"; do
         target="$HOME/$rel"
         source=$(managed_source_for "$rel") || return 1
+        if [[ -f $target && ! -L $target ]] && cmp -s -- "$target" "$source"; then
+            continue
+        fi
         if ((DRY_RUN)); then
-            info "[dry-run] link $target -> $source"
+            info "[dry-run] install $target"
             continue
         fi
-        if is_owned_link "$target" "$source"; then
-            continue
-        fi
-        if [[ -e $target || -L $target ]]; then
-            err "Unexpected path left before linking: $target"
+        parent=$(dirname -- "$target")
+        mkdir -p -- "$parent" || return 1
+        tmp=$(mktemp -- "$parent/.nocturne-file.XXXXXX") || return 1
+        if ! cp -- "$source" "$tmp" ||
+            ! chmod --reference="$source" -- "$tmp" ||
+            ! mv -fT -- "$tmp" "$target"; then
+            rm -f -- "$tmp"
             return 1
         fi
-        ln -s -- "$source" "$target" || return 1
+        INSTALLED_CHANGED_RELS+=("$rel")
     done
     return 0
 }
 
-verify_managed_links() {
+verify_managed_files() {
     local rel target source
     for rel in "${MANAGED_RELS[@]}"; do
         target="$HOME/$rel"
-        source=$(managed_source_for "$rel")
-        if ! is_owned_link "$target" "$source"; then
-            err "Expected symlink is missing or wrong: $target"
+        source=$(managed_source_for "$rel") || return 1
+        if [[ ! -f $target || -L $target ]]; then
+            err "Expected installed file is missing or not a regular file: $target"
+            return 1
+        fi
+        if ! cmp -s -- "$target" "$source"; then
+            err "Installed file does not match the managed source: $target"
             return 1
         fi
     done
     return 0
 }
 
-remove_owned_links() {
-    local verbose=${1:-0}
-    local rel target pkg dir_target source_dir pair
-    REMOVED_COUNT=0
-    for rel in "${MANAGED_RELS[@]}"; do
+rollback_installed_files() {
+    local rel target source
+    for rel in "${INSTALLED_CHANGED_RELS[@]}"; do
         target="$HOME/$rel"
-        if is_owned_link "$target" "$(managed_source_for "$rel")"; then
-            if ((DRY_RUN)); then
-                ((verbose)) && info "[dry-run] remove $target"
-            else
-                rm -- "$target" || return 1
-            fi
-            REMOVED_COUNT=$((REMOVED_COUNT + 1))
+        source=$(managed_source_for "$rel") || continue
+        if [[ -f $target && ! -L $target ]] && cmp -s -- "$target" "$source"; then
+            ((DRY_RUN)) || rm -- "$target" || return 1
         fi
     done
+    return 0
+}
+
+remove_folded_component_links() {
+    local verbose=${1:-0} pkg pair dir_target source_dir
     for pkg in "${DOTFILES_PACKAGES[@]}"; do
         for pair in \
             ".config/nocturne/$pkg:$NOCTURNE_ROOT/stow/$pkg/.config/nocturne/$pkg" \
@@ -84,6 +82,28 @@ remove_owned_links() {
                 REMOVED_COUNT=$((REMOVED_COUNT + 1))
             fi
         done
+    done
+    return 0
+}
+
+remove_managed_files() {
+    local verbose=${1:-0} rel target
+    REMOVED_COUNT=0
+    remove_folded_component_links "$verbose" || return 1
+    for rel in "${MANAGED_RELS[@]}"; do
+        target="$HOME/$rel"
+        managed_parents_real "$rel" || continue
+        if [[ -L $target ]]; then
+            is_repo_link "$target" || continue
+        elif ! managed_file_owned "$rel" "$target"; then
+            continue
+        fi
+        if ((DRY_RUN)); then
+            ((verbose)) && info "[dry-run] remove $target"
+        else
+            rm -- "$target" || return 1
+        fi
+        REMOVED_COUNT=$((REMOVED_COUNT + 1))
     done
     return 0
 }

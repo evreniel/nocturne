@@ -50,7 +50,7 @@ restore_config_targets_valid() {
 }
 
 restore_dotfiles() {
-    local requested=${1:-} snap pre_snap="" copied=0 had_links
+    local requested=${1:-} snap pre_snap="" copied=0
     section "Restore"
     check_xdg_config_home
     load_managed_paths
@@ -63,9 +63,7 @@ restore_dotfiles() {
         for ((i = 0; i < ${#RESTORE_RELS[@]}; i++)); do
             rel=${RESTORE_RELS[$i]}
             target="$HOME/$rel"
-            if [[ -L $target ]] && is_owned_link "$target" "$(managed_source_for "$rel")"; then
-                info "[dry-run] replace managed link $target with snapshot/$rel"
-            elif [[ -e $target || -L $target ]]; then
+            if [[ -e $target || -L $target ]]; then
                 info "[dry-run] back up current $target, then restore snapshot/$rel"
             else
                 info "[dry-run] restore snapshot/$rel -> $target"
@@ -75,11 +73,6 @@ restore_dotfiles() {
     fi
 
     restore_config_targets_valid
-    if ! remove_owned_links 0; then
-        die "Could not remove current Nocturne symlinks."
-    fi
-    had_links=$REMOVED_COUNT
-    prune_empty_dirs
     scan_restore_displacements
     check_target_writability
 
@@ -126,14 +119,10 @@ restore_dotfiles() {
                 err "Could not restore current files. Pre-restore backup kept at $pre_snap"
             fi
         fi
-        if ((had_links > 0 && ${#DOTFILES_PACKAGES[@]} > 0)) &&
-            stow --no-folding -d "$NOCTURNE_ROOT/stow" -t "$HOME" -R "${DOTFILES_PACKAGES[@]}" >/dev/null 2>&1 &&
-            link_extra_managed >/dev/null 2>&1; then
-            info "Nocturne symlinks restored."
-        fi
         exit 1
     fi
 
+    managed_state_clear
     ok "Restored ${#RESTORE_RELS[@]} entry/entries from $snap"
     if [[ -n $pre_snap ]]; then
         info "Previous files at those paths are kept at $pre_snap"

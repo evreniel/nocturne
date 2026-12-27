@@ -8,8 +8,8 @@ Requirements:
 
 - Niri 26.04 or newer
 - Noctalia 5.x
-- GNU Stow
 - Bash
+- Fish
 
 ```bash
 git clone git@github.com:evreniel/nocturne.git

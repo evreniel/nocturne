@@ -6,7 +6,7 @@ NOCTURNE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export NOCTURNE_ROOT
 
 for module in \
-    common packages packages-install aur backup prune managed legacy \
+    common packages packages-install aur backup prune managed managed-state legacy \
     conflicts dotfiles dotfiles-support dotfiles-setup restore-scan restore rc-block \
     shell-block-cleanup default-shell \
     profiles profiles-command summary doctor-packages doctor update usage cli-args cli-setup cli \

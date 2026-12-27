@@ -7,10 +7,10 @@ Usage: ./install.sh [command] [options]
        nocturne [command] [options]
 
 Commands:
-  setup              Install fixed packages, link configs, generate theme, install CLI (default)
+  setup              Install fixed packages, copy configs, generate theme, install CLI (default)
   doctor             Report package, config, theme, service, and backup status
   restore [snapshot] Restore a backup snapshot (default: latest)
-  uninstall          Remove Nocturne links and managed PATH blocks
+  uninstall          Remove Nocturne managed files and legacy links
   theme [command]    Show, preview, or switch the Nocturne theme
   update             Pull fast-forward updates and reapply configs idempotently
   profile [command]  List, show, or delete saved install profiles

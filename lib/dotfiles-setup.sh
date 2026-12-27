@@ -15,7 +15,7 @@ setup_dotfiles() {
     check_target_writability
 
     if ((${#PENDING_RELS[@]} > 0)); then
-        info "Existing configs to back up before linking:"
+        info "Existing configs to back up before installing:"
         print_conflict_summary
     else
         info "No conflicting files found."
@@ -26,21 +26,16 @@ setup_dotfiles() {
             printf '  [dry-run] backup snapshot under %s\n' "$BACKUP_ROOT/<timestamp>"
         fi
         ensure_parent_dirs
-        stow_apply
-        link_extra_managed
+        install_managed_files
         info "[dry-run] validate installed configs with niri and noctalia"
         return 0
-    fi
-
-    if ((${#DOTFILES_PACKAGES[@]} > 0)) && ! command -v stow >/dev/null 2>&1; then
-        die "GNU Stow is required to install the dotfiles."
     fi
 
     SNAPSHOT_DIR=""
     if ((${#PENDING_RELS[@]} > 0)); then
         if ! SNAPSHOT_DIR=$(backup_pending_conflicts); then
             SNAPSHOT_DIR=""
-            die "Could not back up existing configs. Nothing was linked."
+            die "Could not back up existing configs. Nothing was installed."
         fi
         ok "Backed up existing configs to $SNAPSHOT_DIR"
     fi
@@ -49,21 +44,21 @@ setup_dotfiles() {
         rollback_setup "$SNAPSHOT_DIR"
         die "Could not create config directories."
     fi
-    if ! stow_apply; then
+    if ! install_managed_files; then
         rollback_setup "$SNAPSHOT_DIR"
-        die "stow failed. Previous configs were restored."
+        die "Could not install managed configs. Previous configs were restored."
     fi
-    if ! link_extra_managed; then
+    if ! verify_managed_files; then
         rollback_setup "$SNAPSHOT_DIR"
-        die "Could not install Nocturne CLI links. Previous configs were restored."
-    fi
-    if ! verify_managed_links; then
-        rollback_setup "$SNAPSHOT_DIR"
-        die "Nocturne did not create the expected symlinks. Previous configs were restored."
+        die "Installed files did not match the expected content. Previous configs were restored."
     fi
     if ! validate_installed_configs; then
         rollback_setup "$SNAPSHOT_DIR"
         die "Config validation failed. Previous configs were restored."
+    fi
+    if ! managed_write_state; then
+        rollback_setup "$SNAPSHOT_DIR"
+        die "Could not record the installed file state. Previous configs were restored."
     fi
 
     if [[ -n $SNAPSHOT_DIR ]]; then
@@ -80,23 +75,25 @@ uninstall_dotfiles() {
     legacy_migrate || die "Could not remove legacy Nocturne links."
 
     if ((DRY_RUN)); then
-        info "[dry-run] remove Nocturne symlinks from $HOME"
-        remove_owned_links 1
+        info "[dry-run] remove Nocturne managed files from $HOME"
+        remove_managed_files 1
         gtk_theme_remove
         sddm_remove
         default_shell_restore || true
         return 0
     fi
 
-    if ! remove_owned_links 0; then
-        die "Could not remove some symlinks."
+    if ! remove_managed_files 0; then
+        die "Could not remove some managed files."
     fi
     if ((REMOVED_COUNT == 0)); then
-        info "No Nocturne symlinks found."
+        info "No Nocturne managed files found."
     else
         prune_empty_dirs
-        ok "Removed $REMOVED_COUNT Nocturne symlink(s)."
+        ok "Removed $REMOVED_COUNT Nocturne managed file(s)."
     fi
+    managed_state_clear
+    managed_root_clear
     gtk_theme_remove
     if ! sddm_remove; then
         warn "Could not fully remove the Nocturne SDDM theme or restore its backup."

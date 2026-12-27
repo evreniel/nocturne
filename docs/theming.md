@@ -8,15 +8,16 @@ profile provides dark and light variants.
 Nocturne Crimson is inspired by Ellen Joe from Zenless Zone Zero, a favorite
 character of the repository owner, Evren (`evreniel`).
 
-Core component configs live in their own Stow trees under
-`~/.config/nocturne/<component>/`: `niri`, `noctalia`, `kitty`, `fish`, and
-`starship`. Noctalia, Kitty, and Starship reach those trees through wrappers
-in `~/.local/bin`; Niri uses its systemd drop-in and UWSM environment file, and
-Fish loads its config through `~/.config/fish/conf.d/nocturne.fish`. Optional
-starter trees for CLI tools (`btop`, `fastfetch`) and editors (`zed`, `code`,
-`vscodium`, `neovim`, `helix`, `vim`, `emacs`, `sublime-text`) remain in
-`stow/` for reference, but the installer does not link them. Generated theme
-files cover six outputs: Niri, Kitty, Neovim, Vim, and GTK/Thunar CSS. Zed,
+Core component configs are copied as regular files under
+`~/.config/nocturne/<component>/`: `niri`, `noctalia`, `kitty`, `fish`,
+`starship`, and `fastfetch`. Noctalia, Kitty, Starship, and Fastfetch reach
+those directories through wrapper files in `~/.local/bin`; Niri uses its
+systemd drop-in and UWSM environment file, and Fish loads its config through
+`~/.config/fish/conf.d/nocturne.fish`. Optional starter trees for CLI tools
+(`btop`) and editors (`zed`, `code`, `vscodium`, `neovim`, `helix`, `vim`,
+`emacs`, `sublime-text`) remain in `stow/` for reference, but the installer
+does not copy them. Generated theme files cover six outputs: Niri, Kitty,
+Neovim, Vim, and GTK/Thunar CSS. Zed,
 Helix, Emacs, Sublime Text, VS Code, and VSCodium use static Nocturne Crimson
 dark theme files or color customizations.
 
@@ -173,7 +174,7 @@ from `~/.local/state/noctalia/settings.toml`, then applies the wallpaper to a
 running Noctalia shell with `noctalia msg wallpaper-set`. Other Noctalia
 settings in `settings.toml` are left untouched.
 
-The installed wallpaper is a plain file copy, not a Stow symlink. To keep a
+The installed wallpaper is a plain file copy independent of the repository. To keep a
 different wallpaper across reinstallations, use a separate filename or pick
 it in Noctalia Settings after setup; the next setup run resets the active
 wallpaper to `~/Pictures/Wallpapers/Ellen.png` again. The same image is
@@ -204,11 +205,11 @@ theme and config and restores the backup when one exists. SDDM does not follow
 
 ## Terminals, shells, and CLI tools
 
-Core component configs are Stow symlinks into the repository under
-`~/.config/nocturne/<component>/`. The installer backs up conflicting files
-before linking them and leaves native config directories untouched. Optional
-starter configs for CLI tools and editors remain in `stow/` for reference and
-are not linked by setup.
+Core component configs are regular file copies installed under
+`~/.config/nocturne/<component>/`, independent of the repository checkout.
+The installer backs up conflicting files before copying and leaves native
+config directories untouched. Optional starter configs for CLI tools and
+editors remain in `stow/` for reference and are not copied by setup.
 
 - **Kitty** (`~/.config/nocturne/kitty/kitty.conf`) is the default terminal,
   launched by `Mod+T` with `KITTY_CONFIG_DIRECTORY` pointing at
@@ -221,8 +222,10 @@ are not linked by setup.
   interactive shell. Setup runs `chsh` to make the installed `fish` binary the
   login shell and records the previous shell for `uninstall`. Fish loads the
   isolated config through `~/.config/fish/conf.d/nocturne.fish`, adds
-  `~/.local/bin` with `fish_add_path --global`, and initializes Starship,
-  direnv, zoxide, and fzf when they are installed. It also sets the `ls` eza
+  `~/.local/bin` with `fish_add_path --global`, defines `fish_greeting` to run
+  `fastfetch --key-padding-left 5` on every interactive startup, and
+  initializes Starship, direnv, zoxide, and fzf when they are installed. It
+  also sets the `ls` eza
   alias and Git abbreviations, and sources
   `~/.config/fish/config.local.fish` when present. Setup does not write shell
   PATH or source blocks to Bash or Zsh rc files; legacy v0.1.0 blocks are
@@ -236,10 +239,13 @@ are not linked by setup.
   starter config that selects `color_theme = "nocturne"` and loads
   `~/.config/nocturne/btop/themes/nocturne.theme` through the wrapper's
   `--themes-dir`.
-- **fastfetch** (`stow/fastfetch/.config/nocturne/fastfetch/config.jsonc`) is
-  an optional starter config using the Crimson dark palette, a colored ANSI
-  ASCII Ellen Joe portrait (`ellen-joe.ans`), and a bordered info card with
-  system, hardware, network, session, and status modules.
+- **fastfetch** (`~/.config/nocturne/fastfetch/config.jsonc`) is a required
+  component copied from `stow/fastfetch/.config/nocturne/fastfetch/`. It uses
+  the Crimson dark palette, a colored ANSI ASCII Ellen Joe portrait
+  (`ellen-joe.ans`), and a bordered info card with system, hardware, network,
+  session, and status modules. The `~/.local/bin/fastfetch` wrapper passes the
+  isolated config path, and the Fish greeting runs it with
+  `--key-padding-left 5` automatically.
 
 ## Editor themes
 
@@ -247,7 +253,7 @@ Zed, Helix, Emacs, Sublime Text, VS Code, and VSCodium ship static Nocturne
 Crimson **dark** themes or color customizations. They do not switch when the
 active profile or mode changes. Neovim and Vim follow the generated theme for
 the active profile, mode, and resolved variant. The editor configs are
-optional starter trees; setup does not link them, and the wrapper names below
+optional starter trees; setup does not copy them, and the wrapper names below
 appear in `data/integration/links.tsv` for manual use.
 
 - **Zed** (`~/.config/nocturne/zed/`, via the `zeditor` wrapper):
@@ -312,10 +318,10 @@ appear in `data/integration/links.tsv` for manual use.
   or mode, then regenerate all six theme files, reinstall GTK and Thunar CSS,
   refresh the SDDM theme, and sync a running Noctalia.
   Setup also overwrites `~/Pictures/Wallpapers/Ellen.png` and resets the
-  Noctalia wallpaper to that file. Managed links, wrappers, the Fish loader,
-  and Niri/UWSM integration files are reapplied; setup also sets the login
-  shell to Fish and removes legacy shell blocks without touching unrelated
-  native config content. Use `./install.sh theme set` afterward to switch away
+  Noctalia wallpaper to that file. Managed config copies, wrappers, the Fish
+  loader, and Niri/UWSM integration files are reinstalled; setup also sets the
+  login shell to Fish and removes legacy shell blocks without touching
+  unrelated native config content. Use `./install.sh theme set` afterward to switch away
   from the default theme, and pick a different wallpaper in Noctalia Settings
   if desired.
 
@@ -352,12 +358,12 @@ path = "~/Pictures/Wallpapers/Ellen.png"
 - `sync_color_scheme`: mirrors the mode to the desktop portal so browsers,
   Electron, Qt, and GTK apps follow along.
 
-The shipped `config.toml` is a Stow symlink into the repository at
+The shipped `config.toml` is copied as a regular file to
 `~/.config/nocturne/noctalia/config.toml`, and the `noctalia` wrapper points
 Noctalia at that isolated tree. Use the theme command or Noctalia Settings for
 machine-local changes; Noctalia stores runtime overrides in
-`~/.local/state/noctalia/settings.toml`. Edit the repository file only when
-changing the shipped default.
+`~/.local/state/noctalia/settings.toml`. Edit the repository source file when
+changing the shipped default, then rerun setup to refresh the installed copy.
 
 For a wallpaper-derived palette, set `source = "wallpaper"` and pick a scheme
 with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue).

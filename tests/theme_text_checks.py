@@ -30,6 +30,8 @@ TEXT_CHECKS = {
     ],
     "stow/fish/.config/nocturne/fish/config.fish": [
         "fish_add_path --global $HOME/.local/bin",
+        "function fish_greeting",
+        "fastfetch --key-padding-left 5",
         "starship init fish | source",
         "direnv hook fish | source",
         "zoxide init fish | source",
@@ -45,6 +47,10 @@ TEXT_CHECKS = {
     "stow/starship/.config/nocturne/starship/starship.toml": [
         "palette = \"nocturne\"",
         "primary = \"bright-red\"",
+    ],
+    "stow/fastfetch/.config/nocturne/fastfetch/config.jsonc": [
+        "nocturne/fastfetch/ellen-joe.ans",
+        '"type": "title"',
     ],
 }
 
