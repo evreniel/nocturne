@@ -87,7 +87,13 @@ Changelog and versions follow Semantic Versioning.
 - Installed dotfile components are now eight: `niri`, `noctalia`, `kitty`,
   `fish`, `starship`, `fastfetch`, `btop`, and `opencode`, plus
   wrapper-managed `htop`.
-- Installer test suite expanded to 53 tests.
+- Installer test suite expanded to 54 tests.
+- Curl bootstrap installer: `install.sh` switches to remote bootstrap mode when
+  piped from curl, fetches `bootstrap.sh`, clones or fast-forward updates
+  `~/nocturne` (or `NOCTURNE_DIR`, or the saved install root), refuses dirty or
+  non-Nocturne directories, installs git if missing on Arch, and forwards all
+  installer arguments. `bootstrap.sh` supports `NOCTURNE_DIR`,
+  `NOCTURNE_REPO_URL`, `NOCTURNE_REF`, and `NOCTURNE_BOOTSTRAP_URL` overrides.
 - README redesigned as a visual showcase with a hero preview GIF, screenshot
   gallery, feature table, step-by-step Quick Start, compact keybind and harness
   sections, architecture and tech stack tables, and updated documentation

@@ -2,6 +2,15 @@
 # Nocturne installer and manager entrypoint.
 set -euo pipefail
 
+if [[ -z ${BASH_SOURCE[0]:-} || ! -f ${BASH_SOURCE[0]:-} ]]; then
+    bootstrap_url=${NOCTURNE_BOOTSTRAP_URL:-https://raw.githubusercontent.com/evreniel/nocturne/main/bootstrap.sh}
+    if ! bootstrap=$(curl -fsSL "$bootstrap_url"); then
+        printf 'nocturne: could not download bootstrap script: %s\n' "$bootstrap_url" >&2
+        exit 1
+    fi
+    exec bash -c "$bootstrap" nocturne-bootstrap "$@" </dev/null
+fi
+
 NOCTURNE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export NOCTURNE_ROOT
 

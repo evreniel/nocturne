@@ -24,10 +24,10 @@ jobs:
         run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty btop fastfetch starship jq
       - name: Check shell scripts
         run: |
-          for file in install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
+          for file in bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
             bash -n "$file"
           done
-          shellcheck -x install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
+          shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
           for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
             fish -n "$file"
           done

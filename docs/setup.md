@@ -51,8 +51,9 @@ Setup has no wizard and no package, group, or component selection flags.
 
 ## Dependencies
 
-From a minimal Arch install, install git first so the repository can be
-cloned:
+From a minimal Arch install, `curl` is needed for the one-line bootstrap. If
+`git` is missing, the bootstrap installs it with pacman before cloning the
+repository:
 
 ```bash
 sudo pacman -S --needed git
@@ -115,6 +116,44 @@ systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.
 ```
 
 ## Install
+
+The recommended path is the pipe-based bootstrap, which works in Bash, Zsh,
+and Fish:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash
+```
+
+Preview or skip packages by forwarding arguments after `bash -s --`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash -s -- --skip-packages
+```
+
+When `install.sh` is piped from curl, it downloads `bootstrap.sh`, which checks
+that it is not running as root, ensures `git` is available, and resolves the
+checkout directory in this order:
+
+1. `NOCTURNE_DIR` when set
+2. the saved install root in `~/.local/state/nocturne/root` when valid
+3. `~/nocturne`
+
+A missing directory is cloned with `git clone --depth 1 --branch main`. An
+existing Nocturne checkout must have a clean worktree and is updated with
+`git pull --ff-only`. A dirty worktree or a directory that is not a Nocturne
+checkout is rejected without changes. The bootstrap then runs
+`install.sh` with the forwarded arguments and stdin redirected from
+`/dev/null`.
+
+Optional overrides:
+
+- `NOCTURNE_DIR`: checkout directory
+- `NOCTURNE_REPO_URL`: clone URL
+- `NOCTURNE_REF`: branch or tag to clone, default `main`
+- `NOCTURNE_BOOTSTRAP_URL`: script URL fetched by the piped `install.sh`
+
+Manual clone remains supported:
 
 ```bash
 git clone https://github.com/evreniel/nocturne.git ~/nocturne
@@ -741,10 +780,10 @@ the login shell to Fish. Niri normally reloads config changes live; save
 ## Tests
 
 ```bash
-for file in install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
+for file in bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
   bash -n "$file"
 done
-shellcheck -x install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
+shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
 for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
   fish -n "$file"
 done
@@ -767,7 +806,8 @@ auto fallback, Noctalia IPC failures, theme state validation, default
 wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
 and Thunar CSS installation and restore, SDDM theme installation, backup,
 rollback, and uninstall, OpenCode harness configuration, mandatory skill
-replacement, and failure retry, plus the focus-aware wallpaper pause daemon.
+replacement, and failure retry, plus the focus-aware wallpaper pause daemon,
+curl bootstrap clone/update/refusal behavior, and piped argument forwarding.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
