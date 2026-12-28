@@ -74,28 +74,28 @@ and the [v0.1.0 beta release notes](docs/releases/v0.1.0.md).
 
 ## Quick Start
 
-Requirements: Arch Linux x86_64, an existing or minimal install, `sudo` or
-`doas`, and network access for packages, AUR, and the OpenCode harness.
+Requirements: Arch Linux x86_64, `curl`, an existing or minimal install,
+`sudo` or `doas`, and network access for the repository, packages, AUR, and the
+OpenCode harness. If `git` is missing on Arch, the bootstrap installs it with
+pacman before cloning.
 
-1. Clone the repository:
-
-```bash
-sudo pacman -S --needed git
-git clone https://github.com/evreniel/nocturne.git ~/nocturne
-cd ~/nocturne
-```
-
-2. Preview the changes without writing anything:
+1. Preview the changes with the curl bootstrap:
 
 ```bash
-./install.sh --dry-run
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash -s -- --dry-run
 ```
 
-3. Run the installer:
+2. Run the installer:
 
 ```bash
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash
 ```
+
+The bootstrap script clones the repository into `~/nocturne` or updates an
+existing clean checkout with `git pull --ff-only`, then runs `install.sh` with
+the remaining arguments. It refuses dirty worktrees and non-Nocturne
+directories instead of overwriting them. The command is pipe-based, so it works
+in Bash, Zsh, and Fish.
 
 The installer checks the fixed package set (127 mandatory packages plus the
 conditional `noto-fonts` fallback), installs missing official packages in one
@@ -104,16 +104,16 @@ the managed configs, sets up Fish, generates the theme, installs SDDM, writes
 the wallpaper assets and focus daemon, and provisions the OpenCode harness.
 Setup is non-interactive and requests privilege escalation only where needed.
 
-4. Reboot or log out, then start the Niri session from SDDM:
+3. Reboot or log out, then start the Niri session from SDDM:
 
 ```bash
 uwsm start niri-session
 ```
 
-5. Verify the installation from inside the session:
+4. Verify the installation from inside the session:
 
 ```bash
-./install.sh doctor
+~/nocturne/install.sh doctor
 niri validate -c ~/.config/nocturne/niri/config.kdl
 noctalia config validate ~/.config/nocturne/noctalia/config.toml
 ```
@@ -121,12 +121,30 @@ noctalia config validate ~/.config/nocturne/noctalia/config.toml
 Already installed and only want to refresh configs and harness?
 
 ```bash
-./install.sh --skip-packages
+curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash -s -- --skip-packages
 ```
 
 `--skip-packages` skips pacman and AUR, but still updates the OpenCode harness
-and mandatory skills from upstream latest, which requires network access. See
-[Setup](docs/setup.md) for package lists, profiles, backups, restore, uninstall,
+and mandatory skills from upstream latest, which requires network access.
+Arguments are forwarded to `install.sh` after `bash -s --`. To use another
+checkout path, branch, or pinned tag, set `NOCTURNE_DIR`, `NOCTURNE_REF`, or
+`NOCTURNE_REPO_URL`. Review the script first or pin a commit URL if you prefer
+to inspect before running.
+
+<details>
+<summary>Manual clone without the bootstrap</summary>
+
+```bash
+sudo pacman -S --needed git
+git clone https://github.com/evreniel/nocturne.git ~/nocturne
+cd ~/nocturne
+./install.sh --dry-run
+./install.sh
+```
+
+</details>
+
+See [Setup](docs/setup.md) for package lists, profiles, backups, restore, uninstall,
 and non-Arch notes.
 
 ## Keybinds
@@ -263,8 +281,8 @@ noctalia config validate stow/noctalia/.config/nocturne/noctalia/config.toml
 python3 tests/theme_assets_test.py
 
 # Check and test the installer
-bash -n install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
-shellcheck -x install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
+bash -n bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
+shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
 bash tests/installer_test.sh
 ```
 
@@ -280,6 +298,7 @@ bash tests/installer_test.sh
 
 ```text
 .
+├── bootstrap.sh
 ├── install.sh
 ├── cli/
 │   ├── bin/nocturne
@@ -311,6 +330,7 @@ bash tests/installer_test.sh
 | --- | --- |
 | `niri validate` fails | Read the line and column, then check the KDL syntax |
 | Installer exits during pacman | Fix the pacman error and rerun `./install.sh`; configs were not touched |
+| Curl bootstrap refuses the directory | Check the message for a dirty worktree or non-Nocturne path, or set `NOCTURNE_DIR` to the correct checkout |
 | Config copy or permission error | Run `./install.sh doctor`, fix root-owned files, then rerun as your user |
 | Want old configs back | Run `./install.sh restore` or pick a snapshot from the backup list |
 | Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |

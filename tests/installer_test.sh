@@ -2857,6 +2857,92 @@ test_harness_failure_modes() {
     assert_contains "$LAST_OUT" "OpenCode harness ready."
 }
 
+test_curl_bootstrap() {
+    local src="$T_HOME/bootstrap-src" bare="$T_HOME/remote.git"
+    mkdir -p "$src/lib" "$src/stow"
+    cat >"$src/install.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$HOME/bootstrap-install-args"
+EOF
+    chmod +x "$src/install.sh"
+    printf 'keep\n' >"$src/lib/.keep"
+    printf 'keep\n' >"$src/stow/.keep"
+    git -C "$src" init -q -b main
+    git -C "$src" add install.sh lib/.keep stow/.keep
+    git -C "$src" -c user.name=Test -c user.email=test@example.com commit -qm initial
+    git clone -q --bare "$src" "$bare"
+
+    local fresh_home="$T_HOME/bootstrap-home"
+    mkdir -p "$fresh_home"
+    set +e
+    LAST_OUT=$(env -i PATH="$SANDBOX_BIN" HOME="$fresh_home" XDG_STATE_HOME="$fresh_home/.local/state" \
+        NOCTURNE_REPO_URL="file://$bare" NOCTURNE_DIR="$fresh_home/nocturne" \
+        bash "$REPO_ROOT/bootstrap.sh" --dry-run --skip-packages 2>&1)
+    LAST_RC=$?
+    set -e
+    assert_eq "$LAST_RC" 0 "fresh bootstrap exit code"
+    assert_contains "$LAST_OUT" "Cloning Nocturne into $fresh_home/nocturne"
+    assert_eq "$(cat "$fresh_home/bootstrap-install-args")" "--dry-run --skip-packages" "bootstrap forwards arguments"
+    assert_eq "$(git -C "$fresh_home/nocturne" rev-parse --abbrev-ref HEAD)" "main" "bootstrap checkout branch"
+
+    printf 'v2\n' >"$src/version2"
+    git -C "$src" add version2
+    git -C "$src" -c user.name=Test -c user.email=test@example.com commit -qm second
+    git -C "$src" push -q "$bare" main
+    rm -f "$fresh_home/bootstrap-install-args"
+    set +e
+    LAST_OUT=$(env -i PATH="$SANDBOX_BIN" HOME="$fresh_home" XDG_STATE_HOME="$fresh_home/.local/state" \
+        NOCTURNE_REPO_URL="file://$bare" NOCTURNE_DIR="$fresh_home/nocturne" \
+        bash "$REPO_ROOT/bootstrap.sh" --skip-packages 2>&1)
+    LAST_RC=$?
+    set -e
+    assert_eq "$LAST_RC" 0 "clean bootstrap update exit code"
+    assert_contains "$LAST_OUT" "Updating Nocturne in $fresh_home/nocturne"
+    assert_file "$fresh_home/nocturne/version2"
+    assert_eq "$(cat "$fresh_home/bootstrap-install-args")" "--skip-packages" "bootstrap update forwards arguments"
+
+    printf 'dirty\n' >"$fresh_home/nocturne/dirty"
+    rm -f "$fresh_home/bootstrap-install-args"
+    set +e
+    LAST_OUT=$(env -i PATH="$SANDBOX_BIN" HOME="$fresh_home" XDG_STATE_HOME="$fresh_home/.local/state" \
+        NOCTURNE_REPO_URL="file://$bare" NOCTURNE_DIR="$fresh_home/nocturne" \
+        bash "$REPO_ROOT/bootstrap.sh" --skip-packages 2>&1)
+    LAST_RC=$?
+    set -e
+    [[ $LAST_RC -ne 0 ]] || fail "bootstrap should reject a dirty worktree"
+    assert_contains "$LAST_OUT" "Nocturne worktree is dirty"
+    assert_absent "$fresh_home/bootstrap-install-args"
+
+    local other_home="$T_HOME/bootstrap-other-home" other_dir="$T_HOME/not-nocturne"
+    mkdir -p "$other_home" "$other_dir"
+    printf 'keep\n' >"$other_dir/keep"
+    set +e
+    LAST_OUT=$(env -i PATH="$SANDBOX_BIN" HOME="$other_home" XDG_STATE_HOME="$other_home/.local/state" \
+        NOCTURNE_REPO_URL="file://$bare" NOCTURNE_DIR="$other_dir" \
+        bash "$REPO_ROOT/bootstrap.sh" 2>&1)
+    LAST_RC=$?
+    set -e
+    [[ $LAST_RC -ne 0 ]] || fail "bootstrap should reject a non-Nocturne directory"
+    assert_contains "$LAST_OUT" "not a Nocturne Git checkout"
+    assert_eq "$(cat "$other_dir/keep")" "keep" "bootstrap leaves foreign directory intact"
+
+    local curl_bin="$T_HOME/bootstrap-curl-bin" piped_home="$T_HOME/bootstrap-piped-home"
+    mkdir -p "$curl_bin" "$piped_home"
+    printf '#!/usr/bin/env bash\ncat "%s"\n' "$REPO_ROOT/bootstrap.sh" >"$curl_bin/curl"
+    chmod +x "$curl_bin/curl"
+    set +e
+    LAST_OUT=$(cat "$REPO_ROOT/install.sh" | env -i PATH="$curl_bin:$SANDBOX_BIN" HOME="$piped_home" \
+        XDG_STATE_HOME="$piped_home/.local/state" NOCTURNE_REPO_URL="file://$bare" \
+        NOCTURNE_DIR="$piped_home/nocturne" NOCTURNE_BOOTSTRAP_URL="test" \
+        bash -s -- --skip-packages 2>&1)
+    LAST_RC=$?
+    set -e
+    assert_eq "$LAST_RC" 0 "piped install bootstrap exit code"
+    assert_contains "$LAST_OUT" "Cloning Nocturne into $piped_home/nocturne"
+    assert_file "$piped_home/nocturne/install.sh"
+    assert_eq "$(cat "$piped_home/bootstrap-install-args")" "--skip-packages" "piped install forwards arguments"
+}
+
 test_wallpaper_focus_daemon() {
     local out
     if ! out=$(python3 "$REPO_ROOT/tests/wallpaper_focus_test.py" 2>&1); then
@@ -2930,6 +3016,7 @@ run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relati
 run_test "harness setup and mandatory skills" test_harness_setup_and_mandatory_skills
 run_test "harness failure modes and retry" test_harness_failure_modes
 run_test "wallpaper focus daemon pauses and resumes" test_wallpaper_focus_daemon
+run_test "curl bootstrap clone, update, and piped install" test_curl_bootstrap
 run_test "update rejects dirty worktree" test_update_rejects_dirty_tree
 
 printf '\n%d tests, %d failed\n' "$TOTAL" "$FAILED"
