@@ -222,11 +222,11 @@ by the user. Conflicting files are backed up under
 | --- | --- |
 | Compositor | [Niri](https://github.com/YaLTeR/niri) 26.04 |
 | Desktop shell | [Noctalia](https://github.com/noctalia-dev/noctalia-shell) 5.x |
-| Terminal | [Kitty](https://sw.kovidgoyal.net/kitty/) |
-| Shell and prompt | [Fish](https://fishshell.com/) and [Starship](https://starship.rs/) |
-| Fetch and monitors | [Fastfetch](https://github.com/fastfetch-cli/fastfetch), [btop](https://github.com/aristocratos/btop), htop |
+| Terminal | [Kitty](https://github.com/kovidgoyal/kitty) |
+| Shell and prompt | [Fish](https://github.com/fish-shell/fish-shell) and [Starship](https://github.com/starship/starship) |
+| Fetch and monitors | [Fastfetch](https://github.com/fastfetch-cli/fastfetch), [btop](https://github.com/aristocratos/btop), [htop](https://github.com/htop-dev/htop) |
 | Display manager | [SDDM](https://github.com/sddm/sddm) with the Nocturne theme |
-| Harness | [OpenCode](https://opencode.ai/), Caveman, RTK, [Ponytail](https://github.com/DietrichGebert/ponytail) |
+| Harness | [OpenCode](https://github.com/anomalyco/opencode), [Caveman](https://github.com/JuliusBrussee/caveman), [RTK](https://github.com/rtk-ai/rtk), [Ponytail](https://github.com/DietrichGebert/ponytail) |
 | Installer and tests | Bash, shellcheck, Python, GitHub Actions |
 
 ## Documentation
