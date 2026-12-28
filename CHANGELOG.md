@@ -3,7 +3,14 @@
 All notable changes to Nocturne are documented here. The format follows Keep a
 Changelog and versions follow Semantic Versioning.
 
-## Unreleased
+## 0.2.0 - 2026-12-28
+
+Second beta release. Adds Kitty, Fish, Starship, Fastfetch, btop/htop themes,
+animated focus-aware wallpaper, Noctalia dock defaults, the OpenCode harness,
+the curl bootstrap installer, and a visual README.
+
+- Release notes: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v0.2.0
 
 ### Added
 
