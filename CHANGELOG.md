@@ -88,6 +88,10 @@ Changelog and versions follow Semantic Versioning.
   `fish`, `starship`, `fastfetch`, `btop`, and `opencode`, plus
   wrapper-managed `htop`.
 - Installer test suite expanded to 53 tests.
+- README redesigned as a visual showcase with a hero preview GIF, screenshot
+  gallery, feature table, step-by-step Quick Start, compact keybind and harness
+  sections, architecture and tech stack tables, and updated documentation
+  links.
 
 ### Removed
 
