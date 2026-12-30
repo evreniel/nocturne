@@ -3,6 +3,13 @@
 All notable changes to Nocturne are documented here. The format follows Keep a
 Changelog and versions follow Semantic Versioning.
 
+## Unreleased
+
+### Changed
+
+- Noctalia dock pinned apps now include OBS Studio and Steam after Zed and
+  before Spotify.
+
 ## 0.2.0 - 2026-12-28
 
 Second beta release. Adds Kitty, Fish, Starship, Fastfetch, btop/htop themes,
