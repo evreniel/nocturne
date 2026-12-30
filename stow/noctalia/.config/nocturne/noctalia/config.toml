@@ -12,7 +12,7 @@ radius = 20
 reserve_space = false
 auto_hide = false
 smart_auto_hide = true
-pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "spotify"]
+pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obsproject.Studio", "steam", "spotify"]
 
 [shell.screen_corners]
 enabled = true

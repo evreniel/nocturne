@@ -31,7 +31,7 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
         "reserve_space": False, "auto_hide": False, "smart_auto_hide": True,
         "pinned": [
             "brave-origin", "kitty", "thunar", "obsidian",
-            "dev.zed.Zed", "spotify",
+            "dev.zed.Zed", "com.obsproject.Studio", "steam", "spotify",
         ],
     }
     if noctalia.get("dock") != expected_dock:

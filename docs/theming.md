@@ -339,7 +339,7 @@ radius = 20
 reserve_space = false
 auto_hide = false
 smart_auto_hide = true
-pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "spotify"]
+pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obsproject.Studio", "steam", "spotify"]
 ```
 
 - `mode`: `dark`, `light`, or `auto` following the location schedule.
@@ -353,7 +353,7 @@ pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "spotify
 - Dock defaults: enabled with `background_opacity = 0.5`, `radius = 20`,
   `reserve_space = false`, and Smart auto-hide (`auto_hide = false`,
   `smart_auto_hide = true`). `pinned` uses desktop entry IDs in display order:
-  Brave Origin, Kitty, Thunar, Obsidian, Zed, and Spotify.
+  Brave Origin, Kitty, Thunar, Obsidian, Zed, OBS Studio, Steam, and Spotify.
 
 The shipped `config.toml` is copied as a regular file to
 `~/.config/nocturne/noctalia/config.toml`, and the `noctalia` wrapper points
