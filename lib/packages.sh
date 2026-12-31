@@ -28,7 +28,7 @@ OFFICIAL_PACKAGES=(
 )
 
 # shellcheck disable=SC2034 # Shared global is consumed by other modules.
-AUR_PACKAGES=(brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata)
+AUR_PACKAGES=(brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata)
 
 MISSING_PACKAGES=()
 MISSING_CORE_PACKAGES=()

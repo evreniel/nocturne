@@ -5,7 +5,7 @@ or an existing desktop.
 
 ## What the installer does
 
-`./install.sh` runs four layers:
+`./install.sh` runs five layers:
 
 1. **Packages**: checks the fixed core and mandatory package set. Missing
    official packages are installed from the Arch repositories with one
@@ -30,7 +30,12 @@ or an existing desktop.
    into `~/.local/bin`, adds the Ponytail plugin, and replaces global OpenCode
    skills with the 27 mandatory Lean Core skills. The detail is under
    [Harness](#harness).
-4. **Theme, wallpaper, login manager, and login shell**: writes six generated
+4. **Spotify and Spicetify**: installs the Spicy Lyrics and adblockify
+   extensions from upstream, enables them in `config-xpui.ini` through the
+   Spicetify CLI without overwriting existing settings, backs up existing
+   extension files once, and applies Spicetify without restarting Spotify.
+   The detail is under [Spotify and Spicetify](#spotify-and-spicetify).
+5. **Theme, wallpaper, login manager, and login shell**: writes six generated
    theme files under `~/.local/state/nocturne/theme/` for the saved profile and
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
    a running Noctalia shell, and installs the GTK 3, GTK 4, and Thunar CSS into
@@ -97,11 +102,15 @@ ttf-nerd-fonts-symbols ufw unzip virt-manager vkd3d wget whois wifite wine
 winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
 ```
 
-Mandatory AUR packages (7):
+Mandatory AUR packages (9):
 
 ```text
-brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata
+brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin
+spicetify-cli spotify suricata
 ```
+
+`spicetify-cli` and `spotify` provide the Spotify client and the Spicetify CLI
+used to install the Spicy Lyrics and adblockify extensions.
 
 `noctalia` is available in the `extra` repository. If `noctalia-git` is
 already installed, `pacman -T noctalia` reports the dependency as satisfied
@@ -223,7 +232,18 @@ Setup runs non-interactively:
    `npx --yes skills@latest add ... --copy` with the 27 mandatory skills under
    `~/.config/opencode/skills`. The old skills lock is removed. Harness setup
    requires network access and stops setup if an installation step fails.
-6. Six theme files are generated under `~/.local/state/nocturne/theme/` and
+6. Spotify and Spicetify are configured. The Spicy Lyrics loader and
+   adblockify are downloaded from upstream into
+   `${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Extensions/` with mode 644,
+   existing extension files are backed up once under
+   `~/.local/state/nocturne/spicetify-backups/Extensions/`, and
+   `spicetify -n config extensions ...` adds both filenames to
+   `config-xpui.ini` without overwriting existing settings. Setup runs
+   `spicetify -n backup apply` on a fresh Spicetify state or
+   `spicetify -n apply` when a backup exists, so Spotify is not restarted. If
+   the Spotify prefs file is missing, setup configures the extensions, warns,
+   and skips apply until Spotify has been launched once.
+7. Six theme files are generated under `~/.local/state/nocturne/theme/` and
    written atomically with mode 644. They cover Niri colors, Kitty colors, the
    GTK/Thunar CSS pair, the btop theme (`nocturne.theme`), and the htop config
    (`htoprc`). Generated Niri colors are validated with
@@ -233,7 +253,7 @@ Setup runs non-interactively:
    `thunar.css` are installed to both `~/.config/gtk-3.0/` and
    `~/.config/gtk-4.0/`; existing non-Nocturne files are backed up under
    `~/.local/state/nocturne/gtk-backups/` and restored by `uninstall`.
-7. `data/wallpapers/Ellen.png` and `data/wallpapers/Ellen.mp4` are copied to
+8. `data/wallpapers/Ellen.png` and `data/wallpapers/Ellen.mp4` are copied to
    `~/Pictures/Wallpapers/` with mode 644, replacing any existing files.
    Saved `path` values for `[wallpaper.default]`, `[wallpaper.last]`,
    `[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]` are
@@ -251,7 +271,7 @@ Setup runs non-interactively:
    `pause` while any window is focused and `resume` when the desktop is empty.
    A running Noctalia shell and Niri session must be restarted to load the new
    assignment and start the daemon.
-8. The static Nocturne SDDM theme is installed to
+9. The static Nocturne SDDM theme is installed to
    `/usr/share/sddm/themes/nocturne` together with `Ellen.png`. Existing SDDM
    theme or config files are backed up under
    `~/.local/state/nocturne/sddm-backups/`. Setup writes
@@ -260,7 +280,7 @@ Setup runs non-interactively:
    previous files and removes the backup snapshot it just created. When
    `--skip-packages` is used and the `sddm` command is absent, this step is
    skipped with a message.
-9. Fish loads its isolated configuration from
+10. Fish loads its isolated configuration from
    `~/.config/fish/conf.d/nocturne.fish`, adds `~/.local/bin` to `PATH` with
    `fish_add_path --global`, and defines `fish_greeting` to run
    `fastfetch --key-padding-left 5` on every interactive startup. Setup does
@@ -270,7 +290,7 @@ Setup runs non-interactively:
    `source-blocks.tsv` state files, and old `shell-backups/`; other rc content
    is preserved and symlinked rc files are skipped. The system Bash package
    and the TTY remain untouched.
-10. Setup sets the login shell to the installed `fish` path with `chsh`.
+11. Setup sets the login shell to the installed `fish` path with `chsh`.
    Inside a terminal it uses `sudo` or `doas` when available; without a
    terminal it tries `sudo -n` or `doas -n`, and if no privilege path works it
    leaves the shell unchanged. The previous and applied shells are written to
@@ -379,6 +399,43 @@ Harness installation requires network access. If npm, RTK, Ponytail, or the
 skills download fails, setup stops with an error; managed dotfiles remain
 installed and the failing harness step can be retried by rerunning setup.
 
+## Spotify and Spicetify
+
+`spotify` and `spicetify-cli` are mandatory AUR packages. On every setup run
+with the Spicetify command available, Nocturne installs the mandatory
+extensions from upstream latest:
+
+- **Spicy Lyrics** by Spikerko: loader from
+  `https://raw.githubusercontent.com/Spikerko/spicy-lyrics/main/builds/spicy-lyrics.mjs`
+  installed as `spicy-lyrics.mjs`.
+- **adblockify** by ririxi: `adblock.js` from
+  `https://raw.githubusercontent.com/rxri/spicetify-extensions/main/adblock/adblock.js`.
+
+Both files are downloaded into a private staging directory and moved into
+`${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Extensions/` with mode 644. A
+failed download or install leaves existing extension files untouched and
+cleans staging. Before an existing extension file is replaced, Nocturne keeps
+its original content under
+`~/.local/state/nocturne/spicetify-backups/Extensions/`; the backup is created
+once and never overwritten by later setup runs.
+
+Extensions are enabled with `spicetify -n config extensions adblock.js
+extensions spicy-lyrics.mjs`. The Spicetify CLI updates the `extensions` list
+in `config-xpui.ini` in place and preserves unrelated settings such as the
+active theme. Setup verifies that both filenames appear in
+`spicetify config extensions`.
+
+When Spotify has been initialized and a Spicetify backup exists, setup runs
+`spicetify -n apply`; without an existing backup it runs
+`spicetify -n backup apply`. The `-n` flag keeps setup from restarting a
+running Spotify. If the Spotify prefs file configured by Spicetify, or
+`${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs`, does not exist, setup still
+installs the extension files and configures them but warns and skips apply.
+Launch Spotify once, quit it, and rerun `./install.sh --skip-packages`.
+Download, config, or apply failures stop setup with an error and can be
+retried by rerunning setup. Spicetify requires network access for extension
+downloads.
+
 ## Install profiles
 
 Profiles live in `~/.config/nocturne/install.conf`. Each profile stores only
@@ -449,6 +506,12 @@ original content to
 generated by Caveman and RTK under `~/.config/opencode/plugins/`, and the 27
 mandatory skills live under `~/.config/opencode/skills/`. Previous skills are
 backed up under `~/.local/state/nocturne/harness-backups/skills-<timestamp>/`.
+Spicetify stays in its native `~/.config/spicetify/` tree:
+`Extensions/adblock.js` and `Extensions/spicy-lyrics.mjs` are replaced from
+upstream on each setup run after the original files are backed up once under
+`~/.local/state/nocturne/spicetify-backups/Extensions/`, and
+`config-xpui.ini` is updated through the Spicetify CLI so existing settings
+are preserved.
 
 Each installed component points its application at the isolated tree through
 `data/integration/links.tsv`:
@@ -519,7 +582,7 @@ choice in place and removes the state file.
 ./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, theme, wallpaper, login shell, and SDDM when available
+./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions when installed, theme, wallpaper, login shell, and SDDM when available
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
 ./install.sh uninstall        # remove managed files, restore GTK/SDDM backups and login shell
@@ -674,8 +737,10 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 This skips pacman and AUR entirely and does not require `stow` or any package
 manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
 `fastfetch`, or `starship` produce warnings, not failures. The harness layer
-still updates the OpenCode stack from upstream latest, which needs network
-access. The theme layer still generates the local theme files,
+still updates the OpenCode stack from upstream latest, and the Spicetify
+extensions are refreshed when `spicetify` is installed; both need network
+access. Missing `spicetify` is skipped with a warning. The theme layer still
+generates the local theme files,
 installs GTK and Thunar CSS, copies the default wallpapers, writes the
 mpvpaper default assignment, and clears saved overrides. Noctalia is updated
 when it is running. If `sddm` is installed, its
@@ -744,9 +809,9 @@ nocturne update
 ```
 
 This runs `git pull --ff-only` in the repository checkout, then reapplies the
-managed file copies, OpenCode harness and skills, theme, and login shell with
-packages skipped. The harness step still uses network access for upstream
-tools and skills. It reloads
+managed file copies, OpenCode harness and skills, Spicetify extensions, theme,
+and login shell with packages skipped. The harness and Spicetify steps still
+use network access for upstream tools, skills, and extensions. It reloads
 the `default` install profile when one is saved, otherwise it uses the default
 retention. If the pull fails, nothing is reapplied. The equivalent manual
 sequence is:
@@ -806,7 +871,8 @@ auto fallback, Noctalia IPC failures, theme state validation, default
 wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
 and Thunar CSS installation and restore, SDDM theme installation, backup,
 rollback, and uninstall, OpenCode harness configuration, mandatory skill
-replacement, and failure retry, plus the focus-aware wallpaper pause daemon,
+replacement, and failure retry, Spicetify extension installation, existing
+extension backup, first-run skip, and failure retry, plus the focus-aware wallpaper pause daemon,
 curl bootstrap clone/update/refusal behavior, and piped argument forwarding.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
@@ -855,6 +921,14 @@ after `./install.sh theme set`.
   `fastfetch --key-padding-left 5`.
 - **Legacy Nocturne shell blocks remain**: rerun `./install.sh --skip-packages`
   to clean up v0.1.0 path and source blocks and legacy state files.
+- **Spotify has not been launched yet**: setup installs and configures the
+  Spicetify extensions but skips apply. Open Spotify once, quit it, then
+  rerun `./install.sh --skip-packages`.
+- **Spicetify extensions do not load**: confirm `spicetify` is installed,
+  both extension filenames appear in `spicetify config extensions`, the files
+  exist under `~/.config/spicetify/Extensions/`, and a backup exists under
+  `~/.local/state/spicetify/Backup/`. Rerun `./install.sh --skip-packages` to
+  refresh and apply them.
 - **Thunar ignores the Nocturne theme**: run `./install.sh theme set
   nocturne-crimson dark`, then restart Thunar. Check
   `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` exist and

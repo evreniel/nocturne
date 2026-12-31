@@ -36,6 +36,7 @@ print_setup_summary() {
     info "Login shell: $current_shell (fish: $target_shell)"
     info "Harness: OpenCode, Caveman, RTK, Ponytail"
     info "Harness skills: ${#HARNESS_SKILLS_ALL[@]} required"
+    info "Spicetify extensions: ${SPICETIFY_EXTENSIONS[*]}"
     info "CLI wrapper: $HOME/.local/bin/nocturne"
     if ((NOCTURNE_WARNINGS > 0)); then
         info "Warnings: $NOCTURNE_WARNINGS (see messages above)"
