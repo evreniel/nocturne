@@ -21,7 +21,7 @@ BLOCKED_COMMANDS=(
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper vkd3d suricata
-    opencode npm npx curl spicetify spotify
+    opencode npm npx curl spicetify spotify gcc cc clang
 )
 
 for file in /usr/bin/*; do
@@ -218,6 +218,22 @@ fi
 exit 0
 EOF
     chmod +x "$T_STUB/systemctl"
+
+    cat >"$T_STUB/gcc" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'gcc %s\n' "$*" >>"$state/gcc.log"
+out=""
+prev=""
+for arg in "$@"; do
+    if [[ $prev == -o ]]; then out=$arg; fi
+    prev=$arg
+done
+[[ -n $out ]] || exit 64
+printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000>\000' >"$out"
+EOF
+    chmod +x "$T_STUB/gcc"
 
     cat >"$T_STUB/fc-list" <<'EOF'
 #!/usr/bin/env bash

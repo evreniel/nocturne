@@ -631,7 +631,7 @@ choice in place and removes the state file.
 ./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions, theme, and no-titlebar shim when installed, theme, wallpaper, login shell, and SDDM when available
+./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions, theme, and no-titlebar shim when installed, wallpaper, login shell, and SDDM when available
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
 ./install.sh uninstall        # remove managed files, Spotify shim, and launcher override; restore GTK/SDDM and launcher backups and login shell
