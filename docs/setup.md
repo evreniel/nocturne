@@ -948,14 +948,14 @@ the login shell to Fish. Niri normally reloads config changes live; save
 `cargo build --release --locked --offline`, then checks the Bash bootstrap and
 integration scripts with `bash -n` and `shellcheck`, checks Fish syntax,
 validates the Niri, Starship, Fastfetch, Kitty, and btop configs, and runs
-`python3 tests/theme_assets_test.py`. Focused commands are:
+the Rust theme asset test in `tests/theme_assets.rs`. Focused commands are:
 
 ```bash
 cargo test --locked --offline
 cargo test --locked --offline --test installer_core
 cargo test --locked --offline --test installer_features
 cargo test --locked --offline --test wallpaper_focus
-python3 tests/theme_assets_test.py
+cargo test --locked --offline --test theme_assets
 ```
 
 The Rust installer suites use a temporary HOME and a sandboxed PATH with
@@ -979,15 +979,15 @@ compiler failure, wrapper preload and uninstall, first-run skip, and failure
 retry, plus the focus-aware wallpaper pause daemon, curl bootstrap
 clone/update/refusal behavior, and piped argument forwarding.
 
-`tests/theme_assets_test.py` validates token files and contrast, Noctalia
+`tests/theme_assets.rs` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
-palette wiring, the UWSM integration link, and renders all six generated
-theme files for every profile and variant in a temporary HOME through the Rust
-`nocturne theme set` command. It validates the btop theme map and htop color
-map against the active tokens. When local tools are present it also runs
-`niri validate` and Kitty config parsing. CI runs `scripts/check.sh` as a
-non-root user, then performs a generated theme pass after `./install.sh theme
-set` in the Arch container.
+palette wiring, the UWSM integration link, the btop default config key set,
+and renders all six generated theme files for every profile and variant in a
+temporary HOME through the Rust `nocturne theme set` command. It validates
+the btop theme map and htop color map against the active tokens. When local
+tools are present it also runs `niri validate`, Kitty config parsing, and
+`fish -n`. CI runs `scripts/check.sh` as a non-root user, then performs a
+generated theme pass after `./install.sh theme set` in the Arch container.
 
 ## Troubleshooting
 
@@ -1056,7 +1056,7 @@ set` in the Arch container.
   `systemctl status sddm.service` and
   `~/.local/state/nocturne/sddm-backups/` if an old theme needs restoring.
 - **Theme command fails**: confirm the checkout is intact with
-  `python3 tests/theme_assets_test.py`. Theme state lives under
+  `cargo test --locked --offline --test theme_assets`. Theme state lives under
   `~/.local/state/nocturne/theme/`; an invalid state file is reported by
   `./install.sh theme` and replaced on the next `theme set` or `theme mode`.
 - **Noctalia palette stays on the old colors**: Noctalia was not reachable

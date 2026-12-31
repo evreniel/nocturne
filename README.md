@@ -292,7 +292,7 @@ by the user. Conflicting files are backed up under
 | Display manager | [SDDM](https://github.com/sddm/sddm) with the Nocturne theme |
 | Spotify | [Spotify](https://www.spotify.com/), [Spicetify](https://github.com/spicetify/cli), [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics), [adblockify](https://github.com/rxri/spicetify-extensions) |
 | Harness | [OpenCode](https://github.com/anomalyco/opencode), [Caveman](https://github.com/JuliusBrussee/caveman), [RTK](https://github.com/rtk-ai/rtk), [Ponytail](https://github.com/DietrichGebert/ponytail) |
-| Installer and tests | Rust, Bash bootstrap, shellcheck, Python, GitHub Actions |
+| Installer and tests | Rust, Bash bootstrap, shellcheck, GitHub Actions |
 
 ## Documentation
 
@@ -326,7 +326,7 @@ nocturne doctor               # wrapper at ~/.local/bin/nocturne
 # Validate configs
 niri validate -c stow/niri/.config/nocturne/niri/config.kdl
 noctalia config validate stow/noctalia/.config/nocturne/noctalia/config.toml
-python3 tests/theme_assets_test.py
+cargo test --locked --offline --test theme_assets
 
 # Run formatting, clippy, Rust tests, release build, shell/config checks,
 # and theme asset validation
@@ -336,7 +336,7 @@ python3 tests/theme_assets_test.py
 cargo fmt --check
 cargo clippy --all-targets --locked --offline -- -D warnings
 cargo test --locked --offline
-python3 tests/theme_assets_test.py
+cargo test --locked --offline --test theme_assets
 ```
 
 - Niri config in KDL, Noctalia config in TOML, installer and manager in Rust

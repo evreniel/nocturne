@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty btop fastfetch starship jq rust
+        run: pacman -Sy --noconfirm --needed git diffutils niri shellcheck shadow fish kitty btop fastfetch starship jq rust
       - name: Prepare non-root user
         run: |
           useradd -m tester
@@ -32,28 +32,19 @@ jobs:
       - name: Validate generated theme files
         run: |
           su tester -s /bin/bash -c "export HOME=/home/tester; cd '$PWD' && ./install.sh theme set nocturne-crimson light && ./install.sh theme set nocturne-monochrome dark && ./install.sh theme set nocturne-crimson auto && niri validate -c stow/niri/.config/nocturne/niri/config.kdl"
-          python - <<'PY'
-          from pathlib import Path
-
-          theme_dir = Path("/home/tester/.local/state/nocturne/theme")
-          files = (
-              "niri-colors.kdl", "kitty-colors.conf", "gtk.css", "thunar.css",
-              "nocturne.theme", "htoprc",
-          )
-          state = (theme_dir / "state").read_text(encoding="utf-8")
-          assert "profile=nocturne-crimson" in state, state
-          assert "mode=auto" in state, state
-          for name in files:
-              path = theme_dir / name
-              assert path.is_file(), name
-              assert path.stat().st_mode & 0o777 == 0o644, name
-          print("generated theme files valid")
-          PY
           cat >/tmp/validate-generated.sh <<'SH'
           #!/usr/bin/env bash
           set -euo pipefail
           export HOME=/home/tester
           theme_dir="$HOME/.local/state/nocturne/theme"
+          state=$(cat "$theme_dir/state")
+          grep -qx 'profile=nocturne-crimson' <<<"$state"
+          grep -qx 'mode=auto' <<<"$state"
+          for name in niri-colors.kdl kitty-colors.conf gtk.css thunar.css nocturne.theme htoprc; do
+              path="$theme_dir/$name"
+              test -f "$path"
+              test "$(stat -c '%a' "$path")" = 644
+          done
           niri validate -c "$theme_dir/niri-colors.kdl"
           kitty_output=$(kitty +runpy 'import sys
           from kitty.config import load_config

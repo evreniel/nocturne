@@ -56,6 +56,11 @@ Changelog and versions follow Semantic Versioning.
 
 ### Changed
 
+- Theme asset validation moved from `tests/theme_*.py` to the Rust
+  integration test `tests/theme_assets.rs`, including generated-file checks
+  and the btop default config key check. `scripts/check.sh` and CI run the
+  theme checks without Python, and the Python test files and cache ignore
+  rules were removed.
 - Focus-aware wallpaper daemon source is now Rust instead of Python, and
   `~/.local/bin/nocturne-wallpaper-focus` is a compiled binary rather than a
   managed script copy. CI now runs Rust formatting, clippy, tests, and a
