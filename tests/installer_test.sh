@@ -21,7 +21,7 @@ BLOCKED_COMMANDS=(
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper vkd3d suricata
-    opencode npm npx curl spicetify spotify
+    opencode npm npx curl spicetify spotify gcc cc clang
 )
 
 for file in /usr/bin/*; do
@@ -218,6 +218,22 @@ fi
 exit 0
 EOF
     chmod +x "$T_STUB/systemctl"
+
+    cat >"$T_STUB/gcc" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'gcc %s\n' "$*" >>"$state/gcc.log"
+out=""
+prev=""
+for arg in "$@"; do
+    if [[ $prev == -o ]]; then out=$arg; fi
+    prev=$arg
+done
+[[ -n $out ]] || exit 64
+printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000>\000' >"$out"
+EOF
+    chmod +x "$T_STUB/gcc"
 
     cat >"$T_STUB/fc-list" <<'EOF'
 #!/usr/bin/env bash
@@ -542,16 +558,47 @@ if [[ ! -f $config_file ]]; then
     mkdir -p "$config_dir"
     printf '[Setting]\n\n[AdditionalOptions]\n' >"$config_file"
 fi
-ext_state="$state/spicetify-extensions"
-touch "$ext_state"
+get_key() {
+    local key=$1 line value=""
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ ^[[:space:]]*$key[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+            value=${BASH_REMATCH[1]}
+        fi
+    done <"$config_file"
+    printf '%s\n' "$value"
+}
+set_key() {
+    local key=$1 value=$2 tmp="$config_file.tmp.$$" line found=0
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ ^[[:space:]]*$key[[:space:]]*= ]]; then
+            if (( ! found )); then
+                printf '%s = %s\n' "$key" "$value"
+                found=1
+            fi
+        else
+            printf '%s\n' "$line"
+        fi
+    done <"$config_file" >"$tmp"
+    if (( ! found )); then
+        printf '%s = %s\n' "$key" "$value" >>"$tmp"
+    fi
+    mv -f "$tmp" "$config_file"
+}
 case "${1:-}" in
     config)
         shift
         if (($# == 0)); then
             exit 0
         fi
-        if [[ ${1:-} == extensions && $# -eq 1 ]]; then
-            LC_ALL=C sort -u "$ext_state"
+        if (($# == 1)); then
+            if [[ $1 == extensions ]]; then
+                current=$(get_key extensions)
+                if [[ -n $current ]]; then
+                    printf '%s\n' "$current" | tr '|' '\n' | LC_ALL=C sort -u
+                fi
+                exit 0
+            fi
+            get_key "$1"
             exit 0
         fi
         while (($#)); do
@@ -559,7 +606,14 @@ case "${1:-}" in
             value=${2:-}
             shift 2 2>/dev/null || shift
             if [[ $key == extensions && -n $value ]]; then
-                grep -qxF -- "$value" "$ext_state" || printf '%s\n' "$value" >>"$ext_state"
+                current=$(get_key extensions)
+                if [[ -z $current ]]; then
+                    set_key extensions "$value"
+                elif [[ "|$current|" != *"|$value|"* ]]; then
+                    set_key extensions "$current|$value"
+                fi
+            else
+                set_key "$key" "$value"
             fi
         done
         exit 0
@@ -1413,7 +1467,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 103 9"
+    assert_contains "$out" "counts 17 104 9"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1433,7 +1487,7 @@ test_fixed_core_components_and_theme() {
     preinstall_all
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "core setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 103 required"
+    assert_contains "$LAST_OUT" "Official packages: 104 required"
     assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop opencode"
     assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
 
@@ -1798,7 +1852,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 112 of 112"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 113 of 113"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -1824,7 +1878,7 @@ test_update_reapplies_profile() {
 test_non_tty_setup_dry_run() {
     run_installer --dry-run </dev/null
     assert_eq "$LAST_RC" 0 "non-TTY setup exit code"
-    assert_contains "$LAST_OUT" "Official packages: 103 required"
+    assert_contains "$LAST_OUT" "Official packages: 104 required"
     assert_contains "$LAST_OUT" "Next steps:"
     assert_absent "$T_HOME/.config"
 }
@@ -2942,13 +2996,19 @@ test_spicetify_setup_and_idempotence() {
     preinstall_all
     mkdir -p "$T_HOME/.config/spicetify" "$T_HOME/.config/spotify"
     printf 'app.last-launched-version=1.2.3\n' >"$T_HOME/.config/spotify/prefs"
-    printf '[Setting]\ncurrent_theme = caelestia\n' >"$T_HOME/.config/spicetify/config-xpui.ini"
-    cp "$T_HOME/.config/spicetify/config-xpui.ini" "$T_HOME/config-before.ini"
+    printf '[Setting]\ncurrent_theme = caelestia\ncustom_setting = keep\n' \
+        >"$T_HOME/.config/spicetify/config-xpui.ini"
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "spicetify setup exit code"
     assert_contains "$LAST_OUT" "Spicetify extensions ready: adblock.js spicy-lyrics.mjs"
+    assert_contains "$LAST_OUT" "Spicetify theme ready: Nocturne"
+    assert_contains "$LAST_OUT" "Spotify no-titlebar shim ready: $T_HOME/.local/lib/nocturne/cef-noframe.so"
+    assert_contains "$LAST_OUT" "Spotify launcher override ready: $T_HOME/.local/share/applications/spotify.desktop"
     assert_contains "$LAST_OUT" "Spicetify extensions: adblock.js spicy-lyrics.mjs"
+    assert_contains "$LAST_OUT" "Spicetify theme: Nocturne"
+    assert_contains "$LAST_OUT" "Spotify no-titlebar shim: $T_HOME/.local/lib/nocturne/cef-noframe.so"
+
     local extensions="$T_HOME/.config/spicetify/Extensions"
     assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "adblockify file"
     assert_eq "$(cat "$extensions/spicy-lyrics.mjs")" "// spicy lyrics stub" "spicy lyrics file"
@@ -2956,13 +3016,39 @@ test_spicetify_setup_and_idempotence() {
     assert_eq "$(stat -c %a "$extensions/spicy-lyrics.mjs")" 644 "spicy lyrics mode"
     [[ -z $(find "$extensions" -maxdepth 1 -name '.nocturne.*' -print -quit) ]] ||
         fail "staging directory left behind"
-    cmp -s "$T_HOME/config-before.ini" "$T_HOME/.config/spicetify/config-xpui.ini" ||
-        fail "spicetify config should be preserved"
+
+    local config="$T_HOME/.config/spicetify/config-xpui.ini"
+    assert_contains "$(cat "$config")" "current_theme = Nocturne"
+    assert_contains "$(cat "$config")" "color_scheme = Nocturne"
+    assert_contains "$(cat "$config")" "inject_css = 1"
+    assert_contains "$(cat "$config")" "inject_theme_js = 0"
+    assert_contains "$(cat "$config")" "replace_colors = 1"
+    assert_contains "$(cat "$config")" "extensions = adblock.js|spicy-lyrics.mjs"
+    assert_contains "$(cat "$config")" "custom_setting = keep"
+
+    local theme="$T_HOME/.config/spicetify/Themes/Nocturne"
+    assert_copy_of "$theme/color.ini" "$REPO_ROOT/data/spicetify/nocturne/color.ini"
+    assert_copy_of "$theme/user.css" "$REPO_ROOT/data/spicetify/nocturne/user.css"
+    assert_eq "$(cat "$theme/.nocturne")" "Nocturne" "theme ownership marker"
+    assert_eq "$(stat -c %a "$theme/color.ini")" 644 "color.ini mode"
+    assert_eq "$(stat -c %a "$theme/user.css")" 644 "user.css mode"
+
+    local shim="$T_HOME/.local/lib/nocturne/cef-noframe.so"
+    assert_file "$shim"
+    [[ -s $shim ]] || fail "compiled no-titlebar shim should not be empty"
+    assert_eq "$(head -c 4 "$shim" | od -An -tx1 | tr -d ' \n')" "7f454c46" "shim ELF magic"
+    [[ -z $(find "${shim%/*}" -maxdepth 1 -name '.cef-noframe.*' -print -quit) ]] ||
+        fail "shim staging file left behind"
+
+    local desktop="$T_HOME/.local/share/applications/spotify.desktop"
+    assert_copy_of "$desktop" "$REPO_ROOT/data/integration/spotify.desktop"
+    assert_eq "$(stat -c %a "$desktop")" 644 "desktop override mode"
+
     assert_file "$T_HOME/.local/state/spicetify/Backup/xpui.spa"
     local log harness
     log=$(cat "$T_PACMAN/spicetify.log")
     harness=$(cat "$T_PACMAN/harness.log")
-    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1"
     assert_contains "$log" "spicetify -n backup apply"
     assert_contains "$harness" "https://raw.githubusercontent.com/rxri/spicetify-extensions/main/adblock/adblock.js"
     assert_contains "$harness" "https://raw.githubusercontent.com/Spikerko/spicy-lyrics/main/builds/spicy-lyrics.mjs"
@@ -2974,8 +3060,11 @@ test_spicetify_setup_and_idempotence() {
     assert_contains "$log" "spicetify -n apply"
     [[ $log != *"backup apply"* ]] || fail "rerun should reuse the existing Spicetify backup"
     assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "adblockify updated on rerun"
-    assert_eq "$(sort "$T_PACMAN/spicetify-extensions" | tr '\n' ' ')" "adblock.js spicy-lyrics.mjs " \
-        "extension config entries"
+    assert_eq "$(cat "$theme/.nocturne")" "Nocturne" "theme marker preserved on rerun"
+    assert_copy_of "$theme/user.css" "$REPO_ROOT/data/spicetify/nocturne/user.css"
+    assert_eq "$(grep -c '^current_theme' "$config")" 1 "single current_theme entry"
+    assert_eq "$(grep -c '^extensions' "$config")" 1 "single extensions entry"
+    assert_copy_of "$desktop" "$REPO_ROOT/data/integration/spotify.desktop"
 }
 
 test_spicetify_preserves_existing_extensions() {
@@ -3004,6 +3093,37 @@ test_spicetify_preserves_existing_extensions() {
     assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "extension refreshed from upstream"
 }
 
+test_spicetify_theme_and_launcher_backups() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/spicetify/Themes/Nocturne" \
+        "$T_HOME/.config/spotify" "$T_HOME/.local/share/applications"
+    printf 'app.last-launched-version=1.2.3\n' >"$T_HOME/.config/spotify/prefs"
+    printf 'user theme css\n' >"$T_HOME/.config/spicetify/Themes/Nocturne/user.css"
+    printf 'user theme color\n' >"$T_HOME/.config/spicetify/Themes/Nocturne/color.ini"
+    printf 'user launcher\n' >"$T_HOME/.local/share/applications/spotify.desktop"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify backup exit code"
+    local theme="$T_HOME/.config/spicetify/Themes/Nocturne"
+    local theme_backup="$T_HOME/.local/state/nocturne/spicetify-backups/Themes/Nocturne"
+    assert_eq "$(cat "$theme_backup/user.css")" "user theme css" "existing theme user.css backed up"
+    assert_eq "$(cat "$theme_backup/color.ini")" "user theme color" "existing theme color.ini backed up"
+    assert_copy_of "$theme/user.css" "$REPO_ROOT/data/spicetify/nocturne/user.css"
+    assert_eq "$(cat "$theme/.nocturne")" "Nocturne" "theme ownership marker"
+    local desktop="$T_HOME/.local/share/applications/spotify.desktop"
+    local desktop_backup="$T_HOME/.local/state/nocturne/spotify-backups/spotify.desktop"
+    assert_eq "$(cat "$desktop_backup")" "user launcher" "existing launcher backed up"
+    assert_copy_of "$desktop" "$REPO_ROOT/data/integration/spotify.desktop"
+
+    printf 'modified installed theme\n' >"$theme/user.css"
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify backup rerun exit code"
+    assert_eq "$(cat "$theme_backup/user.css")" "user theme css" "theme backup preserved"
+    assert_copy_of "$theme/user.css" "$REPO_ROOT/data/spicetify/nocturne/user.css"
+    assert_eq "$(cat "$desktop_backup")" "user launcher" "launcher backup preserved"
+}
+
 test_spicetify_skips_apply_without_spotify_prefs() {
     export TEST_FONTS=1
     preinstall_all
@@ -3012,9 +3132,12 @@ test_spicetify_skips_apply_without_spotify_prefs() {
     assert_contains "$LAST_OUT" "Spotify has not been launched yet"
     assert_file "$T_HOME/.config/spicetify/Extensions/adblock.js"
     assert_file "$T_HOME/.config/spicetify/Extensions/spicy-lyrics.mjs"
+    assert_file "$T_HOME/.config/spicetify/Themes/Nocturne/user.css"
+    assert_file "$T_HOME/.local/lib/nocturne/cef-noframe.so"
+    assert_file "$T_HOME/.local/share/applications/spotify.desktop"
     local log
     log=$(cat "$T_PACMAN/spicetify.log")
-    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1"
     [[ $log != *" apply"* ]] || fail "apply should not run before Spotify creates its prefs file"
 }
 
@@ -3050,18 +3173,105 @@ test_spicetify_failure_modes() {
     assert_contains "$LAST_OUT" "Spicetify extensions ready: adblock.js spicy-lyrics.mjs"
 }
 
+test_spotify_noframe_build_failure() {
+    local empty="$T_HOME/empty-bin"
+    mkdir -p "$empty"
+    local out
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/compiler-home"
+        source "$REPO_ROOT/lib/common.sh"
+        export PATH="$empty"
+        source "$REPO_ROOT/lib/spotify-noframe.sh"
+        spotify_noframe_build
+    ); then
+        fail "no-titlebar build should fail without a compiler"
+    fi
+    assert_contains "$out" "C compiler (gcc or cc) is required to build the Spotify no-titlebar shim."
+    assert_absent "$T_HOME/compiler-home/.local/lib/nocturne/cef-noframe.so"
+
+    mkdir -p "$T_HOME/badcc"
+    printf '#!/bin/sh\nexit 1\n' >"$T_HOME/badcc/gcc"
+    chmod +x "$T_HOME/badcc/gcc"
+    if out=$(
+        exec 2>&1
+        export HOME="$T_HOME/compiler-home2"
+        source "$REPO_ROOT/lib/common.sh"
+        export PATH="$T_HOME/badcc:$SANDBOX_BIN"
+        source "$REPO_ROOT/lib/spotify-noframe.sh"
+        spotify_noframe_build
+    ); then
+        fail "no-titlebar build should fail when the compiler fails"
+    fi
+    assert_contains "$out" "Could not build Spotify no-titlebar shim."
+    local libdir="$T_HOME/compiler-home2/.local/lib/nocturne"
+    assert_absent "$libdir/cef-noframe.so"
+    [[ -z $(find "$libdir" -maxdepth 1 -name '.cef-noframe.*' -print -quit) ]] ||
+        fail "failed shim build should clean its staging file"
+}
+
+test_spotify_wrapper_and_uninstall() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.local/share/applications"
+    printf 'user launcher\n' >"$T_HOME/.local/share/applications/spotify.desktop"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spotify setup exit code"
+    local shim="$T_HOME/.local/lib/nocturne/cef-noframe.so"
+    assert_copy_of "$T_HOME/.local/bin/spotify" "$REPO_ROOT/data/integration/wrapper.sh"
+
+    cat >"$T_STUB/spotify" <<'EOF'
+#!/usr/bin/env bash
+printf 'preload=%s args=%s\n' "${LD_PRELOAD-}" "$*"
+EOF
+    chmod +x "$T_STUB/spotify"
+    local out
+    out=$(env -i HOME="$T_HOME" PATH="$T_HOME/.local/bin:$T_STUB:$SANDBOX_BIN" \
+        "$T_HOME/.local/bin/spotify" --uri=spotify:track:test 2>&1)
+    assert_contains "$out" "preload=$shim args=--uri=spotify:track:test"
+    out=$(env -i HOME="$T_HOME" PATH="$T_HOME/.local/bin:$T_STUB:$SANDBOX_BIN" \
+        LD_PRELOAD="$shim" "$T_HOME/.local/bin/spotify" 2>&1)
+    assert_contains "$out" "preload=$shim:$shim args="
+    rm -f -- "$shim"
+    out=$(env -i HOME="$T_HOME" PATH="$T_HOME/.local/bin:$T_STUB:$SANDBOX_BIN" \
+        "$T_HOME/.local/bin/spotify" 2>&1)
+    assert_contains "$out" "preload= args="
+
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "spotify uninstall exit code"
+    assert_absent "$T_HOME/.local/bin/spotify"
+    assert_absent "$shim"
+    assert_eq "$(cat "$T_HOME/.local/share/applications/spotify.desktop")" "user launcher" \
+        "backed-up launcher restored on uninstall"
+
+    rm -f -- "$T_HOME/.local/share/applications/spotify.desktop"
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spotify reinstall exit code"
+    assert_copy_of "$T_HOME/.local/share/applications/spotify.desktop" \
+        "$REPO_ROOT/data/integration/spotify.desktop"
+    run_installer uninstall
+    assert_eq "$LAST_RC" 0 "spotify second uninstall exit code"
+    assert_absent "$T_HOME/.local/share/applications/spotify.desktop"
+}
+
 test_spicetify_dry_run_and_missing() {
     export TEST_FONTS=1
     run_installer --dry-run
     assert_eq "$LAST_RC" 0 "spicetify dry-run exit code"
     assert_contains "$LAST_OUT" "[dry-run] download and install Spicetify extension adblock.js to $T_HOME/.config/spicetify/Extensions/adblock.js"
-    assert_contains "$LAST_OUT" "[dry-run] spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    assert_contains "$LAST_OUT" "[dry-run] install Spicetify theme Nocturne to $T_HOME/.config/spicetify/Themes/Nocturne"
+    assert_contains "$LAST_OUT" "[dry-run] compile Spotify no-titlebar shim to $T_HOME/.local/lib/nocturne/cef-noframe.so"
+    assert_contains "$LAST_OUT" "[dry-run] install Spotify launcher override at $T_HOME/.local/share/applications/spotify.desktop"
+    assert_contains "$LAST_OUT" "[dry-run] spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1"
     assert_contains "$LAST_OUT" "[dry-run] spicetify -n backup apply"
     assert_absent "$T_HOME/.config"
 
     run_installer --skip-packages
     assert_eq "$LAST_RC" 0 "missing spicetify should not fail skip-packages setup"
-    assert_contains "$LAST_OUT" "spicetify is not installed; skipping Spicetify extension setup."
+    assert_contains "$LAST_OUT" "spicetify is not installed; skipping Spicetify setup."
+    assert_absent "$T_HOME/.local/share/applications/spotify.desktop"
+    assert_absent "$T_HOME/.local/lib/nocturne/cef-noframe.so"
 }
 
 test_curl_bootstrap() {
@@ -3224,8 +3434,11 @@ run_test "harness setup and mandatory skills" test_harness_setup_and_mandatory_s
 run_test "harness failure modes and retry" test_harness_failure_modes
 run_test "Spicetify extension setup and idempotence" test_spicetify_setup_and_idempotence
 run_test "Spicetify preserves existing extension files" test_spicetify_preserves_existing_extensions
+run_test "Spicetify theme and launcher backups" test_spicetify_theme_and_launcher_backups
 run_test "Spicetify skips apply without Spotify prefs" test_spicetify_skips_apply_without_spotify_prefs
 run_test "Spicetify failure modes and retry" test_spicetify_failure_modes
+run_test "Spotify no-titlebar build failure" test_spotify_noframe_build_failure
+run_test "Spotify wrapper preload and uninstall" test_spotify_wrapper_and_uninstall
 run_test "Spicetify dry-run and missing command" test_spicetify_dry_run_and_missing
 run_test "wallpaper focus daemon pauses and resumes" test_wallpaper_focus_daemon
 run_test "curl bootstrap clone, update, and piped install" test_curl_bootstrap

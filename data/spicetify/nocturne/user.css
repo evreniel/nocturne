@@ -1,0 +1,134 @@
+:root {
+  --nocturne-line: rgba(154, 163, 178, 0.14);
+  --nocturne-line-strong: rgba(154, 163, 178, 0.28);
+  --nocturne-crimson: #EA5367;
+  --nocturne-crimson-soft: rgba(234, 83, 103, 0.16);
+  --nocturne-teal: #3FA7B2;
+  --nocturne-hover: #1C222C;
+  --nocturne-ink-shadow: rgba(0, 0, 0, 0.48);
+}
+body, .Root__main-view, .main-view-container { background-color: var(--spice-main) !important; }
+::selection { background: rgba(122, 29, 43, 0.72); color: #FFF7F5; }
+.main-topBar-background,
+.main-topBar-overlay,
+.main-topBar-background[style*="--background-base"] {
+  background: var(--spice-main) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.main-topBar-historyButtons button { background: transparent !important; border-radius: 8px !important; }
+.main-topBar-historyButtons button:hover { background: var(--nocturne-hover) !important; }
+.main-topBar-searchBar,
+.x-searchInput-searchInputInput {
+  background-color: var(--spice-main-elevated) !important;
+  border: 1px solid var(--nocturne-line) !important;
+  border-radius: 10px !important;
+  color: var(--spice-text) !important;
+}
+.main-topBar-searchBar:focus-within,
+.x-searchInput-searchInputInput:focus {
+  border-color: var(--nocturne-line-strong) !important;
+  box-shadow: 0 0 0 2px var(--nocturne-crimson-soft) !important;
+}
+.main-topBar-upgradeButton,
+.main-navBar-upgradeButton,
+[data-testid="upgrade-button"],
+.main-nowPlayingView-promo,
+.main-nowPlayingView-upgradeButton { display: none !important; }
+.Root__nav-bar {
+  background-color: var(--spice-sidebar) !important;
+  border-right: 1px solid var(--nocturne-line);
+}
+.main-rootlist-rootlistDividerGradient { display: none !important; }
+.main-rootlist-rootlistDivider { background-color: var(--nocturne-line) !important; }
+.main-navBar-navBarLink,
+.main-yourLibraryX-navLink {
+  border-radius: 8px !important;
+  color: var(--spice-subtext) !important;
+}
+.main-navBar-navBarLink:hover,
+.main-yourLibraryX-navLink:hover {
+  background-color: var(--nocturne-hover) !important;
+  color: var(--spice-text) !important;
+}
+.main-navBar-navBarLinkActive,
+.main-yourLibraryX-navLinkActive,
+.main-yourLibraryX-navLinkActive .home-active-icon,
+.main-yourLibraryX-navLinkActive .search-active-icon {
+  background-color: var(--nocturne-crimson-soft) !important;
+  color: var(--spice-text) !important;
+}
+[aria-label="Playing"] { color: var(--nocturne-teal) !important; }
+.main-home-homeHeader { display: none !important; }
+.main-home-filterChipsContainer,
+.main-home-filterChipsSection {
+  background: transparent !important;
+  background-image: none !important;
+}
+.main-home-filterChipsSection button {
+  background-color: var(--spice-main-elevated) !important;
+  border: 1px solid var(--nocturne-line) !important;
+  border-radius: 999px !important;
+  color: var(--spice-subtext) !important;
+}
+.main-home-filterChipsSection button[aria-checked="true"],
+.main-home-filterChipsSection button[data-checked="true"] {
+  background-color: var(--nocturne-crimson-soft) !important;
+  border-color: var(--nocturne-crimson) !important;
+  color: var(--spice-text) !important;
+}
+.main-entityHeader-backgroundColor,
+.main-actionBarBackground-background,
+.playlist-playlist-actionBarBackground-background,
+.main-entityHeader-shadow {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: 0 12px 32px var(--nocturne-ink-shadow) !important;
+  border-radius: 10px;
+}
+.main-card-card {
+  background-color: var(--spice-card) !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.main-card-card:hover {
+  background-color: var(--nocturne-hover) !important;
+  border-color: var(--nocturne-line-strong) !important;
+}
+.main-card-card img { border-radius: 6px !important; }
+.main-trackList-trackListRow { border-radius: 8px !important; }
+.main-trackList-trackListRow:hover { background-color: var(--nocturne-hover) !important; }
+.main-trackList-trackListRow.main-trackList-selected,
+.main-trackList-trackListRow[aria-selected="true"] {
+  background-color: var(--nocturne-crimson-soft) !important;
+}
+.main-trackList-playingIcon { color: var(--nocturne-teal) !important; }
+.Root__now-playing-bar,
+.main-nowPlayingBar-nowPlayingBar {
+  background-color: var(--spice-player) !important;
+  border-top: 1px solid var(--nocturne-line);
+}
+.x-progressBar-progressBarBg { border-radius: 999px !important; }
+.x-progressBar-fillColor,
+.encore-bright-accent-set,
+.encore-inverted-light-set { background-color: var(--spice-button-active) !important; }
+.main-contextMenu-menu {
+  background-color: var(--spice-card) !important;
+  border: 1px solid var(--nocturne-line) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 36px var(--nocturne-ink-shadow) !important;
+}
+.main-contextMenu-menuItemButton { border-radius: 6px !important; }
+.main-contextMenu-menuItemButton:hover { background-color: var(--nocturne-hover) !important; }
+.os-scrollbar-handle {
+  background: var(--spice-button-disabled) !important;
+  border-radius: 999px !important;
+}
+.os-theme-spotify.os-host-transition > .os-scrollbar-vertical > .os-scrollbar-track { width: 4px; }
+.os-theme-spotify.os-host-transition > .os-scrollbar-vertical > .os-scrollbar-track > .os-scrollbar-handle { width: 4px; }
+button,
+.main-trackList-trackListRow,
+.main-contextMenu-menuItemButton {
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease !important;
+}

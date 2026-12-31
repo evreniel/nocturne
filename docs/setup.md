@@ -31,10 +31,13 @@ or an existing desktop.
    skills with the 27 mandatory Lean Core skills. The detail is under
    [Harness](#harness).
 4. **Spotify and Spicetify**: installs the Spicy Lyrics and adblockify
-   extensions from upstream, enables them in `config-xpui.ini` through the
-   Spicetify CLI without overwriting existing settings, backs up existing
-   extension files once, and applies Spicetify without restarting Spotify.
-   The detail is under [Spotify and Spicetify](#spotify-and-spicetify).
+   extensions from upstream, installs the Nocturne crimson Spicetify theme,
+   selects the theme and extensions in `config-xpui.ini` through the Spicetify
+   CLI without overwriting unrelated settings, backs up existing extension and
+   theme files once, compiles the Spotify no-titlebar shim, installs the
+   `~/.local/bin/spotify` wrapper and per-user launcher override, and applies
+   Spicetify without restarting Spotify. The detail is under
+   [Spotify and Spicetify](#spotify-and-spicetify).
 5. **Theme, wallpaper, login manager, and login shell**: writes six generated
    theme files under `~/.local/state/nocturne/theme/` for the saved profile and
    mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
@@ -85,12 +88,12 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (103):
+Mandatory official packages (104):
 
 ```text
 age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
 curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
-fd ffmpeg firefox firejail fzf gamemode gdb ghidra git gnupg
+fd ffmpeg firefox firejail fzf gamemode gcc gdb ghidra git gnupg
 gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
 kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
 mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
@@ -110,7 +113,9 @@ spicetify-cli spotify suricata
 ```
 
 `spicetify-cli` and `spotify` provide the Spotify client and the Spicetify CLI
-used to install the Spicy Lyrics and adblockify extensions.
+used to install the Nocturne theme, Spicy Lyrics, and adblockify. The official
+`gcc` package builds the Spotify no-titlebar shim; setup also accepts `cc` or
+`clang` if one is already installed.
 
 `noctalia` is available in the `extra` repository. If `noctalia-git` is
 already installed, `pacman -T noctalia` reports the dependency as satisfied
@@ -401,9 +406,9 @@ installed and the failing harness step can be retried by rerunning setup.
 
 ## Spotify and Spicetify
 
-`spotify` and `spicetify-cli` are mandatory AUR packages. On every setup run
-with the Spicetify command available, Nocturne installs the mandatory
-extensions from upstream latest:
+`spotify`, `spicetify-cli`, and `gcc` are mandatory packages. On every setup
+run with the Spicetify command available, Nocturne installs the mandatory
+extension files from upstream latest:
 
 - **Spicy Lyrics** by Spikerko: loader from
   `https://raw.githubusercontent.com/Spikerko/spicy-lyrics/main/builds/spicy-lyrics.mjs`
@@ -419,22 +424,59 @@ its original content under
 `~/.local/state/nocturne/spicetify-backups/Extensions/`; the backup is created
 once and never overwritten by later setup runs.
 
-Extensions are enabled with `spicetify -n config extensions adblock.js
-extensions spicy-lyrics.mjs`. The Spicetify CLI updates the `extensions` list
-in `config-xpui.ini` in place and preserves unrelated settings such as the
-active theme. Setup verifies that both filenames appear in
-`spicetify config extensions`.
+Nocturne also installs its own Spicetify theme from
+`data/spicetify/nocturne/` into
+`${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Themes/Nocturne` as `color.ini`,
+`user.css`, and a `.nocturne` ownership marker. The theme uses the Nocturne
+Crimson palette (`#0B0E13`, `#141922`, `#EA5367`) and cleans up the xpui top
+bar, upgrade prompts, sidebar, player, and selection states. A pre-existing
+`Nocturne` theme directory without the ownership marker is copied to
+`~/.local/state/nocturne/spicetify-backups/Themes/Nocturne` once before it is
+replaced. A directory with the `.nocturne` marker is refreshed in place and
+does not change its backup.
+
+Spicetify is configured with `spicetify -n config extensions adblock.js
+extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne
+inject_css 1 inject_theme_js 0 replace_colors 1`. The Nocturne theme is CSS and
+color only, so theme JavaScript injection is disabled. The Spicetify CLI updates
+`config-xpui.ini` in place and preserves unrelated settings such as custom
+keys. Setup verifies that both extension filenames appear in
+`spicetify config extensions` and that `current_theme` and `color_scheme` are
+`Nocturne`.
+
+Spotify's white top title bar is a CEF Views window frame outside the xpui DOM,
+so no Spicetify CSS can remove it. Nocturne vendors an MIT-licensed
+`LD_PRELOAD` shim based on `AlpSha/spotify-no-titlebar` in
+`data/integration/cef-noframe.c`. Setup compiles it with `gcc`, `cc`, or
+`clang` to `~/.local/lib/nocturne/cef-noframe.so`. The managed
+`~/.local/bin/spotify` wrapper prepends the shim to `LD_PRELOAD` before
+executing the real Spotify binary. Setup also installs a per-user
+`~/.local/share/applications/spotify.desktop` override so dock, launcher, and
+`spotify:` URI opens launch the wrapper rather than `/usr/bin/spotify`. A
+pre-existing launcher file at that path is backed up once under
+`~/.local/state/nocturne/spotify-backups/spotify.desktop` before replacement.
+
+The shim interposes `cef_window_create_top_level`, forces `is_frameless=1` and
+`with_standard_window_buttons=0` on the CEF window delegate, and checks the
+delegate's self-reported size before patching. Default offsets `208` and `216`
+match CEF branches 7559 and 7922 and are validated at runtime on newer builds
+such as 8078; a mismatched delegate layout is left untouched. Runtime switches
+are `CEF_NOFRAME_DEBUG=1` for stderr diagnostics, `CEF_NOFRAME_DISABLE=1` for
+passthrough, and `CEF_NOFRAME_OFFSET` or `CEF_NOFRAME_BTNS_OFFSET` for
+override offsets. A missing compiler or build failure stops setup with an
+error. Launching Spotify with `CEF_NOFRAME_DEBUG=1 ~/.local/bin/spotify` prints
+whether the shim patched the delegate.
 
 When Spotify has been initialized and a Spicetify backup exists, setup runs
 `spicetify -n apply`; without an existing backup it runs
 `spicetify -n backup apply`. The `-n` flag keeps setup from restarting a
 running Spotify. If the Spotify prefs file configured by Spicetify, or
 `${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs`, does not exist, setup still
-installs the extension files and configures them but warns and skips apply.
-Launch Spotify once, quit it, and rerun `./install.sh --skip-packages`.
-Download, config, or apply failures stop setup with an error and can be
-retried by rerunning setup. Spicetify requires network access for extension
-downloads.
+installs the extensions, theme, shim, and launcher override and configures
+Spicetify but warns and skips apply. Launch Spotify once, quit it, and rerun
+`./install.sh --skip-packages`. Download, config, compile, or apply failures
+stop setup with an error and can be retried by rerunning setup. Spicetify
+requires network access for extension downloads.
 
 ## Install profiles
 
@@ -509,9 +551,16 @@ backed up under `~/.local/state/nocturne/harness-backups/skills-<timestamp>/`.
 Spicetify stays in its native `~/.config/spicetify/` tree:
 `Extensions/adblock.js` and `Extensions/spicy-lyrics.mjs` are replaced from
 upstream on each setup run after the original files are backed up once under
-`~/.local/state/nocturne/spicetify-backups/Extensions/`, and
-`config-xpui.ini` is updated through the Spicetify CLI so existing settings
-are preserved.
+`~/.local/state/nocturne/spicetify-backups/Extensions/`.
+`Themes/Nocturne/color.ini`, `Themes/Nocturne/user.css`, and its `.nocturne`
+marker are installed from `data/spicetify/nocturne/`, with a pre-existing
+`Nocturne` directory backed up once under
+`~/.local/state/nocturne/spicetify-backups/Themes/Nocturne/`. `config-xpui.ini`
+is updated through the Spicetify CLI to select the theme and extensions while
+preserving unrelated keys. The compiled Spotify shim lives at
+`~/.local/lib/nocturne/cef-noframe.so`, and the launcher override lives at
+`~/.local/share/applications/spotify.desktop` with any original backed up
+under `~/.local/state/nocturne/spotify-backups/`.
 
 Each installed component points its application at the isolated tree through
 `data/integration/links.tsv`:
@@ -528,8 +577,8 @@ Each installed component points its application at the isolated tree through
   isolated config path. Kitty uses `KITTY_CONFIG_DIRECTORY`, Noctalia receives
   `NOCTALIA_CONFIG_HOME`, Starship receives `STARSHIP_CONFIG`, Fastfetch
   receives `--config ~/.config/nocturne/fastfetch/config.jsonc`, btop receives
-  its config and generated theme directory, and htop receives the generated
-  `HTOPRC`.
+  its config and generated theme directory, htop receives the generated
+  `HTOPRC`, and Spotify prepends the compiled no-titlebar shim to `LD_PRELOAD`.
 - **Noctalia** reads its config and palettes from
   `~/.config/nocturne/noctalia/`.
 - **Kitty** includes the generated colors from
@@ -556,7 +605,7 @@ Each installed component points its application at the isolated tree through
 Setup also copies:
 
 - `~/.local/bin/nocturne` from the repository CLI wrapper
-- `~/.local/bin/htop` from the wrapper integration
+- `~/.local/bin/htop` and `~/.local/bin/spotify` from the wrapper integration
 - `~/.local/share/fish/completions/nocturne.fish`
 
 Setup does not write shell PATH blocks or source blocks. Fish configures
@@ -582,10 +631,10 @@ choice in place and removes the state file.
 ./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions when installed, theme, wallpaper, login shell, and SDDM when available
+./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions, theme, and no-titlebar shim when installed, wallpaper, login shell, and SDDM when available
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
-./install.sh uninstall        # remove managed files, restore GTK/SDDM backups and login shell
+./install.sh uninstall        # remove managed files, Spotify shim, and launcher override; restore GTK/SDDM and launcher backups and login shell
 ./install.sh update           # pull fast-forward updates and reapply configs
 ./install.sh prune            # rotate backups using the configured retention
 ./install.sh prune 5          # keep the latest 5 backup snapshots
@@ -702,9 +751,12 @@ symlinks pointing into the repository plus folded directory symlinks from older
 installs are removed. Legacy cleanup also removes retired owned links, retired
 generated terminal theme files, and any legacy v0.1.0 shell blocks. Generated
 GTK and Thunar CSS files are removed and
-backed-up CSS files are restored. The Nocturne SDDM theme and configuration
-are removed and their backup, when present, is restored; `sddm.service` stays
-enabled. If the recorded login shell is still the one setup applied, uninstall
+backed-up CSS files are restored. The Spotify wrapper, compiled no-titlebar
+shim, and Nocturne launcher override are removed, and a backed-up launcher
+file is restored when present. Spicetify extensions, the Nocturne Spicetify
+theme, and `config-xpui.ini` remain in place. The Nocturne SDDM theme and
+configuration are removed and their backup, when present, is restored;
+`sddm.service` stays enabled. If the recorded login shell is still the one setup applied, uninstall
 restores the previous login shell and removes
 `~/.local/state/nocturne/default-shell.tsv`; if the user already changed the
 shell, uninstall leaves it unchanged and drops the state file. Legacy shell
@@ -738,8 +790,9 @@ This skips pacman and AUR entirely and does not require `stow` or any package
 manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
 `fastfetch`, or `starship` produce warnings, not failures. The harness layer
 still updates the OpenCode stack from upstream latest, and the Spicetify
-extensions are refreshed when `spicetify` is installed; both need network
-access. Missing `spicetify` is skipped with a warning. The theme layer still
+extensions, Nocturne theme, and Spotify no-titlebar shim are refreshed when
+`spicetify` is installed; both need network access. Missing `spicetify` is
+skipped with a warning. The theme layer still
 generates the local theme files,
 installs GTK and Thunar CSS, copies the default wallpapers, writes the
 mpvpaper default assignment, and clears saved overrides. Noctalia is updated
@@ -809,9 +862,10 @@ nocturne update
 ```
 
 This runs `git pull --ff-only` in the repository checkout, then reapplies the
-managed file copies, OpenCode harness and skills, Spicetify extensions, theme,
-and login shell with packages skipped. The harness and Spicetify steps still
-use network access for upstream tools, skills, and extensions. It reloads
+managed file copies, OpenCode harness and skills, Spicetify extensions,
+Nocturne Spicetify theme, Spotify no-titlebar shim and launcher override, and
+login shell with packages skipped. The harness and Spicetify steps still use
+network access for upstream tools, skills, and extensions. It reloads
 the `default` install profile when one is saved, otherwise it uses the default
 retention. If the pull fails, nothing is reapplied. The equivalent manual
 sequence is:
@@ -872,7 +926,9 @@ wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
 and Thunar CSS installation and restore, SDDM theme installation, backup,
 rollback, and uninstall, OpenCode harness configuration, mandatory skill
 replacement, and failure retry, Spicetify extension installation, existing
-extension backup, first-run skip, and failure retry, plus the focus-aware wallpaper pause daemon,
+extension backup, Nocturne theme and launcher backup, Spotify no-titlebar
+compiler failure, wrapper preload and uninstall, first-run skip, and failure
+retry, plus the focus-aware wallpaper pause daemon,
 curl bootstrap clone/update/refusal behavior, and piped argument forwarding.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
@@ -921,14 +977,27 @@ after `./install.sh theme set`.
   `fastfetch --key-padding-left 5`.
 - **Legacy Nocturne shell blocks remain**: rerun `./install.sh --skip-packages`
   to clean up v0.1.0 path and source blocks and legacy state files.
-- **Spotify has not been launched yet**: setup installs and configures the
-  Spicetify extensions but skips apply. Open Spotify once, quit it, then
-  rerun `./install.sh --skip-packages`.
-- **Spicetify extensions do not load**: confirm `spicetify` is installed,
-  both extension filenames appear in `spicetify config extensions`, the files
-  exist under `~/.config/spicetify/Extensions/`, and a backup exists under
+- **Spotify has not been launched yet**: setup installs the extensions,
+  theme, shim, and launcher override and configures Spicetify but skips apply.
+  Open Spotify once, quit it, then rerun `./install.sh --skip-packages`.
+- **Spicetify extensions or theme do not load**: confirm `spicetify` is
+  installed, both extension filenames appear in `spicetify config extensions`,
+  `spicetify config current_theme` and `color_scheme` report `Nocturne`, the
+  files exist under `~/.config/spicetify/Extensions/` and
+  `~/.config/spicetify/Themes/Nocturne/`, and a backup exists under
   `~/.local/state/spicetify/Backup/`. Rerun `./install.sh --skip-packages` to
   refresh and apply them.
+- **Spotify still shows the white title bar**: confirm
+  `~/.local/lib/nocturne/cef-noframe.so` and
+  `~/.local/share/applications/spotify.desktop` exist, then launch Spotify from
+  the application launcher or with `~/.local/bin/spotify` rather than
+  `/usr/bin/spotify`. Run `CEF_NOFRAME_DEBUG=1 ~/.local/bin/spotify` and read
+  the stderr line from `[cef-noframe]`; if the delegate size is too small for
+  the compiled offsets, set `CEF_NOFRAME_OFFSET` and `CEF_NOFRAME_BTNS_OFFSET`
+  to the offsets for the installed CEF branch.
+- **Spotify no-titlebar build fails**: confirm `gcc`, `cc`, or `clang` is
+  installed. The mandatory `gcc` package is part of the official set; rerun
+  `./install.sh --skip-packages` after installing a compiler.
 - **Thunar ignores the Nocturne theme**: run `./install.sh theme set
   nocturne-crimson dark`, then restart Thunar. Check
   `~/.config/gtk-3.0/thunar.css` and `~/.config/gtk-4.0/thunar.css` exist and
