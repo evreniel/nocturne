@@ -15,14 +15,13 @@ use std::env;
 use std::os::unix::fs::FileTypeExt;
 use std::path::PathBuf;
 
-const PACKAGE_COMMANDS: [&str; 11] = [
+const PACKAGE_COMMANDS: [&str; 10] = [
     "niri",
     "noctalia",
     "fastfetch",
     "kitty",
     "fish",
     "starship",
-    "swaylock",
     "uwsm",
     "xwayland-satellite",
     "playerctl",

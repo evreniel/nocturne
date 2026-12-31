@@ -185,8 +185,8 @@ is empty.
 Setup clears from `~/.local/state/noctalia/settings.toml` every key that the
 shipped Noctalia config also declares, plus saved `path` values for
 `[wallpaper.default]`, `[wallpaper.last]`,
-`[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]`. Unrelated
-state such as lockscreen widget layout is preserved. Setup applies the static
+`[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]`. State
+outside those declarations is preserved. Setup applies the static
 fallback to a running Noctalia shell with `noctalia msg wallpaper-set`, then
 reloads the shell with `noctalia msg config-reload` when the state file
 changed. A running Noctalia shell must be restarted after setup to load the
@@ -415,13 +415,22 @@ pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obs
   only for occupied or active tags, network and Bluetooth hide labels, volume
   and battery peek on hover, notifications hide when there are no unread items,
   and the clock reads `Wed 31 Dec 14:05` with a full date tooltip.
+- Lock screen defaults: Noctalia's built-in lock screen replaces swaylock on
+  `Super+Shift+L` (`noctalia msg session lock`). It locks before suspend, uses
+  the `pixel` transition with `blurred_desktop = true`, a 1000 ms transition,
+  0.5 blur intensity, 0.3 surface tint, no grace period, a required password,
+  and fingerprint unlock. The enabled `[lockscreen_widgets]` ship a login box
+  on `eDP-1` with `surface_container` background at 0.75 opacity, 16 px box
+  radius, 8 px input radius, session, media, weather, login button, Caps Lock,
+  keyboard layout, password reveal, and unlock hint controls, plus a digital
+  clock and welcome widget centered above it.
 
 The shipped `config.toml`, `assets/shark.svg`, and palettes are copied as
 regular files under `~/.config/nocturne/noctalia/`, and the `noctalia` wrapper
 points Noctalia at that isolated tree. Noctalia loads
 `~/.local/state/noctalia/settings.toml` after the shipped config, so GUI
 changes become overrides there. Setup clears every state key that the shipped
-config also declares, keeps unrelated state such as lockscreen widgets, and
+config also declares, keeps state outside those declarations, and
 reloads a running shell with `config-reload` when the state file changes, so
 shipped bar, dock, and theme defaults apply without deleting `settings.toml`
 by hand. Edit the repository source file when changing a shipped default, then

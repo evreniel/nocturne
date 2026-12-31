@@ -216,7 +216,6 @@ fn warn_missing_runtime() {
         "fish",
         "fastfetch",
         "starship",
-        "swaylock",
         "uwsm",
         "xwayland-satellite",
         "playerctl",

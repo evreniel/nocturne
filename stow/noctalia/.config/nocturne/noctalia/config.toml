@@ -70,7 +70,87 @@ pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obs
 enabled = true
 
 [lockscreen]
+enabled = true
+lock_before_suspend = true
+grace_period_seconds = 0
+fingerprint = true
+allow_empty_password = false
+blurred_desktop = true
 transition = ["pixel"]
+transition_duration = 1000.0
+edge_smoothness = 0.3
+blur_intensity = 0.5
+tint_intensity = 0.3
+tint_color = "surface"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["lockscreen-login-box@eDP-1", "clock_main", "welcome_main"]
+
+[lockscreen_widgets.widget."lockscreen-login-box@eDP-1"]
+type = "login_box"
+output = "eDP-1"
+cx = 960.0
+cy = 898.0
+box_width = 810.0
+box_height = 196.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
+layout = "regular"
+show_session_buttons = true
+show_media = true
+show_media_controls = true
+show_weather = true
+show_login_button = true
+show_caps_lock = true
+show_keyboard_layout = true
+show_password_reveal = true
+show_unlock_hint = true
+background_color = "surface_container"
+background_opacity = 0.75
+background_radius = 16.0
+input_opacity = 0.9
+input_radius = 8.0
+center_password_text = false
+
+[lockscreen_widgets.widget.clock_main]
+type = "clock"
+cx = 960.0
+cy = 230.0
+box_width = 0.0
+box_height = 0.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget.clock_main.settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+color = "on_surface"
+shadow = true
+center_text = true
+background = false
+
+[lockscreen_widgets.widget.welcome_main]
+type = "welcome"
+cx = 960.0
+cy = 380.0
+box_width = 0.0
+box_height = 0.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget.welcome_main.settings]
+show_avatar = true
+avatar_size = 96
+avatar_shape = "circular"
+show_avatar_border = false
+show_name = true
+background = false
+color = "on_surface"
+shadow = true
 
 [theme]
 mode = "dark"

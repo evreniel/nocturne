@@ -1,7 +1,7 @@
 # Fixed Nocturne package set. Columns: name<TAB>group.
 # Groups: core, desktop, dev, security, aur.
 
-# Core desktop session (17)
+# Core desktop session (16)
 niri	core
 noctalia	core
 uwsm	core
@@ -10,7 +10,6 @@ thunar	core
 kitty	core
 fish	core
 fastfetch	core
-swaylock	core
 xwayland-satellite	core
 xdg-desktop-portal	core
 xdg-desktop-portal-gnome	core

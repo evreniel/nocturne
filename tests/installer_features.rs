@@ -28,7 +28,11 @@ fn fixed_package_list() {
     let core = core_packages();
     let official = official_packages();
     let aur = aur_packages();
-    assert_eq!(core.len(), 17, "core package count");
+    assert_eq!(core.len(), 16, "core package count");
+    assert!(
+        !all.iter().any(|pkg| pkg == "swaylock"),
+        "swaylock must not be required"
+    );
     assert_eq!(official.len(), 128, "official package count");
     assert_eq!(aur.len(), 13, "AUR package count");
     let mut seen = std::collections::HashSet::new();

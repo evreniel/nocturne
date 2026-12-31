@@ -70,6 +70,6 @@ Files land in `~/Pictures/Screenshots/`.
 | Key | Action |
 | --- | --- |
 | Volume / brightness keys | Noctalia OSD |
-| `Super+Alt+L` | Lock (Swaylock) |
+| `Super+Shift+L` | Lock screen (Noctalia) |
 | `Mod+Shift+P` | Power off monitors |
 | `Mod+Shift+E` | Quit Niri, with confirmation |
