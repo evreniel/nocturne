@@ -3,7 +3,6 @@
   --nocturne-line-strong: rgba(154, 163, 178, 0.28);
   --nocturne-crimson: #EA5367;
   --nocturne-crimson-soft: rgba(234, 83, 103, 0.16);
-  --nocturne-teal: #3FA7B2;
   --nocturne-hover: #1C222C;
   --nocturne-ink-shadow: rgba(0, 0, 0, 0.48);
 }
@@ -58,7 +57,7 @@ body, .Root__main-view, .main-view-container { background-color: var(--spice-mai
   background-color: var(--nocturne-crimson-soft) !important;
   color: var(--spice-text) !important;
 }
-[aria-label="Playing"] { color: var(--nocturne-teal) !important; }
+[aria-label="Playing"] { color: var(--nocturne-crimson) !important; }
 .main-home-homeHeader { display: none !important; }
 .main-home-filterChipsContainer,
 .main-home-filterChipsSection {
@@ -103,7 +102,12 @@ body, .Root__main-view, .main-view-container { background-color: var(--spice-mai
 .main-trackList-trackListRow[aria-selected="true"] {
   background-color: var(--nocturne-crimson-soft) !important;
 }
-.main-trackList-playingIcon { color: var(--nocturne-teal) !important; }
+/* Spotify's playing equalizer is a green GIF/SVG image; recolor it to theme crimson. */
+.main-trackList-playingIcon,
+.view-homeShortcutsGrid-equaliserImage {
+  color: var(--nocturne-crimson) !important;
+  filter: brightness(0) saturate(100%) invert(25.7%) sepia(94.3%) saturate(1905%) hue-rotate(336.1deg) brightness(149.6%) contrast(83.5%);
+}
 .Root__now-playing-bar,
 .main-nowPlayingBar-nowPlayingBar {
   background-color: var(--spice-player) !important;
