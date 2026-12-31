@@ -110,6 +110,9 @@ Changelog and versions follow Semantic Versioning.
 
 ### Fixed
 
+- Spicetify setup now trims spaces around `prefs_path` in `config-xpui.ini`,
+  so setup runs `spicetify apply` automatically when Spotify's prefs file
+  exists instead of skipping it until setup is rerun.
 - Harness setup accepts symlinked executables such as the `bin/caveman` link
   created by npm, and the npm test stub now mirrors that layout on fresh
   installs and reruns.

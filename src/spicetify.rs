@@ -114,7 +114,7 @@ fn prefs_path() -> String {
             let Some(rest) = rest.strip_prefix('=') else {
                 continue;
             };
-            value = rest.trim_end_matches(['\r', ' ', '\t']).to_string();
+            value = rest.trim().to_string();
             break;
         }
     }

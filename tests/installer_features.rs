@@ -1594,7 +1594,10 @@ fn spicetify_setup_and_idempotence() {
     s.write_home(".config/spotify/prefs", "app.last-launched-version=1.2.3\n");
     s.write_home(
         ".config/spicetify/config-xpui.ini",
-        "[Setting]\ncurrent_theme = caelestia\ncustom_setting = keep\n",
+        &format!(
+            "[Setting]\ncurrent_theme = caelestia\ncustom_setting = keep\nprefs_path             = {}/.config/spotify/prefs\n",
+            s.home.display()
+        ),
     );
     let out = s.run(&["--skip-packages"]);
     out.ok("spicetify setup exit code");
