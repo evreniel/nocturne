@@ -200,10 +200,7 @@ pub fn write_pending_manifest(snap: &Path) -> bool {
         content.push_str(&extra_safe(&entry.extra));
         content.push('\n');
     }
-    if crate::fsutil::atomic_write(&snap.join("manifest.tsv"), content.as_bytes(), 0o644).is_err() {
-        return false;
-    }
-    true
+    crate::fsutil::atomic_write(&snap.join("manifest.tsv"), content.as_bytes(), 0o644).is_ok()
 }
 
 pub fn move_pending_entries_back(snap: &Path, limit: usize) -> bool {
