@@ -3,7 +3,18 @@
 All notable changes to Nocturne are documented here. The format follows Keep a
 Changelog and versions follow Semantic Versioning.
 
-## Unreleased
+> Historical note: releases `v0.1.0` and `v0.2.0` were reissued on 2027-01-01
+> as pre-releases `v0.1.0-beta.1` and `v0.2.0-beta.1` to follow SemVer
+> pre-release naming. Their original release dates are preserved below.
+
+## 0.3.0-beta.1 - 2027-01-01
+
+Third beta release. Adds the Rust installer and wallpaper daemon, Noctalia lock
+screen, glass top bar, Spotify and Spicetify theming with the frameless window,
+and expanded coding and analysis packages.
+
+- Release notes: [docs/releases/v0.3.0-beta.1.md](docs/releases/v0.3.0-beta.1.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v0.3.0-beta.1
 
 ### Added
 
@@ -117,14 +128,14 @@ Changelog and versions follow Semantic Versioning.
   created by npm, and the npm test stub now mirrors that layout on fresh
   installs and reruns.
 
-## 0.2.0 - 2026-12-28
+## 0.2.0-beta.1 - 2026-12-28
 
 Second beta release. Adds Kitty, Fish, Starship, Fastfetch, btop/htop themes,
 animated focus-aware wallpaper, Noctalia dock defaults, the OpenCode harness,
 the curl bootstrap installer, and a visual README.
 
-- Release notes: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md)
-- Release: https://github.com/evreniel/nocturne/releases/tag/v0.2.0
+- Release notes: [docs/releases/v0.2.0-beta.1.md](docs/releases/v0.2.0-beta.1.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v0.2.0-beta.1
 
 ### Added
 
@@ -231,14 +242,14 @@ the curl bootstrap installer, and a visual README.
 - Bash and Zsh PATH and source block modules and their managed completion
   links.
 
-## 0.1.0 - 2026-12-27
+## 0.1.0-beta.1 - 2026-12-27
 
 First beta release. Nocturne is a keyboard driven Niri and Noctalia desktop for
 Arch Linux with the Nocturne Crimson theme, isolated dotfiles, a fixed package
 set installer, and a matching SDDM login theme.
 
-- Release notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md)
-- Release: https://github.com/evreniel/nocturne/releases/tag/v0.1.0
+- Release notes: [docs/releases/v0.1.0-beta.1.md](docs/releases/v0.1.0-beta.1.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v0.1.0-beta.1
 
 ### Added
 
