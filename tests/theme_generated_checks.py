@@ -74,7 +74,7 @@ def _validate_dir(
     if "niri-colors.kdl" in contents:
         text = contents["niri-colors.kdl"]
         expect(errors, "generated niri-colors.kdl", text,
-               f'active-color "{tokens["primary"]}"')
+               f'active-color "{tokens["primary"]}B3"')
         expect(errors, "generated niri-colors.kdl", text,
                f'inactive-color "{tokens["outline_variant"]}"')
         expect(errors, "generated niri-colors.kdl", text,

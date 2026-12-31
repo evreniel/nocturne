@@ -159,7 +159,7 @@ layout {
         // off
 
         // How many logical pixels the ring extends out from the windows.
-        width 4
+        width 2
 
         // Colors can be set in a variety of ways:
         // - CSS named colors: "red"
@@ -169,7 +169,8 @@ layout {
         // Fallback colors for Nocturne Crimson dark. The generated theme include
         // at the end of this file overrides these when a theme is applied.
         // Color of the ring on the active monitor.
-        active-color "#EA5367"
+        // Translucent crimson keeps the focus ring soft against the window edge.
+        active-color "#EA5367B3"
 
         // Color of the ring on inactive monitors.
         //
@@ -206,7 +207,7 @@ layout {
 
         // Fallback colors for Nocturne Crimson dark. The generated theme include
         // at the end of this file overrides these when a theme is applied.
-        active-color "#EA5367"
+        active-color "#EA5367B3"
         inactive-color "#3B4454"
 
         // Color of the border around windows that request your attention.
@@ -220,41 +221,21 @@ layout {
         // inactive-gradient from="#505050" to="#808080" angle=45 relative-to="workspace-view"
     }
 
-    // You can enable drop shadows for windows.
+    // Soft drop shadow for a floating, sleek window look.
     shadow {
-        // Uncomment the next line to enable shadows.
-        // on
-
-        // By default, the shadow draws only around its window, and not behind it.
-        // Uncomment this setting to make the shadow draw behind its window.
-        //
-        // Note that niri has no way of knowing about the CSD window corner
-        // radius. It has to assume that windows have square corners, leading to
-        // shadow artifacts inside the CSD rounded corners. This setting fixes
-        // those artifacts.
-        //
-        // However, instead you may want to set prefer-no-csd and/or
-        // geometry-corner-radius. Then, niri will know the corner radius and
-        // draw the shadow correctly, without having to draw it behind the
-        // window. These will also remove client-side shadows if the window
-        // draws any.
-        //
-        // draw-behind-window true
-
-        // You can change how shadows look. The values below are in logical
-        // pixels and match the CSS box-shadow properties.
+        on
 
         // Softness controls the shadow blur radius.
-        softness 30
+        softness 45
 
         // Spread expands the shadow.
-        spread 5
+        spread 0
 
         // Offset moves the shadow relative to the window.
-        offset x=0 y=5
+        offset x=0 y=10
 
-        // You can also change the shadow color and opacity.
-        color "#0007"
+        // Shadow color and opacity.
+        color "#000000B3"
     }
 
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.

@@ -33,6 +33,11 @@ Changelog and versions follow Semantic Versioning.
 
 - Noctalia dock pinned apps now include OBS Studio and Steam after Zed and
   before Spotify.
+- Niri window focus ring is thinner and translucent crimson (`width 2`,
+  active color `#EA5367B3` fallback) and windows now have a soft drop shadow
+  (`softness 45`, `spread 0`, `offset x=0 y=10`, color `#000000B3`) for a
+  sleeker floating look. Generated Niri colors append `B3` alpha to the theme
+  primary color.
 
 ## 0.2.0 - 2026-12-28
 
