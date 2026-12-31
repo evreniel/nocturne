@@ -319,7 +319,7 @@ Installed dotfile components:
 | Component | Managed config paths and integration |
 | --- | --- |
 | `niri` | `~/.config/nocturne/niri/config.kdl`; drop-in `~/.config/systemd/user/niri.service.d/nocturne.conf`; UWSM `~/.config/uwsm/env-niri.d/nocturne`; wrapper `~/.local/bin/nocturne-wallpaper-focus` |
-| `noctalia` | `~/.config/nocturne/noctalia/config.toml` and palettes; wrapper `~/.local/bin/noctalia` |
+| `noctalia` | `~/.config/nocturne/noctalia/config.toml`, `assets/shark.svg`, and palettes; wrapper `~/.local/bin/noctalia` |
 | `kitty` | `~/.config/nocturne/kitty/kitty.conf`; wrapper `~/.local/bin/kitty`; `KITTY_CONFIG_DIRECTORY` in the Niri drop-in, UWSM environment, and `Mod+T` bind |
 | `fish` | `~/.config/nocturne/fish/config.fish`; loader `~/.config/fish/conf.d/nocturne.fish`; adds `~/.local/bin` with `fish_add_path`; runs the Fastfetch greeting; setup sets the login shell to Fish |
 | `starship` | `~/.config/nocturne/starship/starship.toml`; wrapper `~/.local/bin/starship` exporting `STARSHIP_CONFIG` |
@@ -506,6 +506,7 @@ components:
 
 - `~/.config/nocturne/niri/config.kdl`
 - `~/.config/nocturne/noctalia/config.toml`
+- `~/.config/nocturne/noctalia/assets/shark.svg`
 - `~/.config/nocturne/noctalia/palettes/NocturneCrimson.json`
 - `~/.config/nocturne/noctalia/palettes/NocturneMonochrome.json`
 - `~/.config/nocturne/kitty/kitty.conf`

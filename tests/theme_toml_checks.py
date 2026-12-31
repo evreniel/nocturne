@@ -26,22 +26,26 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
         errors.append("Noctalia config theme table does not match the Nocturne default")
     expected_bar = {
         "position": "top", "thickness": 28, "background_opacity": 0.38,
-        "border": "outline_variant", "border_width": 1,
+        "border": "outline_variant", "border_width": 0,
         "radius": 0, "radius_top_left": 0, "radius_top_right": 0,
         "radius_bottom_left": 0, "radius_bottom_right": 0,
         "concave_edge_corners": False, "margin_ends": 0, "margin_edge": 0,
         "padding": 16, "widget_spacing": 8,
         "font_family": "Inter", "font_scale": 0.95,
-        "start": ["launcher", "active_window", "workspaces"],
+        "start": ["control-center", "active_window", "workspaces"],
         "center": [],
         "end": [
             "tray", "notifications", "clipboard", "network", "bluetooth",
-            "volume", "battery", "control-center", "clock",
+            "volume", "battery", "clock",
         ],
     }
     if noctalia.get("bar", {}).get("default") != expected_bar:
         errors.append("Noctalia config bar defaults do not match the Nocturne top bar")
     expected_widgets = {
+        "control-center": {
+            "custom_image": "~/.config/nocturne/noctalia/assets/shark.svg",
+            "custom_image_colorize": True,
+        },
         "active_window": {
             "display": "icon_and_text", "icon_size": 16,
             "max_length": 200, "title_scroll": "on_hover",
@@ -59,6 +63,9 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     }
     if noctalia.get("widget") != expected_widgets:
         errors.append("Noctalia widget config does not match the Nocturne defaults")
+    shark = ROOT / "stow/noctalia/.config/nocturne/noctalia/assets/shark.svg"
+    if not shark.is_file():
+        errors.append("Noctalia shark logo asset is missing")
     expected_dock = {
         "enabled": True, "background_opacity": 0.5, "radius": 20,
         "reserve_space": False, "auto_hide": False, "smart_auto_hide": True,
