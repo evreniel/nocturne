@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+if [[ ${1:-} == passwd && -n ${2:-} ]]; then
+state=${TEST_PACMAN_STATE:?}
+shell=$(cat "$state/login-shell" 2>/dev/null || printf '/usr/bin/bash\n')
+printf '%s:x:1000:1000::%s:%s\n' "$2" "${HOME:-/}" "$shell"
+exit 0
+fi
+exit 2

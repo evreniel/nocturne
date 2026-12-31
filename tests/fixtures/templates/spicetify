@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'spicetify %s\n' "$*" >>"$state/spicetify.log"
+if [[ ${TEST_SPICETIFY_FAIL:-0} == 1 && " $* " == *" apply "* ]]; then
+printf 'spicetify: simulated apply failure\n' >&2
+exit 1
+fi
+while (($#)) && [[ $1 == -* ]]; do
+shift
+done
+config_dir=${SPICETIFY_CONFIG:-$HOME/.config/spicetify}
+config_file="$config_dir/config-xpui.ini"
+if [[ ! -f $config_file ]]; then
+mkdir -p "$config_dir"
+printf '[Setting]\n\n[AdditionalOptions]\n' >"$config_file"
+fi
+get_key() {
+local key=$1 line value=""
+while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^[[:space:]]*$key[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+        value=${BASH_REMATCH[1]}
+    fi
+done <"$config_file"
+printf '%s\n' "$value"
+}
+set_key() {
+local key=$1 value=$2 tmp="$config_file.tmp.$$" line found=0
+while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^[[:space:]]*$key[[:space:]]*= ]]; then
+        if (( ! found )); then
+            printf '%s = %s\n' "$key" "$value"
+            found=1
+        fi
+    else
+        printf '%s\n' "$line"
+    fi
+done <"$config_file" >"$tmp"
+if (( ! found )); then
+    printf '%s = %s\n' "$key" "$value" >>"$tmp"
+fi
+mv -f "$tmp" "$config_file"
+}
+case "${1:-}" in
+config)
+    shift
+    if (($# == 0)); then
+        exit 0
+    fi
+    if (($# == 1)); then
+        if [[ $1 == extensions ]]; then
+            current=$(get_key extensions)
+            if [[ -n $current ]]; then
+                printf '%s\n' "$current" | tr '|' '\n' | LC_ALL=C sort -u
+            fi
+            exit 0
+        fi
+        get_key "$1"
+        exit 0
+    fi
+    while (($#)); do
+        key=${1:-}
+        value=${2:-}
+        shift 2 2>/dev/null || shift
+        if [[ $key == extensions && -n $value ]]; then
+            current=$(get_key extensions)
+            if [[ -z $current ]]; then
+                set_key extensions "$value"
+            elif [[ "|$current|" != *"|$value|"* ]]; then
+                set_key extensions "$current|$value"
+            fi
+        else
+            set_key "$key" "$value"
+        fi
+    done
+    exit 0
+    ;;
+backup)
+    mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup"
+    printf 'backup\n' >"${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup/xpui.spa"
+    exit 0
+    ;;
+*)
+    exit 0
+    ;;
+esac

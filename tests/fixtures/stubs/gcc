@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'gcc %s\n' "$*" >>"$state/gcc.log"
+out=""
+prev=""
+for arg in "$@"; do
+if [[ $prev == -o ]]; then out=$arg; fi
+prev=$arg
+done
+[[ -n $out ]] || exit 64
+printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000>\000' >"$out"

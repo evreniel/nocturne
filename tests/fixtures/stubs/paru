@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/paru.log"
+for arg in "$@"; do
+    case "$arg" in
+        -*) ;;
+        *) grep -qxF -- "$arg" "$TEST_PACMAN_STATE/installed" || printf '%s\n' "$arg" >> "$TEST_PACMAN_STATE/installed" ;;
+    esac
+done
+if grep -qxF spicetify-cli "$TEST_PACMAN_STATE/installed"; then
+    cp "$TEST_TEMPLATES/spicetify" "$TEST_STUB_DIR/spicetify"
+    chmod +x "$TEST_STUB_DIR/spicetify"
+fi
+exit 0

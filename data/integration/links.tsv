@@ -1,6 +1,5 @@
 niri	.config/systemd/user/niri.service.d/nocturne.conf	data/integration/niri.service.conf
 niri	.config/uwsm/env-niri.d/nocturne	data/integration/uwsm-niri-env.sh
-niri	.local/bin/nocturne-wallpaper-focus	data/integration/wallpaper-focus.py
 noctalia	.local/bin/noctalia	data/integration/wrapper.sh
 kitty	.local/bin/kitty	data/integration/wrapper.sh
 fish	.config/fish/conf.d/nocturne.fish	data/integration/fish-nocturne.fish

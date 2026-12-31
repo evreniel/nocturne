@@ -21,53 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty btop fastfetch starship jq
-      - name: Check shell scripts
-        run: |
-          for file in bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
-            bash -n "$file"
-          done
-          shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
-          for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
-            fish -n "$file"
-          done
-      - name: Validate niri config
-        run: niri validate -c stow/niri/.config/nocturne/niri/config.kdl
-      - name: Validate optional configs
-        run: |
-          STARSHIP_CONFIG="$PWD/stow/starship/.config/nocturne/starship/starship.toml" starship print-config >/dev/null
-          fastfetch -c stow/fastfetch/.config/nocturne/fastfetch/config.jsonc --format json >/dev/null
-          tmp=$(mktemp -d)
-          kitty_output=$(HOME="$tmp" kitty +runpy 'import sys
-          from kitty.config import load_config
-          load_config(sys.argv[1])' "$PWD/stow/kitty/.config/nocturne/kitty/kitty.conf" 2>&1)
-          if grep -q 'Ignoring unknown config key' <<<"$kitty_output"; then
-            printf '%s\n' "$kitty_output" >&2
-            exit 1
-          fi
-          cp "$(command -v btop)" "$tmp/btop"
-          "$tmp/btop" --default-config >"$tmp/btop-default.conf"
-          python - "$tmp/btop-default.conf" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          default = Path(sys.argv[1]).read_text(encoding="utf-8")
-          ours = Path("stow/btop/.config/nocturne/btop/btop.conf").read_text(encoding="utf-8")
-          default_keys = set(re.findall(r"^([a-z_]+)\s*=", default, re.M))
-          our_keys = set(re.findall(r"^([a-z_]+)\s*=", ours, re.M))
-          unknown = sorted(our_keys - default_keys)
-          assert not unknown, unknown
-          print("optional configs valid")
-          PY
-          rm -rf "$tmp"
-      - name: Validate theme assets
-        run: python tests/theme_assets_test.py
-      - name: Run installer tests
+        run: pacman -Sy --noconfirm --needed git diffutils niri python shellcheck shadow fish kitty btop fastfetch starship jq rust
+      - name: Prepare non-root user
         run: |
           useradd -m tester
           chown -R tester .
-          su tester -s /bin/bash -c "cd '$PWD' && bash tests/installer_test.sh"
+      - name: Run checks
+        run: |
+          su tester -s /bin/bash -c "cd '$PWD' && ./scripts/check.sh"
       - name: Validate generated theme files
         run: |
           su tester -s /bin/bash -c "export HOME=/home/tester; cd '$PWD' && ./install.sh theme set nocturne-crimson light && ./install.sh theme set nocturne-monochrome dark && ./install.sh theme set nocturne-crimson auto && niri validate -c stow/niri/.config/nocturne/niri/config.kdl"

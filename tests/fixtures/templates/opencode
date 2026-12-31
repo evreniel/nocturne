@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'opencode %s\n' "$*" >> "$state/harness.log"
+if [[ ${1:-} == plugin && ${2:-} == add && ${TEST_OPENCODE_PLUGIN_FAIL:-0} == 1 ]]; then
+printf 'opencode: simulated plugin failure\n' >&2
+exit 1
+fi
+if [[ ${1:-} == --version ]]; then
+printf 'opencode v2.6.7\n'
+fi
+exit 0

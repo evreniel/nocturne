@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'npx %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_SKILLS_FAIL:-0} == 1 ]]; then
+printf 'npx: simulated failure\n' >&2
+exit 1
+fi
+mkdir -p "$HOME/.config/opencode/skills"
+prev=""
+for arg in "$@"; do
+if [[ $prev == --skill ]]; then
+    mkdir -p "$HOME/.config/opencode/skills/$arg"
+    printf -- '---\nname: %s\ndescription: stub skill\n---\n' "$arg" >"$HOME/.config/opencode/skills/$arg/SKILL.md"
+fi
+prev=$arg
+done
+exit 0

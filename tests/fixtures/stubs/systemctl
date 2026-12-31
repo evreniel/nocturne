@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/systemctl.log"
+if [[ ${TEST_SYSTEMCTL_FAIL:-0} == 1 && " $* " == *" enable sddm.service "* ]]; then
+printf 'simulated systemctl failure\n' >&2
+exit 1
+fi
+exit 0

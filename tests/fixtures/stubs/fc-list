@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+if [[ ${TEST_FONTS:-1} == 1 ]]; then
+printf 'Noto Sans\n'
+fi
+exit 0

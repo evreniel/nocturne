@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,16 +17,26 @@ FILES = (
     "niri-colors.kdl", "kitty-colors.conf", "gtk.css", "thunar.css",
     "nocturne.theme", "htoprc",
 )
-RENDER_SCRIPT = """
-set -euo pipefail
-for module in common theme-core theme-state \
-    theme-render-terminals theme-render-tui \
-    theme-render-gtk theme-render-thunar theme-render; do
-    source "$NOCTURNE_ROOT/lib/$module.sh"
-done
-DRY_RUN=0
-theme_write_state_files "$PROFILE" "$RESOLVED" "$RESOLVED"
-"""
+def render_theme(profile: str, resolved: str, home: Path):
+    env = {
+        **temp_env(home),
+        "NOCTURNE_ROOT": str(ROOT),
+    }
+    original_home = Path(os.environ.get("HOME", str(Path.home())))
+    env.setdefault("RUSTUP_HOME", str(original_home / ".rustup"))
+    env.setdefault("CARGO_HOME", str(original_home / ".cargo"))
+    return subprocess.run(
+        [
+            "cargo", "run", "--quiet", "--locked", "--offline",
+            "--manifest-path", str(ROOT / "Cargo.toml"),
+            "--bin", "nocturne", "--",
+            "theme", "set", profile, resolved,
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
 
 def _validate_dir(
@@ -89,14 +100,7 @@ def validate_generated_files(
     for resolved in VARIANTS:
         with tempfile.TemporaryDirectory(prefix="nocturne-theme-") as temp:
             home = Path(temp)
-            env = {
-                **temp_env(home), "NOCTURNE_ROOT": str(ROOT),
-                "PROFILE": profile, "RESOLVED": resolved,
-            }
-            result = subprocess.run(
-                ["bash", "-c", RENDER_SCRIPT], env=env, capture_output=True,
-                text=True, timeout=60,
-            )
+            result = render_theme(profile, resolved, home)
             if result.returncode != 0:
                 detail = (result.stderr or result.stdout).strip().splitlines()[-1:]
                 fail(errors, f"render {profile} {resolved}", str(detail))

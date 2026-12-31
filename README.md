@@ -75,7 +75,7 @@ and the [v0.2.0 beta release notes](docs/releases/v0.2.0.md).
 | Spotify | Spotify, Spicetify CLI, Nocturne crimson theme, Spicy Lyrics, adblockify, and frameless window |
 | Harness | OpenCode 2.6.x, Caveman 5.1 max savings profile, RTK hook-only + sqlite recall, Ponytail ultra, 27 skills |
 | Login | SDDM Nocturne theme, GTK 3/GTK 4 and Thunar CSS, Fish login shell |
-| Installer | 17 core + 104 official + 9 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
+| Installer | 17 core + 128 official + 13 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
 
 ## Quick Start
 
@@ -102,14 +102,21 @@ the remaining arguments. It refuses dirty worktrees and non-Nocturne
 directories instead of overwriting them. The command is pipe-based, so it works
 in Bash, Zsh, and Fish.
 
-The installer checks the fixed package set (130 mandatory packages plus the
+`install.sh` ensures a working Rust toolchain using existing `rustc` and
+`cargo`, or installs the stable toolchain with `rustup` when neither is
+available, builds the std-only Rust CLI offline into
+`$XDG_CACHE_HOME/nocturne/build` with the committed `Cargo.lock`, and executes
+it. `--dry-run` before Rust exists prints the bootstrap plan and exits without
+changing anything.
+
+The installer checks the fixed package set (158 mandatory packages plus the
 conditional `noto-fonts` fallback), installs missing official packages in one
 pacman transaction and missing AUR packages with `paru` or `yay`, then copies
 the managed configs, sets up Fish, generates the theme, installs SDDM, writes
-the wallpaper assets and focus daemon, provisions the OpenCode harness, and
-configures Spicetify with the Nocturne theme, the Spicy Lyrics and adblockify
-extensions, and the Spotify no-titlebar shim. Setup is non-interactive and
-requests privilege escalation only where needed.
+the wallpaper assets, builds the Rust focus daemon, provisions the OpenCode
+harness, and configures Spicetify with the Nocturne theme, the Spicy Lyrics
+and adblockify extensions, and the Spotify no-titlebar shim. Setup is
+non-interactive and requests privilege escalation only where needed.
 
 3. Reboot or log out, then start the Niri session from SDDM:
 
@@ -243,8 +250,10 @@ Theme switching updates Niri colors, Kitty colors, GTK and Thunar CSS, the
 btop theme, the htop config, Noctalia runtime colors, and the SDDM theme
 assets. The animated wallpaper is installed to
 `~/Pictures/Wallpapers/Ellen.mp4` with `Ellen.png` as the static fallback.
-`nocturne-wallpaper-focus` listens to Niri events and pauses mpvpaper through
-Noctalia IPC while any window is focused; playback resumes on an empty desktop.
+`nocturne-wallpaper-focus` is a Rust daemon compiled during setup from
+`src/bin/nocturne-wallpaper-focus.rs`; it listens to Niri events and pauses
+mpvpaper through Noctalia IPC while any window is focused, and playback
+resumes on an empty desktop.
 See [Theming](docs/theming.md).
 
 ## Architecture
@@ -254,7 +263,7 @@ See [Theming](docs/theming.md).
 | Niri | Scrollable window management, workspaces, input, and keybinds |
 | Noctalia | Bar, panels, dock, lock screen, notifications, OSD, wallpaper, and themes |
 | Theme engine | Generates Niri, Kitty, GTK/Thunar, btop, htop, and SDDM theme files from tokens |
-| Installer | Packages, conflict backups, isolated copies, validation, rollback, and recovery commands |
+| Installer | Std-only Rust CLI for packages, conflict backups, isolated copies, validation, rollback, and recovery commands, launched by a thin Bash bootstrap |
 | Spotify | Spicetify CLI with the Nocturne crimson theme, Spicy Lyrics, adblockify, and the no-titlebar shim |
 | Harness | OpenCode, Caveman proxy, RTK output filter, Ponytail, and curated skills |
 
@@ -283,7 +292,7 @@ by the user. Conflicting files are backed up under
 | Display manager | [SDDM](https://github.com/sddm/sddm) with the Nocturne theme |
 | Spotify | [Spotify](https://www.spotify.com/), [Spicetify](https://github.com/spicetify/cli), [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics), [adblockify](https://github.com/rxri/spicetify-extensions) |
 | Harness | [OpenCode](https://github.com/anomalyco/opencode), [Caveman](https://github.com/JuliusBrussee/caveman), [RTK](https://github.com/rtk-ai/rtk), [Ponytail](https://github.com/DietrichGebert/ponytail) |
-| Installer and tests | Bash, shellcheck, Python, GitHub Actions |
+| Installer and tests | Rust, Bash bootstrap, shellcheck, Python, GitHub Actions |
 
 ## Documentation
 
@@ -319,18 +328,25 @@ niri validate -c stow/niri/.config/nocturne/niri/config.kdl
 noctalia config validate stow/noctalia/.config/nocturne/noctalia/config.toml
 python3 tests/theme_assets_test.py
 
-# Check and test the installer
-bash -n bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
-shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh
-bash tests/installer_test.sh
+# Run formatting, clippy, Rust tests, release build, shell/config checks,
+# and theme asset validation
+./scripts/check.sh
+
+# Focused checks
+cargo fmt --check
+cargo clippy --all-targets --locked --offline -- -D warnings
+cargo test --locked --offline
+python3 tests/theme_assets_test.py
 ```
 
-- Niri config in KDL, Noctalia config in TOML, installer and libraries in Bash.
+- Niri config in KDL, Noctalia config in TOML, installer and manager in Rust
+  (std-only single crate), with Bash only for the bootstrap, wrappers, and
+  integration helpers.
 - English only, no em dash, no emoji.
 - Branches and pull requests only; conventional commits; GPG-signed commits as
   `Evren <contact@evreniel.com>`; merge commits only.
-- CI runs shellcheck, config validation, installer tests, theme asset tests,
-  Gitleaks, and Trivy. See [Security](.github/SECURITY.md).
+- CI runs `scripts/check.sh`, a generated-theme install smoke test, Gitleaks,
+  and Trivy. See [Security](.github/SECURITY.md).
 
 <details>
 <summary>Repository layout</summary>
@@ -339,22 +355,26 @@ bash tests/installer_test.sh
 .
 ├── bootstrap.sh
 ├── install.sh
+├── Cargo.toml
+├── Cargo.lock
 ├── cli/
-│   ├── bin/nocturne
 │   └── completions/nocturne.fish
 ├── data/
 │   ├── integration/
 │   ├── sddm/nocturne/
 │   ├── spicetify/nocturne/
 │   ├── themes/
-│   └── wallpapers/
+│   ├── wallpapers/
+│   └── packages.tsv
 ├── docs/
 │   ├── assets/readme/
 │   ├── releases/
 │   ├── setup.md
 │   ├── keybinds.md
 │   └── theming.md
-├── lib/
+├── scripts/
+│   └── check.sh
+├── src/
 ├── stow/
 ├── tests/
 ├── CHANGELOG.md
@@ -375,6 +395,7 @@ bash tests/installer_test.sh
 | Want old configs back | Run `./install.sh restore` or pick a snapshot from the backup list |
 | Launcher does not open | Check the `Mod+Space` bind and `noctalia msg --help` |
 | Animated wallpaper keeps running with a focused app | Check `pgrep -af nocturne-wallpaper-focus`, Niri `spawn-sh-at-startup`, and `auto_pause = "off"` in Noctalia config |
+| Wallpaper focus daemon build fails | Confirm `rustup` and `rustc` are installed, then rerun `./install.sh --skip-packages` |
 | Animated wallpaper does not start | Check `mpvpaper`, `~/.local/state/noctalia/mpvpaper/assignments.json`, and restart Noctalia or the session |
 | Login shell is still Bash | Check `getent passwd "$USER"` and run `chsh -s "$(command -v fish)" "$USER"` with sudo or doas, then log in again |
 | Spicetify extensions or theme are not active | Launch Spotify once and quit it, then rerun `./install.sh --skip-packages` |
