@@ -77,6 +77,9 @@ Changelog and versions follow Semantic Versioning.
   band-aid, stitched scar, and notched fins and tail. The fill and shark follow
   Spotify's progress timing variable and snap on seek. The bar is taller (7 px)
   with a muted track and a hidden slider handle.
+- Spotify's small playing equalizer icon now uses the Nocturne crimson
+  `#EA5367` in track lists and shortcut cards instead of Spotify green, using
+  a CSS color filter that preserves the original animation.
 - Noctalia top bar now uses a full-width borderless glass layout: 28 px
   thickness, 0.38 opacity, square corners, Inter at 0.95 scale, a colorized
   shark logo in the control-center button, active window, and minimal

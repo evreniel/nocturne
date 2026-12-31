@@ -464,7 +464,9 @@ bar, upgrade prompts, sidebar, player, and selection states. The playback
 progress bar is a wavy crimson fill chased by an animated Ellen Joe-inspired
 shark with a bobbing body, chomping jaw, SHARK graffiti, stickers, band-aid,
 and notched fins; it stays CSS-only and follows Spotify's progress timing
-variable. A pre-existing
+variable. The small playing equalizer icon in track lists and shortcut cards is
+recolored from Spotify green to the same crimson with a CSS filter while keeping
+its animation. A pre-existing
 `Nocturne` theme directory without the ownership marker is copied to
 `~/.local/state/nocturne/spicetify-backups/Themes/Nocturne` once before it is
 replaced. A directory with the `.nocturne` marker is refreshed in place and
