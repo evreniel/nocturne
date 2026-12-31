@@ -33,6 +33,13 @@ TEXT_CHECKS = {
         "draw-border-with-background false",
         "background-effect",
         "blur true",
+        'active-color "#EA5367B3"',
+        "width 2",
+        "shadow {",
+        "softness 45",
+        "spread 0",
+        "offset x=0 y=10",
+        'color "#000000B3"',
     ],
     "stow/starship/.config/nocturne/starship/starship.toml": [
         "palette = \"nocturne\"",

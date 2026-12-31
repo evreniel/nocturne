@@ -1236,7 +1236,7 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$log" "color-scheme-set custom NocturneCrimson"
     assert_contains "$log" "theme-mode-set dark"
     assert_contains "$LAST_OUT" "Noctalia theme applied: NocturneCrimson, mode dark."
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367B3"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
 
     local theme_dir="$T_HOME/.local/state/nocturne/theme" file
@@ -1264,7 +1264,7 @@ test_theme_set_syncs_noctalia() {
     assert_contains "$LAST_OUT" "Theme set to nocturne-monochrome (light, resolved light)."
     assert_contains "$LAST_OUT" "Noctalia palette updated: NocturneMonochrome, mode light."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-monochrome\nmode=light\nresolved=light' "theme state"
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#2B3038B3"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #F2F1EE'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'foreground #15171A'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/nocturne.theme")" 'theme[hi_fg]="#2B3038"'
@@ -1281,7 +1281,7 @@ test_theme_set_syncs_noctalia() {
     assert_eq "$LAST_RC" 0 "second setup exit code"
     assert_contains "$LAST_OUT" "Resetting theme to default nocturne-crimson (dark)."
     assert_eq "$(cat "$T_HOME/.local/state/nocturne/theme/state")" $'profile=nocturne-crimson\nmode=dark\nresolved=dark' "setup resets theme to default"
-    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367"'
+    assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/niri-colors.kdl")" 'active-color "#EA5367B3"'
     assert_contains "$(cat "$T_HOME/.local/state/nocturne/theme/kitty-colors.conf")" 'background #0B0E13'
     log=$(cat "$T_PACMAN/noctalia.log")
     assert_contains "$log" "color-scheme-set custom NocturneCrimson"
@@ -1535,7 +1535,7 @@ test_fixed_core_components_and_theme() {
     assert_absent "$theme_dir/foot-colors.ini"
     assert_absent "$theme_dir/wezterm-colors.lua"
     assert_contains "$(cat "$theme_dir/kitty-colors.conf")" 'background #0B0E13'
-    assert_contains "$(cat "$theme_dir/niri-colors.kdl")" 'active-color "#EA5367"'
+    assert_contains "$(cat "$theme_dir/niri-colors.kdl")" 'active-color "#EA5367B3"'
 
     run_installer uninstall
     assert_eq "$LAST_RC" 0 "uninstall core components exit code"

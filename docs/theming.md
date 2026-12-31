@@ -95,7 +95,7 @@ resetting it.
 | `data/themes/<profile>/<variant>.theme` | Color tokens for desktop, terminals, and editors |
 | `stow/noctalia/.config/nocturne/noctalia/palettes/` | Noctalia version 2 custom palettes |
 | `~/.local/state/nocturne/theme/state` | Saved profile, mode, and resolved variant |
-| `~/.local/state/nocturne/theme/niri-colors.kdl` | Generated Niri focus ring and border colors |
+| `~/.local/state/nocturne/theme/niri-colors.kdl` | Generated Niri focus ring and border colors, with a translucent active ring |
 | `~/.local/state/nocturne/theme/kitty-colors.conf` | Generated Kitty colors |
 | `~/.local/state/nocturne/theme/gtk.css` | Generated GTK 3 and GTK 4 base palette |
 | `~/.local/state/nocturne/theme/thunar.css` | Generated Thunar window, sidebar, path bar, and status CSS |
@@ -124,7 +124,9 @@ resetting it.
   ```
 
   The include is optional so a fresh checkout still validates, and it comes
-  after the fallback blocks so the generated colors take precedence.
+  after the fallback blocks so the generated colors take precedence. The active
+  ring color appends `B3` alpha (about 70 percent opacity) to the theme
+  `primary` color so the focus ring stays soft.
 - **Kitty**: `kitty.conf` ends with
   `include ~/.local/state/nocturne/theme/kitty-colors.conf`. The generated
   colors use unquoted hex values for the terminal background, foreground,
@@ -378,10 +380,19 @@ through the `niri.service` drop-in at
 `~/.config/systemd/user/niri.service.d/nocturne.conf` and, under UWSM,
 through `~/.config/uwsm/env-niri.d/nocturne`.
 
-## Rounded corners
+## Rounded corners, border, and shadow
 
-`window-rule { geometry-corner-radius 20 }` rounds every window. Raise or lower
-the value to taste, then restart the session.
+`window-rule { geometry-corner-radius 20 }` rounds every window. The active
+window focus ring is a 2px translucent crimson outline (`#EA5367B3` fallback,
+generated from the theme primary color). Window shadows are enabled with
+`softness 45`, `spread 0`, `offset x=0 y=10`, and `color "#000000B3"` for a
+soft floating look. Tune these values in
+`stow/niri/.config/nocturne/niri/config.kdl`, apply with setup, then reload
+the session config interactively with:
+
+```bash
+niri msg action load-config-file
+```
 
 ## App theming
 

@@ -13,13 +13,13 @@ theme_render_niri() {
 // Do not edit. Change the theme with ./install.sh theme.
 layout {
     focus-ring {
-        active-color "${THEME_TOKENS[primary]}"
+        active-color "${THEME_TOKENS[primary]}B3"
         inactive-color "${THEME_TOKENS[outline_variant]}"
         urgent-color "${THEME_TOKENS[error]}"
     }
 
     border {
-        active-color "${THEME_TOKENS[primary]}"
+        active-color "${THEME_TOKENS[primary]}B3"
         inactive-color "${THEME_TOKENS[outline_variant]}"
         urgent-color "${THEME_TOKENS[error]}"
     }
