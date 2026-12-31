@@ -341,7 +341,7 @@ position = "top"
 thickness = 28
 background_opacity = 0.38
 border = "outline_variant"
-border_width = 1
+border_width = 0
 radius = 0
 radius_top_left = 0
 radius_top_right = 0
@@ -354,9 +354,13 @@ padding = 16
 widget_spacing = 8
 font_family = "Inter"
 font_scale = 0.95
-start = ["launcher", "active_window", "workspaces"]
+start = ["control-center", "active_window", "workspaces"]
 center = []
-end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "clock"]
+end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "clock"]
+
+[widget.control-center]
+custom_image = "~/.config/nocturne/noctalia/assets/shark.svg"
+custom_image_colorize = true
 
 [widget.workspaces]
 style = "minimal"
@@ -397,22 +401,23 @@ pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obs
   `reserve_space = false`, and Smart auto-hide (`auto_hide = false`,
   `smart_auto_hide = true`). `pinned` uses desktop entry IDs in display order:
   Brave Origin, Kitty, Thunar, Obsidian, Zed, OBS Studio, Steam, and Spotify.
-- Top bar defaults: a full-width glass top bar at 28 px with
-  `background_opacity = 0.38`, square corners on all four sides, a 1 px
-  `outline_variant` border, `padding = 16`, `widget_spacing = 8`, and Inter at
-  `font_scale = 0.95`. The left lane holds the launcher, active window title,
-  and workspaces; the center lane is empty; the right lane holds the tray,
-  notifications, clipboard, network, Bluetooth, volume, battery, control
-  center, and clock. Wallpaper, media, brightness, and session are removed
-  from the bar. Active-window titles use 16 px icons with hover scrolling,
-  workspaces use the minimal style labeled only for occupied or active tags,
-  network and Bluetooth hide labels, volume and battery peek on hover,
-  notifications hide when there are no unread items, and the clock reads
-  `Wed 31 Dec 14:05` with a full date tooltip.
+- Top bar defaults: a full-width borderless glass top bar at 28 px with
+  `background_opacity = 0.38`, square corners on all four sides,
+  `border_width = 0`, `padding = 16`, `widget_spacing = 8`, and Inter at
+  `font_scale = 0.95`. The left lane holds the control center button with a
+  colorized shark logo from `assets/shark.svg`, the active window title, and
+  workspaces; the center lane is empty; the right lane holds the tray,
+  notifications, clipboard, network, Bluetooth, volume, battery, and clock.
+  The launcher is removed from the bar; Super+Space opens it. Wallpaper, media,
+  brightness, and session are removed from the bar. Active-window titles use
+  16 px icons with hover scrolling, workspaces use the minimal style labeled
+  only for occupied or active tags, network and Bluetooth hide labels, volume
+  and battery peek on hover, notifications hide when there are no unread items,
+  and the clock reads `Wed 31 Dec 14:05` with a full date tooltip.
 
-The shipped `config.toml` is copied as a regular file to
-`~/.config/nocturne/noctalia/config.toml`, and the `noctalia` wrapper points
-Noctalia at that isolated tree. Noctalia loads
+The shipped `config.toml`, `assets/shark.svg`, and palettes are copied as
+regular files under `~/.config/nocturne/noctalia/`, and the `noctalia` wrapper
+points Noctalia at that isolated tree. Noctalia loads
 `~/.local/state/noctalia/settings.toml` after the shipped config, so GUI
 changes become overrides there. Setup clears every state key that the shipped
 config also declares, keeps unrelated state such as lockscreen widgets, and

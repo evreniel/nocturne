@@ -31,13 +31,14 @@ Changelog and versions follow Semantic Versioning.
 
 ### Changed
 
-- Noctalia top bar now uses a full-width glass layout: 28 px
-  thickness, 0.38 opacity, square corners, a 1 px outline, Inter at 0.95
-  scale, launcher, active window, and minimal workspaces on the left, and
-  tray, notifications, clipboard, network, Bluetooth, peeking volume and
-  battery, control center, and clock on the right. Active window titles scroll
-  on hover, workspaces label only occupied tags, and notifications hide when
-  no unread items remain.
+- Noctalia top bar now uses a full-width borderless glass layout: 28 px
+  thickness, 0.38 opacity, square corners, Inter at 0.95 scale, a colorized
+  shark logo in the control-center button, active window, and minimal
+  workspaces on the left, and tray, notifications, clipboard, network,
+  Bluetooth, peeking volume and battery, and clock on the right. The bar
+  launcher is removed in favor of the Super+Space launcher keybind. Active
+  window titles scroll on hover, workspaces label only occupied tags, and
+  notifications hide when no unread items remain.
 - Setup now reconciles `~/.local/state/noctalia/settings.toml` against the
   shipped Noctalia config: keys declared in `config.toml` and saved wallpaper
   path keys are removed, unrelated state such as lockscreen widgets is kept,

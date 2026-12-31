@@ -7,7 +7,7 @@ position = "top"
 thickness = 28
 background_opacity = 0.38
 border = "outline_variant"
-border_width = 1
+border_width = 0
 radius = 0
 radius_top_left = 0
 radius_top_right = 0
@@ -20,9 +20,13 @@ padding = 16
 widget_spacing = 8
 font_family = "Inter"
 font_scale = 0.95
-start = ["launcher", "active_window", "workspaces"]
+start = ["control-center", "active_window", "workspaces"]
 center = []
-end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "clock"]
+end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "clock"]
+
+[widget.control-center]
+custom_image = "~/.config/nocturne/noctalia/assets/shark.svg"
+custom_image_colorize = true
 
 [widget.active_window]
 display = "icon_and_text"

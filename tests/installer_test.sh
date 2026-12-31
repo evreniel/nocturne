@@ -733,6 +733,7 @@ test_fresh_minimal_arch() {
     assert_contains "$install_line" "noto-fonts"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
+    assert_copy_of "$T_HOME/.config/nocturne/noctalia/assets/shark.svg" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/assets/shark.svg"
     assert_copy_of "$T_HOME/.config/nocturne/kitty/kitty.conf" "$REPO_ROOT/stow/kitty/.config/nocturne/kitty/kitty.conf"
     assert_copy_of "$T_HOME/.config/nocturne/fish/config.fish" "$REPO_ROOT/stow/fish/.config/nocturne/fish/config.fish"
     assert_copy_of "$T_HOME/.config/nocturne/starship/starship.toml" "$REPO_ROOT/stow/starship/.config/nocturne/starship/starship.toml"
