@@ -31,6 +31,12 @@ Changelog and versions follow Semantic Versioning.
 
 ### Changed
 
+- Nocturne Spicetify playback progress bar now uses a wavy crimson fill
+  chased by an animated Ellen Joe-inspired shark with a bobbing body, chomping
+  jaw, needle teeth, red eye, SHARK graffiti, star and X stickers, crossed
+  band-aid, stitched scar, and notched fins and tail. The fill and shark follow
+  Spotify's progress timing variable and snap on seek. The bar is taller (7 px)
+  with a muted track and a hidden slider handle.
 - Noctalia top bar now uses a full-width borderless glass layout: 28 px
   thickness, 0.38 opacity, square corners, Inter at 0.95 scale, a colorized
   shark logo in the control-center button, active window, and minimal

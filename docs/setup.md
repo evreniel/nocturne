@@ -432,7 +432,11 @@ Nocturne also installs its own Spicetify theme from
 `${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Themes/Nocturne` as `color.ini`,
 `user.css`, and a `.nocturne` ownership marker. The theme uses the Nocturne
 Crimson palette (`#0B0E13`, `#141922`, `#EA5367`) and cleans up the xpui top
-bar, upgrade prompts, sidebar, player, and selection states. A pre-existing
+bar, upgrade prompts, sidebar, player, and selection states. The playback
+progress bar is a wavy crimson fill chased by an animated Ellen Joe-inspired
+shark with a bobbing body, chomping jaw, SHARK graffiti, stickers, band-aid,
+and notched fins; it stays CSS-only and follows Spotify's progress timing
+variable. A pre-existing
 `Nocturne` theme directory without the ownership marker is copied to
 `~/.local/state/nocturne/spicetify-backups/Themes/Nocturne` once before it is
 replaced. A directory with the `.nocturne` marker is refreshed in place and
