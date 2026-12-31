@@ -1,0 +1,22 @@
+[package]
+name = "nocturne"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "nocturne"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nocturne"
+path = "src/bin/nocturne.rs"
+
+[[bin]]
+name = "nocturne-wallpaper-focus"
+path = "src/bin/nocturne-wallpaper-focus.rs"
+
+[profile.release]
+strip = "symbols"
+lto = true
+codegen-units = 1

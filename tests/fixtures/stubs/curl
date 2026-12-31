@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'curl %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_CURL_FAIL:-0} == 1 ]]; then
+printf 'curl: simulated failure\n' >&2
+exit 1
+fi
+out=""
+url=""
+prev=""
+for arg in "$@"; do
+if [[ $prev == -o || $prev == --output ]]; then out=$arg; fi
+if [[ $arg == https://* ]]; then url=$arg; fi
+prev=$arg
+done
+[[ -n $out ]] || exit 0
+case "$url" in
+*rtk-ai/rtk*)
+    cat >"$out" <<'SCRIPT'
+#!/bin/sh
+set -eu
+mkdir -p "$HOME/.local/bin"
+cat >"$HOME/.local/bin/rtk" <<'RTK'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'rtk %s\n' "$*" >> "$state/harness.log"
+case "${1:-}" in
+init)
+    mkdir -p "$HOME/.config/opencode/plugins" "$HOME/.claude"
+    printf '// RTK OpenCode plugin\n' >"$HOME/.config/opencode/plugins/rtk.ts"
+    printf '# Command output\n' >"$HOME/.claude/RTK.md"
+    if [[ ! -f "$HOME/.claude/CLAUDE.md" ]]; then
+        printf '# Policy\n' >"$HOME/.claude/CLAUDE.md"
+    fi
+    if ! grep -q '@RTK[.]md' "$HOME/.claude/CLAUDE.md" 2>/dev/null; then
+        printf '\n@%s\n' 'RTK.md' >>"$HOME/.claude/CLAUDE.md"
+    fi
+    ;;
+esac
+exit 0
+RTK
+chmod +x "$HOME/.local/bin/rtk"
+SCRIPT
+    ;;
+*)
+    if [[ ${TEST_SPICETIFY_DOWNLOAD_FAIL:-0} == 1 ]]; then
+        printf 'curl: simulated extension download failure\n' >&2
+        exit 1
+    fi
+    case "$url" in
+        *rxri/spicetify-extensions*adblock.js) printf '// adblockify stub\n' >"$out" ;;
+        *Spikerko/spicy-lyrics*) printf '// spicy lyrics stub\n' >"$out" ;;
+        *) printf '// upstream stub\n' >"$out" ;;
+    esac
+    ;;
+esac

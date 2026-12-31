@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+if [[ ${1:-} == --version ]]; then
+printf 'rustc 1.99.1\n'
+exit 0
+fi
+printf 'rustc %s\n' "$*" >>"$state/rustc.log"
+out=""
+prev=""
+for arg in "$@"; do
+if [[ $prev == -o ]]; then out=$arg; fi
+prev=$arg
+done
+[[ -n $out ]] || exit 64
+printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000>\000' >"$out"

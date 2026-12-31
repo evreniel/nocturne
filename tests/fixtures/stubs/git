@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+state=${TEST_PACMAN_STATE:?}
+printf '%s\n' "$*" >> "$state/git.log"
+case " $* " in
+*" pull --ff-only "*)
+    if [[ ${TEST_GIT_PULL_FAIL:-0} == 1 ]]; then
+        printf 'fatal: simulated pull failure\n' >&2
+        exit 1
+    fi
+    ;;
+*" rev-parse --is-inside-work-tree "*)
+    printf 'true\n'
+    ;;
+*" status --porcelain "*)
+    if [[ ${TEST_GIT_DIRTY:-0} == 1 ]]; then
+        printf ' M dirty-file\n'
+    fi
+    ;;
+esac
+exit 0

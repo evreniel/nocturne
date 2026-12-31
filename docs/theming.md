@@ -177,9 +177,10 @@ setup writes `~/.local/state/noctalia/mpvpaper/assignments.json` with a
 wildcard `*` assignment to `~/Pictures/Wallpapers/Ellen.mp4` so mpvpaper plays
 the animation on every output. Noctalia declares the PNG under
 `[wallpaper.default]` as the static fallback. The `auto_pause` plugin setting
-is `off`; the focus daemon `~/.local/bin/nocturne-wallpaper-focus` pauses
-mpvpaper through Noctalia IPC when any Niri window is focused and resumes it
-only when the active workspace is empty.
+is `off`; the compiled Rust focus daemon
+`~/.local/bin/nocturne-wallpaper-focus` pauses mpvpaper through Noctalia IPC
+when any Niri window is focused and resumes it only when the active workspace
+is empty.
 
 Setup clears from `~/.local/state/noctalia/settings.toml` every key that the
 shipped Noctalia config also declares, plus saved `path` values for

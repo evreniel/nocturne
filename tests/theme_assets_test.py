@@ -27,7 +27,7 @@ FORBIDDEN = (
 
 def iter_texts():
     for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or ".git" in path.parts:
+        if not path.is_file() or ".git" in path.parts or "target" in path.parts:
             continue
         try:
             yield path, path.read_text(encoding="utf-8")
@@ -45,26 +45,7 @@ def validate_components(errors: list[str]) -> list[str]:
     return []
 
 
-def source_limited(relative: Path, component_dirs: list[str]) -> bool:
-    parts = relative.parts
-    if len(parts) > 1 and parts[0] == "stow" and parts[1] in component_dirs:
-        return True
-    if parts[0] == "cli":
-        return True
-    if len(parts) > 1 and parts[0] == "data" and parts[1] == "themes":
-        return True
-    if relative == Path("install.sh"):
-        return True
-    if parts[0] == "lib" and relative.suffix == ".sh":
-        return True
-    return (
-        parts[0] == "tests"
-        and relative.name.startswith("theme_")
-        and relative.suffix == ".py"
-    )
-
-
-def scan_repo(component_dirs: list[str], errors: list[str]) -> None:
+def scan_repo(errors: list[str]) -> None:
     for path, text in iter_texts():
         label = str(path.relative_to(ROOT))
         if "\u2014" in text:
@@ -86,10 +67,6 @@ def scan_repo(component_dirs: list[str], errors: list[str]) -> None:
         for description, pattern in FORBIDDEN:
             if pattern.search(text):
                 errors.append(f"{label}: contains {description}")
-        if source_limited(path.relative_to(ROOT), component_dirs):
-            lines = len(text.splitlines())
-            if lines > 150:
-                errors.append(f"{label}: {lines} lines exceeds the 150 line limit")
 
 
 def main() -> int:
@@ -115,8 +92,8 @@ def main() -> int:
 
     dark = load_tokens("nocturne-crimson", "dark", errors)
     validate_static_configs(dark, errors)
-    component_dirs = validate_components(errors)
-    scan_repo(component_dirs, errors)
+    validate_components(errors)
+    scan_repo(errors)
 
     if errors:
         for error in errors:

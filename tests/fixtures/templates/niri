@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+if [[ ${1:-} == validate && ${TEST_NIRI_FAIL:-0} == 1 ]]; then
+printf 'niri: simulated validation error\n' >&2
+exit 1
+fi
+exit 0

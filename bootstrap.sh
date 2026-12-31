@@ -37,7 +37,7 @@ target=${NOCTURNE_DIR:-}
 if [[ -z $target && -f $state_root ]]; then
     saved_root=""
     IFS= read -r saved_root <"$state_root" || true
-    if [[ -n $saved_root && -f $saved_root/install.sh && -d $saved_root/lib ]] &&
+    if [[ -n $saved_root && -f $saved_root/install.sh && -f $saved_root/Cargo.toml && -d $saved_root/src ]] &&
         git -C "$saved_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         target=$saved_root
     fi
@@ -52,7 +52,7 @@ if [[ -e $target || -L $target ]]; then
     if ! git -C "$target" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         die "Target exists but is not a Nocturne Git checkout: $target. Set NOCTURNE_DIR or move it manually."
     fi
-    if [[ ! -f $target/install.sh || ! -d $target/lib || ! -d $target/stow ]]; then
+    if [[ ! -f $target/install.sh || ! -f $target/Cargo.toml || ! -d $target/src || ! -d $target/stow ]]; then
         die "Target is a Git checkout, but not a Nocturne checkout: $target. Set NOCTURNE_DIR or move it manually."
     fi
     if ! status=$(git -C "$target" status --porcelain 2>/dev/null); then

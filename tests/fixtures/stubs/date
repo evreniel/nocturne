@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+if [[ ${1:-} == +%H ]]; then
+    printf '21\n'
+else
+    exec /bin/date "$@"
+fi

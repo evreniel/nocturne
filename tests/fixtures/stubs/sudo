@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/sudo.log"
+while (($#)); do
+case "$1" in
+    -n|-E|-H) shift ;;
+    --) shift; break ;;
+    -*) shift ;;
+    *) break ;;
+esac
+done
+exec "$@"

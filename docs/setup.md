@@ -5,7 +5,13 @@ or an existing desktop.
 
 ## What the installer does
 
-`./install.sh` runs five layers:
+`./install.sh` is a thin Bash bootstrap. It verifies a working Rust toolchain
+using existing `rustc` and `cargo`, or installs the stable toolchain through
+`rustup`, builds the std-only Rust package offline with the committed
+`Cargo.lock` into `$XDG_CACHE_HOME/nocturne/build`, and executes the
+`nocturne` binary with the original arguments. Before Rust exists, `--dry-run`
+prints the bootstrap plan and exits without writing. The Rust CLI runs five
+layers:
 
 1. **Packages**: checks the fixed core and mandatory package set. Missing
    official packages are installed from the Arch repositories with one
@@ -46,8 +52,10 @@ or an existing desktop.
    files. Setup copies `data/wallpapers/Ellen.png` and
    `data/wallpapers/Ellen.mp4` to `~/Pictures/Wallpapers/`, overwriting any
    existing files, clears saved Noctalia wallpaper overrides, applies the
-   static fallback to a running Noctalia shell, and writes the default
-   mpvpaper assignment for the animated wallpaper. It also installs the
+   static fallback to a running Noctalia shell, writes the default mpvpaper
+   assignment for the animated wallpaper, and installs the compiled Rust
+   wallpaper focus daemon atomically to
+   `~/.local/bin/nocturne-wallpaper-focus`. It also installs the
    Nocturne SDDM theme under
    `/usr/share/sddm/themes/nocturne`, selects it in
    `/etc/sddm.conf.d/99-nocturne.conf`, enables `sddm.service`, and sets the
@@ -88,34 +96,48 @@ Core packages handled by the installer:
 - `playerctl`: media keys
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (104):
+Mandatory official packages (128):
 
 ```text
-age aircrack-ng bat bind binwalk btop buildah checksec chromium clamav
-curl discord dnsmasq dsniff edk2-ovmf ettercap exploitdb eza fail2ban
-fd ffmpeg firefox firejail fzf gamemode gcc gdb ghidra git gnupg
-gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 john jq kdenlive
-kismet libreoffice-fresh libvirt ltrace lynis mangohud masscan metasploit
-mitmproxy mpv mtr nano nikto nmap noto-fonts-emoji obs-studio obsidian
-openbsd-netcat opencode openssh openssl pacman-contrib pass patchelf podman
-podman-compose qemu-full radare2 reaver reflector ripgrep rizin rkhunter
-rsync skopeo socat sops sqlmap starship steam strace swtpm tcpdump
-tealdeer telegram-desktop traceroute ttf-jetbrains-mono-nerd
+actionlint age aircrack-ng base-devel bat bind binwalk btop buildah checksec
+chromium clamav composer cppcheck curl direnv discord dnsmasq dsniff
+edk2-ovmf ettercap exploitdb eza fail2ban fd ffmpeg firefox firejail fzf
+gamemode gcc gdb ghidra git git-filter-repo github-cli gitleaks gnupg
+gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 jdk-openjdk john
+jq kdenlive kismet lazygit libreoffice-fresh libvirt ltrace lynis mangohud
+masscan metasploit mingw-w64-gcc mitmproxy mpv mtr nano nikto nmap
+noto-fonts-emoji npm obs-studio obsidian openbsd-netcat opencode openssh
+openssl pacman-contrib pass patchelf php php-gd php-sqlite platformio-core
+platformio-core-udev podman podman-compose python python-pipx qemu-full
+radare2 reaver reflector ripgrep rizin rkhunter rsync rustup shellcheck
+skopeo socat sops sqlmap starship steam strace swtpm syft tcpdump tealdeer
+telegram-desktop traceroute trivy ttf-jetbrains-mono-nerd
 ttf-nerd-fonts-symbols ufw unzip virt-manager vkd3d wget whois wifite wine
-winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zoxide
+winetricks wireshark-cli wireshark-qt yara zaproxy zathura zed zip zoxide
 ```
 
-Mandatory AUR packages (9):
+Mandatory AUR packages (13):
 
 ```text
-brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin
+android-studio appimagetool-bin brave-origin-bin dxvk-bin feroxbuster ffuf
+hadolint-bin linuxdeploy-appimage mpvpaper proton-ge-custom-bin
 spicetify-cli spotify suricata
 ```
 
 `spicetify-cli` and `spotify` provide the Spotify client and the Spicetify CLI
 used to install the Nocturne theme, Spicy Lyrics, and adblockify. The official
 `gcc` package builds the Spotify no-titlebar shim; setup also accepts `cc` or
-`clang` if one is already installed.
+`clang` if one is already installed. `rustup` provides the Rust toolchain used
+to build the Nocturne CLI and the wallpaper focus daemon; `install.sh` accepts
+any working system `rustc` and `cargo` and only falls back to `rustup default
+stable --profile minimal` when no usable toolchain exists. The official and
+AUR sets also include the coding, packaging, and analysis tools used to work
+on Nocturne: `actionlint`, `base-devel`, `composer`, `cppcheck`, `direnv`,
+`git-filter-repo`, `github-cli`, `gitleaks`, `jdk-openjdk`, `lazygit`,
+`mingw-w64-gcc`, `npm`, `php`, `php-gd`, `php-sqlite`, `platformio-core`,
+`platformio-core-udev`, `python`, `python-pipx`, `shellcheck`, `syft`,
+`trivy`, `zip`, `android-studio`, `appimagetool-bin`, `hadolint-bin`, and
+`linuxdeploy-appimage`.
 
 `noctalia` is available in the `extra` repository. If `noctalia-git` is
 already installed, `pacman -T noctalia` reports the dependency as satisfied
@@ -165,6 +187,13 @@ Optional overrides:
 - `NOCTURNE_DIR`: checkout directory
 - `NOCTURNE_REPO_URL`: clone URL
 - `NOCTURNE_REF`: branch or tag to clone, default `main`
+
+The local `install.sh` checks `rustc --version` and `cargo --version`, builds
+the release binary with
+`cargo build --release --locked --offline --target-dir "$XDG_CACHE_HOME/nocturne/build"`,
+and then executes `$XDG_CACHE_HOME/nocturne/build/release/nocturne` with the
+forwarded arguments. The build is cached between runs; `Cargo.lock` pins the
+single crate with no external dependencies.
 - `NOCTURNE_BOOTSTRAP_URL`: script URL fetched by the piped `install.sh`
 
 Manual clone remains supported:
@@ -542,9 +571,12 @@ leaving unrelated state such as lockscreen widgets intact.
 `~/.local/state/noctalia/mpvpaper/assignments.json` is written by setup with
 the default wildcard assignment to `~/Pictures/Wallpapers/Ellen.mp4` so the
 Noctalia video wallpaper plugin starts it on every output.
-`~/.local/bin/nocturne-wallpaper-focus` is installed from
-`data/integration/wallpaper-focus.py`; Niri starts it at session startup and
-it freezes mpvpaper through Noctalia IPC whenever a window has focus.
+`~/.local/bin/nocturne-wallpaper-focus` is compiled from
+`src/bin/nocturne-wallpaper-focus.rs` during setup with `rustc` and installed
+atomically as a regular binary; Niri starts it at session startup and it
+freezes mpvpaper through Noctalia IPC whenever a window has focus. A failed
+build stops setup after managed dotfiles are already installed, and uninstall
+removes the binary.
 GTK and Thunar CSS is copied as regular files to
 `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-3.0/thunar.css`,
 `~/.config/gtk-4.0/gtk.css`, and `~/.config/gtk-4.0/thunar.css`; existing
@@ -908,47 +940,54 @@ the login shell to Fish. Niri normally reloads config changes live; save
 ## Tests
 
 ```bash
-for file in bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh; do
-  bash -n "$file"
-done
-shellcheck -x bootstrap.sh install.sh lib/*.sh cli/bin/nocturne tests/installer_test.sh data/integration/wrapper.sh data/integration/uwsm-niri-env.sh
-for file in cli/completions/nocturne.fish stow/fish/.config/nocturne/fish/config.fish data/integration/fish-nocturne.fish; do
-  fish -n "$file"
-done
-python3 tests/theme_assets_test.py
-bash tests/installer_test.sh
+./scripts/check.sh
 ```
 
-The installer suite uses a temporary HOME and a sandboxed PATH with command
-stubs and no `stow` command. It exercises fresh minimal setup, preinstalled
-packages, stale and folded symlinks, current-layout repository symlink
-migration to regular copies, backups, rollback, uninstall ownership for
-modified files, restore ownership, dry-run, non-Arch fallback, doctor reports,
-fixed package and component lists, removed CLI flags, Fastfetch config and
-automatic Fish greeting, btop and htop wrappers, htop layout preservation
-across theme changes, legacy layout migration, legacy shell block cleanup,
-integration wrappers and drop-ins, native config preservation, default login
-shell setup and restore, AUR helper auto-detection and bootstrap,
-retention-only install profiles, backup rotation, theme switching, preview,
-auto fallback, Noctalia IPC failures, theme state validation, default
+`scripts/check.sh` runs `cargo fmt --check`, `cargo clippy --all-targets
+--locked --offline -- -D warnings`, `cargo test --locked --offline`, and
+`cargo build --release --locked --offline`, then checks the Bash bootstrap and
+integration scripts with `bash -n` and `shellcheck`, checks Fish syntax,
+validates the Niri, Starship, Fastfetch, Kitty, and btop configs, and runs
+`python3 tests/theme_assets_test.py`. Focused commands are:
+
+```bash
+cargo test --locked --offline
+cargo test --locked --offline --test installer_core
+cargo test --locked --offline --test installer_features
+cargo test --locked --offline --test wallpaper_focus
+python3 tests/theme_assets_test.py
+```
+
+The Rust installer suites use a temporary HOME and a sandboxed PATH with
+command stubs and no `stow` command. They exercise fresh minimal setup,
+preinstalled packages, stale and folded symlinks, current-layout repository
+symlink migration to regular copies, backups, rollback, uninstall ownership
+for modified files, restore ownership, dry-run, non-Arch fallback, doctor
+reports, fixed package and component lists, removed CLI flags, Fastfetch
+config and automatic Fish greeting, btop and htop wrappers, htop layout
+preservation across theme changes, legacy layout migration, legacy shell block
+cleanup, integration wrappers and drop-ins, native config preservation,
+default login shell setup and restore, AUR helper auto-detection and
+bootstrap, retention-only install profiles, backup rotation, theme switching,
+preview, auto fallback, Noctalia IPC failures, theme state validation, default
 wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
 and Thunar CSS installation and restore, SDDM theme installation, backup,
 rollback, and uninstall, OpenCode harness configuration, mandatory skill
 replacement, and failure retry, Spicetify extension installation, existing
 extension backup, Nocturne theme and launcher backup, Spotify no-titlebar
 compiler failure, wrapper preload and uninstall, first-run skip, and failure
-retry, plus the focus-aware wallpaper pause daemon,
-curl bootstrap clone/update/refusal behavior, and piped argument forwarding.
+retry, plus the focus-aware wallpaper pause daemon, curl bootstrap
+clone/update/refusal behavior, and piped argument forwarding.
 
 `tests/theme_assets_test.py` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
 palette wiring, the UWSM integration link, and renders all six generated
-theme files for every profile and variant in a temporary HOME. It validates
-the btop theme map and htop color map against the active tokens. When local
-tools are present it also runs `niri validate` and Kitty config parsing. CI
-additionally runs `starship print-config`, `fastfetch --format json`, btop
-config key checks, shell and Fish syntax checks, and a generated theme pass
-after `./install.sh theme set`.
+theme files for every profile and variant in a temporary HOME through the Rust
+`nocturne theme set` command. It validates the btop theme map and htop color
+map against the active tokens. When local tools are present it also runs
+`niri validate` and Kitty config parsing. CI runs `scripts/check.sh` as a
+non-root user, then performs a generated theme pass after `./install.sh theme
+set` in the Arch container.
 
 ## Troubleshooting
 

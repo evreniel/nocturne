@@ -7,6 +7,31 @@ Changelog and versions follow Semantic Versioning.
 
 ### Added
 
+- Installer and manager rewritten from Bash and Python to a std-only Rust
+  crate (`Cargo.toml`, `Cargo.lock`, `src/`) with two binaries: `nocturne` and
+  `nocturne-wallpaper-focus`. `install.sh` stays a thin Bash bootstrap that
+  verifies system `rustc` and `cargo` or installs stable Rust with `rustup`,
+  builds offline with `cargo build --release --locked --offline` into
+  `$XDG_CACHE_HOME/nocturne/build`, and executes the CLI; `--dry-run` before
+  Rust exists prints the bootstrap plan without writing. The old `lib/*.sh`,
+  `cli/bin/nocturne`, shell installer tests, and Python wallpaper test are
+  removed, replaced by Rust library and integration tests under `src/` and
+  `tests/` plus `scripts/check.sh`.
+- Focus-aware wallpaper daemon rewritten in Rust
+  (`src/bin/nocturne-wallpaper-focus.rs`) and compiled during setup with
+  `rustc --edition 2021 -O -C strip=symbols` to
+  `~/.local/bin/nocturne-wallpaper-focus` with atomic install, staging cleanup,
+  and uninstall removal. The daemon preserves pause, resume, retry, reconnect,
+  lock file, and signal cleanup behavior without Python runtime dependencies.
+- Mandatory coding and analysis packages added to the fixed set: official
+  `actionlint`, `base-devel`, `composer`, `cppcheck`, `direnv`,
+  `git-filter-repo`, `github-cli`, `gitleaks`, `jdk-openjdk`, `lazygit`,
+  `mingw-w64-gcc`, `npm`, `php`, `php-gd`, `php-sqlite`, `platformio-core`,
+  `platformio-core-udev`, `python`, `python-pipx`, `rustup`, `shellcheck`,
+  `syft`, `trivy`, and `zip`; AUR `android-studio`, `appimagetool-bin`,
+  `hadolint-bin`, and `linuxdeploy-appimage`. Official mandatory packages are
+  now 128, AUR packages 13, and the fixed set 158 packages; `rustup`
+  bootstraps the stable toolchain when `rustc` has none.
 - Mandatory Spotify and Spicetify setup: `spotify` and `spicetify-cli` in the
   AUR package set, the Spicy Lyrics (Spikerko) and adblockify (ririxi)
   extensions installed to `~/.config/spicetify/Extensions`, enabled through
@@ -31,6 +56,11 @@ Changelog and versions follow Semantic Versioning.
 
 ### Changed
 
+- Focus-aware wallpaper daemon source is now Rust instead of Python, and
+  `~/.local/bin/nocturne-wallpaper-focus` is a compiled binary rather than a
+  managed script copy. CI now runs Rust formatting, clippy, tests, and a
+  release build through `scripts/check.sh` before the generated-theme install
+  smoke test.
 - Nocturne Spicetify playback progress bar now uses a wavy crimson fill
   chased by an animated Ellen Joe-inspired shark with a bobbing body, chomping
   jaw, needle teeth, red eye, SHARK graffiti, star and X stickers, crossed

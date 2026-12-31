@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'npm %s\n' "$*" >> "$state/harness.log"
+if [[ ${TEST_NPM_FAIL:-0} == 1 ]]; then
+printf 'npm: simulated failure\n' >&2
+exit 1
+fi
+prefix=""
+prev=""
+for arg in "$@"; do
+if [[ $prev == --prefix ]]; then prefix=$arg; fi
+prev=$arg
+done
+if [[ " $* " == *" install "* && -n $prefix ]]; then
+mkdir -p "$prefix/bin"
+cat >"$prefix/bin/caveman" <<'CAVEMAN'
+#!/usr/bin/env bash
+set -u
+state=${TEST_PACMAN_STATE:?}
+printf 'caveman %s\n' "$*" >> "$state/harness.log"
+case "${1:-}" in
+setup)
+    if [[ " $* " == *" --install "* ]]; then
+        mkdir -p "$HOME/.caveman/bin"
+        for bin in caveman-proxy caveman-engine caveman-mcp cavemem caveman-shrink; do
+            printf '#!/bin/sh\nexit 0\n' >"$HOME/.caveman/bin/$bin"
+            chmod +x "$HOME/.caveman/bin/$bin"
+        done
+    fi
+    ;;
+enable)
+    if [[ ${2:-} == opencode ]]; then
+        mkdir -p "$HOME/.config/opencode/plugins"
+        printf '// Caveman OpenCode plugin\n' >"$HOME/.config/opencode/plugins/caveman-native.js"
+    fi
+    ;;
+esac
+exit 0
+CAVEMAN
+chmod +x "$prefix/bin/caveman"
+fi
+exit 0

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf '%s\n' "$*" >> "$state/pacman_calls.log"
+
+install_for_package() {
+local pkg=$1 cmd=""
+case "$pkg" in
+    niri) cmd=niri ;;
+    noctalia) cmd=noctalia ;;
+    uwsm) cmd=uwsm ;;
+    sddm) cmd=sddm ;;
+    thunar) cmd=thunar ;;
+    swaylock) cmd=swaylock ;;
+    xwayland-satellite) cmd=xwayland-satellite ;;
+    pipewire) cmd=pipewire ;;
+    pipewire-pulse) cmd=pipewire-pulse ;;
+    wireplumber) cmd=wpctl ;;
+    playerctl) cmd=playerctl ;;
+    kitty) cmd=kitty ;;
+    fish) cmd=fish ;;
+    starship) cmd=starship ;;
+    btop) cmd=btop ;;
+    htop) cmd=htop ;;
+    fastfetch) cmd=fastfetch ;;
+    nano) cmd=nano ;;
+    opencode) cmd=opencode ;;
+    zed) cmd=zeditor ;;
+    spicetify-cli) cmd=spicetify ;;
+    code) cmd=code ;;
+    vscodium-bin) cmd=codium ;;
+    neovim) cmd=nvim ;;
+    helix) cmd=hx ;;
+    vim) cmd=vim ;;
+    emacs) cmd=emacs ;;
+    sublime-text-4) cmd=subl ;;
+esac
+[[ -n $cmd ]] || return 0
+[[ -e $TEST_STUB_DIR/$cmd || -L $TEST_STUB_DIR/$cmd ]] && return 0
+cp "$TEST_TEMPLATES/$cmd" "$TEST_STUB_DIR/$cmd"
+chmod +x "$TEST_STUB_DIR/$cmd"
+}
+
+case "${1:-}" in
+-T)
+    shift
+    rc=0
+    for pkg in "$@"; do
+        if ! grep -qxF -- "$pkg" "$state/installed" 2>/dev/null; then
+            printf '%s\n' "$pkg"
+            rc=1
+        fi
+    done
+    exit "$rc"
+    ;;
+-Qq)
+    cat "$state/installed" 2>/dev/null || true
+    exit 0
+    ;;
+-Syu)
+    for arg in "$@"; do
+        case "$arg" in
+            -*) continue ;;
+        esac
+        grep -qxF -- "$arg" "$state/installed" 2>/dev/null || printf '%s\n' "$arg" >> "$state/installed"
+        install_for_package "$arg"
+    done
+    exit 0
+    ;;
+*)
+    exit 0
+    ;;
+esac
