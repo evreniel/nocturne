@@ -13,8 +13,8 @@ if [[ $prev == --prefix ]]; then prefix=$arg; fi
 prev=$arg
 done
 if [[ " $* " == *" install "* && -n $prefix ]]; then
-mkdir -p "$prefix/bin"
-cat >"$prefix/bin/caveman" <<'CAVEMAN'
+mkdir -p "$prefix/bin" "$prefix/lib/node_modules/@caveman-ai/cli/dist"
+cat >"$prefix/lib/node_modules/@caveman-ai/cli/dist/index.js" <<'CAVEMAN'
 #!/usr/bin/env bash
 set -u
 state=${TEST_PACMAN_STATE:?}
@@ -38,6 +38,7 @@ enable)
 esac
 exit 0
 CAVEMAN
-chmod +x "$prefix/bin/caveman"
+chmod +x "$prefix/lib/node_modules/@caveman-ai/cli/dist/index.js"
+ln -sfn ../lib/node_modules/@caveman-ai/cli/dist/index.js "$prefix/bin/caveman"
 fi
 exit 0

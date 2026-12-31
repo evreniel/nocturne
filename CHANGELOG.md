@@ -88,6 +88,12 @@ Changelog and versions follow Semantic Versioning.
   sleeker floating look. Generated Niri colors append `B3` alpha to the theme
   primary color.
 
+### Fixed
+
+- Harness setup accepts symlinked executables such as the `bin/caveman` link
+  created by npm, and the npm test stub now mirrors that layout on fresh
+  installs and reruns.
+
 ## 0.2.0 - 2026-12-28
 
 Second beta release. Adds Kitty, Fish, Starship, Fastfetch, btop/htop themes,

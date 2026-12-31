@@ -33,7 +33,10 @@ pub fn is_readable(path: &Path) -> bool {
 }
 
 pub fn is_executable_file(path: &Path) -> bool {
-    access_ok(path, X_OK) && is_file_nolink(path)
+    fs::metadata(path)
+        .map(|meta| meta.is_file())
+        .unwrap_or(false)
+        && access_ok(path, X_OK)
 }
 
 pub fn lexists(path: &Path) -> bool {
