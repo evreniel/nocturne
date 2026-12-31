@@ -3,7 +3,55 @@
 # Documentation: https://docs.noctalia.dev/noctalia/
 
 [bar.default]
-background_opacity = 0.5
+position = "top"
+thickness = 28
+background_opacity = 0.38
+border = "outline_variant"
+border_width = 1
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+concave_edge_corners = false
+margin_ends = 0
+margin_edge = 0
+padding = 16
+widget_spacing = 8
+font_family = "Inter"
+font_scale = 0.95
+start = ["launcher", "active_window", "workspaces"]
+center = []
+end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "clock"]
+
+[widget.active_window]
+display = "icon_and_text"
+icon_size = 16
+max_length = 200
+title_scroll = "on_hover"
+
+[widget.workspaces]
+style = "minimal"
+labels_only_when_occupied = true
+
+[widget.clock]
+format = "{:%a %d %b %H:%M}"
+tooltip_format = "{:%A, %B %d, %Y}"
+
+[widget.network]
+show_label = false
+
+[widget.bluetooth]
+show_label = false
+
+[widget.volume]
+peek = true
+
+[widget.battery]
+peek = true
+
+[widget.notifications]
+hide_when_no_unread = true
 
 [dock]
 enabled = true

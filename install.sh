@@ -21,7 +21,7 @@ for module in \
     profiles profiles-command summary doctor-packages doctor update usage cli-args cli-setup cli \
     theme-core theme-state theme-render-terminals theme-render-tui \
     theme-render-gtk theme-render-thunar theme-render theme-runtime \
-    theme-setup theme-preview theme-command wallpaper wallpaper-video \
+    theme-setup theme-preview theme-command wallpaper wallpaper-video noctalia-state \
     gtk-theme-backup gtk-theme sddm-system sddm harness harness-opencode \
     harness-caveman harness-rtk harness-skills \
     spicetify spicetify-extensions spicetify-theme spotify-noframe; do

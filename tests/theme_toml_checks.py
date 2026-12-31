@@ -24,8 +24,41 @@ def _validate_base_toml(dark: dict[str, str], errors: list[str]) -> None:
     }
     if noctalia.get("theme") != expected_theme:
         errors.append("Noctalia config theme table does not match the Nocturne default")
-    if noctalia.get("bar", {}).get("default", {}).get("background_opacity") != 0.5:
-        errors.append("Noctalia config bar opacity must be 0.5")
+    expected_bar = {
+        "position": "top", "thickness": 28, "background_opacity": 0.38,
+        "border": "outline_variant", "border_width": 1,
+        "radius": 0, "radius_top_left": 0, "radius_top_right": 0,
+        "radius_bottom_left": 0, "radius_bottom_right": 0,
+        "concave_edge_corners": False, "margin_ends": 0, "margin_edge": 0,
+        "padding": 16, "widget_spacing": 8,
+        "font_family": "Inter", "font_scale": 0.95,
+        "start": ["launcher", "active_window", "workspaces"],
+        "center": [],
+        "end": [
+            "tray", "notifications", "clipboard", "network", "bluetooth",
+            "volume", "battery", "control-center", "clock",
+        ],
+    }
+    if noctalia.get("bar", {}).get("default") != expected_bar:
+        errors.append("Noctalia config bar defaults do not match the Nocturne top bar")
+    expected_widgets = {
+        "active_window": {
+            "display": "icon_and_text", "icon_size": 16,
+            "max_length": 200, "title_scroll": "on_hover",
+        },
+        "workspaces": {"style": "minimal", "labels_only_when_occupied": True},
+        "clock": {
+            "format": "{:%a %d %b %H:%M}",
+            "tooltip_format": "{:%A, %B %d, %Y}",
+        },
+        "network": {"show_label": False},
+        "bluetooth": {"show_label": False},
+        "volume": {"peek": True},
+        "battery": {"peek": True},
+        "notifications": {"hide_when_no_unread": True},
+    }
+    if noctalia.get("widget") != expected_widgets:
+        errors.append("Noctalia widget config does not match the Nocturne defaults")
     expected_dock = {
         "enabled": True, "background_opacity": 0.5, "radius": 20,
         "reserve_space": False, "auto_hide": False, "smart_auto_hide": True,

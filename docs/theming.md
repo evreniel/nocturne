@@ -181,13 +181,15 @@ is `off`; the focus daemon `~/.local/bin/nocturne-wallpaper-focus` pauses
 mpvpaper through Noctalia IPC when any Niri window is focused and resumes it
 only when the active workspace is empty.
 
-Setup clears saved `path` values for `[wallpaper.default]`,
-`[wallpaper.last]`, `[wallpaper.monitors.<connector>]`, and
-`[[wallpaper.favorite]]` from `~/.local/state/noctalia/settings.toml`, then
-applies the static fallback to a running Noctalia shell with
-`noctalia msg wallpaper-set`. Other Noctalia settings in `settings.toml` are
-left untouched. A running Noctalia shell must be restarted after setup to load
-the new mpvpaper assignment.
+Setup clears from `~/.local/state/noctalia/settings.toml` every key that the
+shipped Noctalia config also declares, plus saved `path` values for
+`[wallpaper.default]`, `[wallpaper.last]`,
+`[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]`. Unrelated
+state such as lockscreen widget layout is preserved. Setup applies the static
+fallback to a running Noctalia shell with `noctalia msg wallpaper-set`, then
+reloads the shell with `noctalia msg config-reload` when the state file
+changed. A running Noctalia shell must be restarted after setup to load the
+new mpvpaper assignment.
 
 The installed wallpapers are plain file copies independent of the repository.
 To keep a different wallpaper across reinstallations, use separate filenames
@@ -334,6 +336,45 @@ transition_on_startup = true
 [wallpaper.default]
 path = "~/Pictures/Wallpapers/Ellen.png"
 
+[bar.default]
+position = "top"
+thickness = 28
+background_opacity = 0.38
+border = "outline_variant"
+border_width = 1
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+concave_edge_corners = false
+margin_ends = 0
+margin_edge = 0
+padding = 16
+widget_spacing = 8
+font_family = "Inter"
+font_scale = 0.95
+start = ["launcher", "active_window", "workspaces"]
+center = []
+end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "clock"]
+
+[widget.workspaces]
+style = "minimal"
+labels_only_when_occupied = true
+
+[widget.clock]
+format = "{:%a %d %b %H:%M}"
+tooltip_format = "{:%A, %B %d, %Y}"
+
+[widget.volume]
+peek = true
+
+[widget.battery]
+peek = true
+
+[widget.notifications]
+hide_when_no_unread = true
+
 [dock]
 enabled = true
 background_opacity = 0.5
@@ -356,13 +397,29 @@ pinned = ["brave-origin", "kitty", "thunar", "obsidian", "dev.zed.Zed", "com.obs
   `reserve_space = false`, and Smart auto-hide (`auto_hide = false`,
   `smart_auto_hide = true`). `pinned` uses desktop entry IDs in display order:
   Brave Origin, Kitty, Thunar, Obsidian, Zed, OBS Studio, Steam, and Spotify.
+- Top bar defaults: a full-width glass top bar at 28 px with
+  `background_opacity = 0.38`, square corners on all four sides, a 1 px
+  `outline_variant` border, `padding = 16`, `widget_spacing = 8`, and Inter at
+  `font_scale = 0.95`. The left lane holds the launcher, active window title,
+  and workspaces; the center lane is empty; the right lane holds the tray,
+  notifications, clipboard, network, Bluetooth, volume, battery, control
+  center, and clock. Wallpaper, media, brightness, and session are removed
+  from the bar. Active-window titles use 16 px icons with hover scrolling,
+  workspaces use the minimal style labeled only for occupied or active tags,
+  network and Bluetooth hide labels, volume and battery peek on hover,
+  notifications hide when there are no unread items, and the clock reads
+  `Wed 31 Dec 14:05` with a full date tooltip.
 
 The shipped `config.toml` is copied as a regular file to
 `~/.config/nocturne/noctalia/config.toml`, and the `noctalia` wrapper points
-Noctalia at that isolated tree. Use the theme command or Noctalia Settings for
-machine-local changes; Noctalia stores runtime overrides in
-`~/.local/state/noctalia/settings.toml`. Edit the repository source file when
-changing the shipped default, then rerun setup to refresh the installed copy.
+Noctalia at that isolated tree. Noctalia loads
+`~/.local/state/noctalia/settings.toml` after the shipped config, so GUI
+changes become overrides there. Setup clears every state key that the shipped
+config also declares, keeps unrelated state such as lockscreen widgets, and
+reloads a running shell with `config-reload` when the state file changes, so
+shipped bar, dock, and theme defaults apply without deleting `settings.toml`
+by hand. Edit the repository source file when changing a shipped default, then
+rerun setup to refresh the installed copy.
 
 For a wallpaper-derived palette, set `source = "wallpaper"` and pick a scheme
 with `wallpaper_scheme` (`m3-monochrome` collapses the palette to one hue).
