@@ -37,7 +37,7 @@ cmd_setup() {
         die "Harness setup failed. Dotfiles are installed, but OpenCode, Caveman, RTK, Ponytail, or mandatory skills could not be configured."
     fi
     if ! setup_spicetify; then
-        die "Spicetify setup failed. Dotfiles and harness are installed, but Spicy Lyrics and adblockify could not be configured."
+        die "Spicetify setup failed. Dotfiles and harness are installed, but extensions, the Nocturne theme, or Spotify titlebar removal could not be configured."
     fi
     if ! theme_prepare_for_setup; then
         die "Theme setup failed. Dotfiles are installed, but generated theme files could not be written."

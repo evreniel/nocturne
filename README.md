@@ -8,7 +8,7 @@ A clean, keyboard-driven Wayland desktop built on the Niri scrollable-tiling
 compositor and the Noctalia shell, styled in ink, ivory, cool grey, crimson,
 and subtle shark teal. Includes an optional monochrome profile, animated
 wallpaper with focus-aware pause, a mandatory OpenCode coding harness, and
-Spotify with Spicetify extensions.
+Spotify with Spicetify, the Nocturne theme, and a frameless window.
 
 [![ci](https://github.com/evreniel/nocturne/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evreniel/nocturne/actions/workflows/ci.yml)
 [![security](https://github.com/evreniel/nocturne/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/evreniel/nocturne/actions/workflows/security.yml)
@@ -39,9 +39,9 @@ and the [v0.2.0 beta release notes](docs/releases/v0.2.0.md).
   mpvpaper completely whenever any application window is focused.
 - A tuned OpenCode harness: Caveman, RTK, Ponytail, and 27 curated Lean Core
   skills, installed and configured without touching OpenCode session data.
-- Spotify with Spicetify and the Spicy Lyrics and adblockify extensions
-  installed and configured automatically, preserving existing Spicetify
-  settings.
+- Spotify with Spicetify, the Nocturne crimson theme, the Spicy Lyrics and
+  adblockify extensions, and a frameless window that removes Spotify's white
+  CEF title bar, installed and configured automatically.
 - A safe installer: fixed package set, conflict backups, rollback, dry-run,
   doctor, restore, update, and uninstall.
 
@@ -72,10 +72,10 @@ and the [v0.2.0 beta release notes](docs/releases/v0.2.0.md).
 | Theme | Nocturne Crimson and Nocturne Monochrome, dark/light/auto modes, and six generated theme outputs |
 | Wallpaper | Static `Ellen.png` fallback and 4K60 `Ellen.mp4` animated wallpaper with focus-aware pause |
 | Desktop apps | Kitty, Thunar, Brave Origin, Zed, Obsidian, LibreOffice, Fastfetch, btop, and htop |
-| Spotify | Spotify and Spicetify CLI with Spicy Lyrics and adblockify extensions |
+| Spotify | Spotify, Spicetify CLI, Nocturne crimson theme, Spicy Lyrics, adblockify, and frameless window |
 | Harness | OpenCode 2.6.x, Caveman 5.1 max savings profile, RTK hook-only + sqlite recall, Ponytail ultra, 27 skills |
 | Login | SDDM Nocturne theme, GTK 3/GTK 4 and Thunar CSS, Fish login shell |
-| Installer | 17 core + 103 official + 9 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
+| Installer | 17 core + 104 official + 9 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
 
 ## Quick Start
 
@@ -102,13 +102,14 @@ the remaining arguments. It refuses dirty worktrees and non-Nocturne
 directories instead of overwriting them. The command is pipe-based, so it works
 in Bash, Zsh, and Fish.
 
-The installer checks the fixed package set (129 mandatory packages plus the
+The installer checks the fixed package set (130 mandatory packages plus the
 conditional `noto-fonts` fallback), installs missing official packages in one
 pacman transaction and missing AUR packages with `paru` or `yay`, then copies
 the managed configs, sets up Fish, generates the theme, installs SDDM, writes
 the wallpaper assets and focus daemon, provisions the OpenCode harness, and
-installs the Spicy Lyrics and adblockify Spicetify extensions. Setup is
-non-interactive and requests privilege escalation only where needed.
+configures Spicetify with the Nocturne theme, the Spicy Lyrics and adblockify
+extensions, and the Spotify no-titlebar shim. Setup is non-interactive and
+requests privilege escalation only where needed.
 
 3. Reboot or log out, then start the Niri session from SDDM:
 
@@ -132,7 +133,8 @@ curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh |
 
 `--skip-packages` skips pacman and AUR, but still updates the OpenCode harness
 and mandatory skills from upstream latest, and refreshes the Spicetify
-extensions when `spicetify` is installed. Both need network access.
+extensions, Nocturne theme, and Spotify no-titlebar shim when `spicetify` is
+installed. Both need network access.
 Arguments are forwarded to `install.sh` after `bash -s --`. To use another
 checkout path, branch, or pinned tag, set `NOCTURNE_DIR`, `NOCTURNE_REF`, or
 `NOCTURNE_REPO_URL`. Review the script first or pin a commit URL if you prefer
@@ -209,11 +211,21 @@ and `spicetify-cli`. Setup downloads the Spicy Lyrics loader from
 [Spikerko/spicy-lyrics](https://github.com/Spikerko/spicy-lyrics) and
 adblockify from
 [rxri/spicetify-extensions](https://github.com/rxri/spicetify-extensions)
-into `~/.config/spicetify/Extensions/`, enables them through the Spicetify CLI
-so existing themes and settings are preserved, and applies Spicetify without
-restarting Spotify. Existing extension files are backed up once under
-`~/.local/state/nocturne/spicetify-backups/Extensions/`. If Spotify has never
-been launched, setup configures the extensions and warns; launch Spotify once,
+into `~/.config/spicetify/Extensions/`, installs the Nocturne crimson theme
+from `data/spicetify/nocturne/`, selects it through the Spicetify CLI, and
+applies Spicetify without restarting Spotify. Existing extension files and a
+pre-existing `Nocturne` theme are backed up once under
+`~/.local/state/nocturne/spicetify-backups/`.
+
+Spotify's white top title bar is a CEF Views window frame outside the xpui DOM,
+so no Spicetify CSS can remove it. Setup compiles the vendored MIT-licensed
+`LD_PRELOAD` shim from `data/integration/cef-noframe.c` to
+`~/.local/lib/nocturne/cef-noframe.so`, installs a `spotify` wrapper at
+`~/.local/bin/spotify` that preloads it, and adds the per-user launcher
+override `~/.local/share/applications/spotify.desktop` so dock, launcher, and
+URI opens go through the wrapper. A pre-existing launcher file is backed up
+once under `~/.local/state/nocturne/spotify-backups/`. If Spotify has never
+been launched, setup configures everything and warns; launch Spotify once,
 quit it, and rerun `./install.sh --skip-packages`. See
 [Spotify and Spicetify](docs/setup.md#spotify-and-spicetify).
 
@@ -243,7 +255,7 @@ See [Theming](docs/theming.md).
 | Noctalia | Bar, panels, dock, lock screen, notifications, OSD, wallpaper, and themes |
 | Theme engine | Generates Niri, Kitty, GTK/Thunar, btop, htop, and SDDM theme files from tokens |
 | Installer | Packages, conflict backups, isolated copies, validation, rollback, and recovery commands |
-| Spotify | Spicetify CLI with the Spicy Lyrics and adblockify extensions |
+| Spotify | Spicetify CLI with the Nocturne crimson theme, Spicy Lyrics, adblockify, and the no-titlebar shim |
 | Harness | OpenCode, Caveman proxy, RTK output filter, Ponytail, and curated skills |
 
 Desktop configs are copied as regular files under
@@ -333,6 +345,7 @@ bash tests/installer_test.sh
 ├── data/
 │   ├── integration/
 │   ├── sddm/nocturne/
+│   ├── spicetify/nocturne/
 │   ├── themes/
 │   └── wallpapers/
 ├── docs/
@@ -364,14 +377,19 @@ bash tests/installer_test.sh
 | Animated wallpaper keeps running with a focused app | Check `pgrep -af nocturne-wallpaper-focus`, Niri `spawn-sh-at-startup`, and `auto_pause = "off"` in Noctalia config |
 | Animated wallpaper does not start | Check `mpvpaper`, `~/.local/state/noctalia/mpvpaper/assignments.json`, and restart Noctalia or the session |
 | Login shell is still Bash | Check `getent passwd "$USER"` and run `chsh -s "$(command -v fish)" "$USER"` with sudo or doas, then log in again |
-| Spicetify extensions are not active | Launch Spotify once and quit it, then rerun `./install.sh --skip-packages` |
+| Spicetify extensions or theme are not active | Launch Spotify once and quit it, then rerun `./install.sh --skip-packages` |
+| Spotify still shows the white title bar | Confirm `~/.local/lib/nocturne/cef-noframe.so` and `~/.local/share/applications/spotify.desktop` exist, launch Spotify from the launcher or `~/.local/bin/spotify`, and run with `CEF_NOFRAME_DEBUG=1` to inspect the shim |
+| Spotify no-titlebar build fails | Confirm `gcc`, or `cc` or `clang`, is installed and rerun `./install.sh --skip-packages` |
 
 More fixes are in [Setup troubleshooting](docs/setup.md#troubleshooting).
 
 ## Credits
 
 Nocturne Crimson is inspired by Ellen Joe from Zenless Zone Zero, a favorite
-character of the repository owner, Evren (`evreniel`).
+character of the repository owner, Evren (`evreniel`). The Spotify no-titlebar
+shim is adapted from
+[AlpSha/spotify-no-titlebar](https://github.com/AlpSha/spotify-no-titlebar)
+under the MIT license.
 
 ## License
 

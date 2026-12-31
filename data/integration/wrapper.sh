@@ -71,6 +71,14 @@ case "$command_name" in
         export STARSHIP_CONFIG
         exec "$real_bin" "$@"
         ;;
+    spotify)
+        noframe_lib="$HOME/.local/lib/nocturne/cef-noframe.so"
+        if [ -r "$noframe_lib" ]; then
+            LD_PRELOAD="$noframe_lib${LD_PRELOAD:+:$LD_PRELOAD}"
+            export LD_PRELOAD
+        fi
+        exec "$real_bin" "$@"
+        ;;
     *)
         printf 'nocturne: unsupported wrapper %s\n' "$command_name" >&2
         exit 127

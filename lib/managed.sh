@@ -35,6 +35,7 @@ append_extra_managed_paths() {
     for pair in \
         ".local/bin/nocturne:$NOCTURNE_ROOT/cli/bin/nocturne" \
         ".local/bin/htop:$NOCTURNE_ROOT/data/integration/wrapper.sh" \
+        ".local/bin/spotify:$NOCTURNE_ROOT/data/integration/wrapper.sh" \
         ".local/share/fish/completions/nocturne.fish:$NOCTURNE_ROOT/cli/completions/nocturne.fish"; do
         rel=${pair%%:*}
         source=${pair#*:}

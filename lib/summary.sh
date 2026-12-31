@@ -37,6 +37,8 @@ print_setup_summary() {
     info "Harness: OpenCode, Caveman, RTK, Ponytail"
     info "Harness skills: ${#HARNESS_SKILLS_ALL[@]} required"
     info "Spicetify extensions: ${SPICETIFY_EXTENSIONS[*]}"
+    info "Spicetify theme: $SPICETIFY_THEME_NAME"
+    info "Spotify no-titlebar shim: $SPOTIFY_NOFRAME_LIB"
     info "CLI wrapper: $HOME/.local/bin/nocturne"
     if ((NOCTURNE_WARNINGS > 0)); then
         info "Warnings: $NOCTURNE_WARNINGS (see messages above)"

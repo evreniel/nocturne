@@ -77,6 +77,7 @@ uninstall_dotfiles() {
     if ((DRY_RUN)); then
         info "[dry-run] remove Nocturne managed files from $HOME"
         remove_managed_files 1
+        spotify_noframe_remove || true
         gtk_theme_remove
         sddm_remove
         default_shell_restore || true
@@ -94,6 +95,9 @@ uninstall_dotfiles() {
     fi
     managed_state_clear
     managed_root_clear
+    if ! spotify_noframe_remove; then
+        warn "Could not fully remove the Spotify launcher override or no-titlebar shim."
+    fi
     gtk_theme_remove
     if ! sddm_remove; then
         warn "Could not fully remove the Nocturne SDDM theme or restore its backup."

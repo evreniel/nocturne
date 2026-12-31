@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify
+GenericName=Music Player
+Icon=spotify-client
+TryExec=spotify
+Exec=/bin/sh -c "exec \\"\\$HOME/.local/bin/spotify\\" --uri=\\"\\$1\\"" sh %u
+Terminal=false
+MimeType=x-scheme-handler/spotify;
+Categories=Audio;Music;Player;AudioVideo;
+StartupWMClass=spotify
+X-Nocturne-Spotify-Noframe=true

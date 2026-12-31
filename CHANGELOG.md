@@ -15,6 +15,19 @@ Changelog and versions follow Semantic Versioning.
   applied with `spicetify -n backup apply` or `spicetify -n apply` without
   restarting Spotify. Setup warns and skips apply until Spotify has been
   launched once.
+- Mandatory Nocturne crimson Spicetify theme installed to
+  `~/.config/spicetify/Themes/Nocturne` from `data/spicetify/nocturne/`,
+  selected with `current_theme` and `color_scheme` set to `Nocturne`, and backed
+  up once under `~/.local/state/nocturne/spicetify-backups/Themes/Nocturne` when
+  a pre-existing theme directory is replaced.
+- Spotify white title bar removal: the MIT-licensed CEF `LD_PRELOAD` shim from
+  `AlpSha/spotify-no-titlebar` is vendored in `data/integration/cef-noframe.c`
+  and compiled to `~/.local/lib/nocturne/cef-noframe.so`, the
+  `~/.local/bin/spotify` wrapper preloads it, and
+  `~/.local/share/applications/spotify.desktop` routes launcher and URI opens
+  through the wrapper with any original backed up once under
+  `~/.local/state/nocturne/spotify-backups/`. `gcc` is now a mandatory official
+  package for the shim build.
 
 ### Changed
 
