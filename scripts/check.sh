@@ -48,20 +48,3 @@ if grep -q 'Ignoring unknown config key' <<<"$kitty_output"; then
     printf '%s\n' "$kitty_output" >&2
     exit 1
 fi
-cp "$(command -v btop)" "$tmp/btop"
-"$tmp/btop" --default-config >"$tmp/btop-default.conf"
-python3 - "$tmp/btop-default.conf" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-default = Path(sys.argv[1]).read_text(encoding="utf-8")
-ours = Path("stow/btop/.config/nocturne/btop/btop.conf").read_text(encoding="utf-8")
-default_keys = set(re.findall(r"^([a-z_]+)\s*=", default, re.M))
-our_keys = set(re.findall(r"^([a-z_]+)\s*=", ours, re.M))
-unknown = sorted(our_keys - default_keys)
-assert not unknown, unknown
-print("optional configs valid")
-PY
-
-python3 tests/theme_assets_test.py

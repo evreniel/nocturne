@@ -3,9 +3,5 @@
 *~
 *.swp
 
-# Python caches
-__pycache__/
-*.pyc
-
 # Rust build output
 /target/

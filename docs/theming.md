@@ -49,7 +49,7 @@ Modes:
 | Border (`outline_variant`) | `#3B4454` | `#C9BEB2` |
 
 Terminal colors use the same surfaces, accent, and full 16-color ANSI sets.
-`tests/theme_assets_test.py` checks the palette's UI text pairs and the ANSI
+`tests/theme_assets.rs` checks the palette's UI text pairs and the ANSI
 colors against the terminal background for a 4.5 contrast ratio. The
 monochrome profile uses neutral greys with the same checks.
 
@@ -466,7 +466,7 @@ and the [Template Reference](https://docs.noctalia.dev/noctalia/theming/template
 ## Validation
 
 ```bash
-python3 tests/theme_assets_test.py
+cargo test --locked --offline --test theme_assets
 niri validate -c stow/niri/.config/nocturne/niri/config.kdl
 noctalia config validate ./stow/noctalia/.config/nocturne/noctalia/config.toml
 ```
