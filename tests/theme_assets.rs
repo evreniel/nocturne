@@ -246,6 +246,7 @@ const TEXT_CHECKS: [(&str, &[&str]); 5] = [
             "spread 0",
             "offset x=0 y=10",
             r##"color "#000000B3""##,
+            r#"Super+Shift+L hotkey-overlay-title="Lock the Screen: Noctalia" { spawn-sh "noctalia msg session lock"; }"#,
         ],
     ),
     (
@@ -1845,8 +1846,163 @@ fn validate_toml_configs(ctx: &Ctx, _dark: &BTreeMap<String, String>, errors: &m
     ) {
         errors.push("Noctalia config screen corners must be enabled".into());
     }
-    if !toml_is_str_array(&noctalia, "lockscreen.transition", &["pixel"]) {
-        errors.push("Noctalia config lockscreen transition must be pixel".into());
+    let expected_lockscreen = [
+        ("enabled", TomlVal::Bool(true)),
+        ("lock_before_suspend", TomlVal::Bool(true)),
+        ("grace_period_seconds", TomlVal::Int(0)),
+        ("fingerprint", TomlVal::Bool(true)),
+        ("allow_empty_password", TomlVal::Bool(false)),
+        ("blurred_desktop", TomlVal::Bool(true)),
+        ("transition", toml_str_array(&["pixel"])),
+        ("transition_duration", TomlVal::Float(1000.0)),
+        ("edge_smoothness", TomlVal::Float(0.3)),
+        ("blur_intensity", TomlVal::Float(0.5)),
+        ("tint_intensity", TomlVal::Float(0.3)),
+        ("tint_color", toml_str("surface")),
+    ];
+    if !toml_table_matches(&noctalia, "lockscreen", &expected_lockscreen) {
+        errors.push("Noctalia config lockscreen defaults must keep pixel transition and secure unlock settings".into());
+    }
+    let login_box = format!("lockscreen-login-box{}eDP-1", '@');
+    let login_key = |suffix: &str| format!("lockscreen_widgets.widget.{login_box}.{suffix}");
+    let expected_lockscreen_widgets: Vec<(String, TomlVal)> = vec![
+        ("lockscreen_widgets.enabled".into(), TomlVal::Bool(true)),
+        ("lockscreen_widgets.schema_version".into(), TomlVal::Int(2)),
+        (
+            "lockscreen_widgets.widget_order".into(),
+            toml_str_array(&[&login_box, "clock_main", "welcome_main"]),
+        ),
+        (login_key("type"), toml_str("login_box")),
+        (login_key("output"), toml_str("eDP-1")),
+        (login_key("cx"), TomlVal::Float(960.0)),
+        (login_key("cy"), TomlVal::Float(898.0)),
+        (login_key("box_width"), TomlVal::Float(810.0)),
+        (login_key("box_height"), TomlVal::Float(196.0)),
+        (login_key("rotation"), TomlVal::Float(0.0)),
+        (login_key("enabled"), TomlVal::Bool(true)),
+        (login_key("settings.layout"), toml_str("regular")),
+        (
+            login_key("settings.show_session_buttons"),
+            TomlVal::Bool(true),
+        ),
+        (login_key("settings.show_media"), TomlVal::Bool(true)),
+        (
+            login_key("settings.show_media_controls"),
+            TomlVal::Bool(true),
+        ),
+        (login_key("settings.show_weather"), TomlVal::Bool(true)),
+        (login_key("settings.show_login_button"), TomlVal::Bool(true)),
+        (login_key("settings.show_caps_lock"), TomlVal::Bool(true)),
+        (
+            login_key("settings.show_keyboard_layout"),
+            TomlVal::Bool(true),
+        ),
+        (
+            login_key("settings.show_password_reveal"),
+            TomlVal::Bool(true),
+        ),
+        (login_key("settings.show_unlock_hint"), TomlVal::Bool(true)),
+        (
+            login_key("settings.background_color"),
+            toml_str("surface_container"),
+        ),
+        (
+            login_key("settings.background_opacity"),
+            TomlVal::Float(0.75),
+        ),
+        (
+            login_key("settings.background_radius"),
+            TomlVal::Float(16.0),
+        ),
+        (login_key("settings.input_opacity"), TomlVal::Float(0.9)),
+        (login_key("settings.input_radius"), TomlVal::Float(8.0)),
+        (
+            login_key("settings.center_password_text"),
+            TomlVal::Bool(false),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.type".into(),
+            toml_str("clock"),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.cx".into(),
+            TomlVal::Float(960.0),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.cy".into(),
+            TomlVal::Float(230.0),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.enabled".into(),
+            TomlVal::Bool(true),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.settings.clock_style".into(),
+            toml_str("digital"),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.settings.format".into(),
+            toml_str("{:%H:%M}"),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.settings.color".into(),
+            toml_str("on_surface"),
+        ),
+        (
+            "lockscreen_widgets.widget.clock_main.settings.center_text".into(),
+            TomlVal::Bool(true),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.type".into(),
+            toml_str("welcome"),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.cx".into(),
+            TomlVal::Float(960.0),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.cy".into(),
+            TomlVal::Float(380.0),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.enabled".into(),
+            TomlVal::Bool(true),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.show_avatar".into(),
+            TomlVal::Bool(true),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.avatar_size".into(),
+            TomlVal::Int(96),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.avatar_shape".into(),
+            toml_str("circular"),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.show_avatar_border".into(),
+            TomlVal::Bool(false),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.show_name".into(),
+            TomlVal::Bool(true),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.background".into(),
+            TomlVal::Bool(false),
+        ),
+        (
+            "lockscreen_widgets.widget.welcome_main.settings.color".into(),
+            toml_str("on_surface"),
+        ),
+    ];
+    for (key, expected) in &expected_lockscreen_widgets {
+        if noctalia.get(key) != Some(expected) {
+            errors.push(format!(
+                "Noctalia config lockscreen widget entry must match {expected:?}: {key}"
+            ));
+        }
     }
     if !toml_is_str_array(&noctalia, "wallpaper.transition", &["pixel"])
         || !matches!(
@@ -1934,6 +2090,22 @@ fn validate_text_configs(ctx: &Ctx, errors: &mut Vec<String>) {
                     "{relative}: unexpected retired reference {needle:?}"
                 ));
             }
+        }
+    }
+    let niri_relative = "stow/niri/.config/nocturne/niri/config.kdl";
+    if let Ok(niri) = fs::read_to_string(ctx.root.join(niri_relative)) {
+        if niri.contains("swaylock") || niri.contains("Super+Alt+L") {
+            errors.push(format!(
+                "{niri_relative}: retired swaylock lock bind must not be present"
+            ));
+        }
+        if niri
+            .lines()
+            .any(|line| line.trim_start().starts_with("Mod+Shift+L "))
+        {
+            errors.push(format!(
+                "{niri_relative}: Mod+Shift+L conflicts with Super+Shift+L lock bind"
+            ));
         }
     }
     validate_btop_text(ctx, errors);

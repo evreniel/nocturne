@@ -78,7 +78,7 @@ sudo pacman -S --needed git
 Core packages handled by the installer:
 
 - `niri`: scrollable-tiling Wayland compositor
-- `noctalia`: shell, bar, launcher, notifications, OSD, and lock helpers
+- `noctalia`: shell, bar, launcher, notifications, lock screen, and OSD
 - `uwsm`: session launcher; reads `NIRI_CONFIG` and
   `NOCTALIA_CONFIG_HOME` from `~/.config/uwsm/env-niri.d/nocturne`
 - `sddm`: display manager; Nocturne installs and enables its login theme
@@ -88,7 +88,6 @@ Core packages handled by the installer:
   integration
 - `fastfetch`: required startup summary with the Ellen Joe portrait and
   Nocturne Crimson info card, launched automatically by the Fish greeting
-- `swaylock`: screen lock on `Super+Alt+L`
 - `xwayland-satellite`: X11 application support
 - `xdg-desktop-portal`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`:
   screencasting and file picker portals
@@ -292,8 +291,8 @@ Setup runs non-interactively:
    Setup removes from `~/.local/state/noctalia/settings.toml` every key that
    the shipped Noctalia config also declares, plus saved `path` values for
    `[wallpaper.default]`, `[wallpaper.last]`,
-   `[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]`; unrelated
-   state such as lockscreen widgets is preserved. A running Noctalia shell
+   `[wallpaper.monitors.<connector>]`, and `[[wallpaper.favorite]]`; state
+   outside those declarations is preserved. A running Noctalia shell
    receives `noctalia msg wallpaper-set ~/Pictures/Wallpapers/Ellen.png` as
    the static fallback and `noctalia msg config-reload` after the state
    cleanup so shipped bar, dock, and theme defaults take effect. Setup writes
@@ -567,7 +566,7 @@ Installed file hashes are recorded in
 `~/.local/state/nocturne/managed-files.tsv`.
 `~/.local/state/noctalia/settings.toml` is app-managed state; setup removes
 its keys that conflict with the shipped config plus stale wallpaper path keys,
-leaving unrelated state such as lockscreen widgets intact.
+leaving state outside those declarations intact.
 `~/.local/state/noctalia/mpvpaper/assignments.json` is written by setup with
 the default wildcard assignment to `~/Pictures/Wallpapers/Ellen.mp4` so the
 Noctalia video wallpaper plugin starts it on every output.
@@ -621,7 +620,9 @@ Each installed component points its application at the isolated tree through
   its config and generated theme directory, htop receives the generated
   `HTOPRC`, and Spotify prepends the compiled no-titlebar shim to `LD_PRELOAD`.
 - **Noctalia** reads its config and palettes from
-  `~/.config/nocturne/noctalia/`.
+  `~/.config/nocturne/noctalia/`. Its built-in lock screen runs on
+  `Super+Shift+L` through `noctalia msg session lock`, with the pixel
+  transition, blurred desktop, themed widgets, and lock-before-suspend enabled.
 - **Kitty** includes the generated colors from
   `~/.local/state/nocturne/theme/kitty-colors.conf`; `Mod+T` launches Kitty
   with `KITTY_CONFIG_DIRECTORY` set to `~/.config/nocturne/kitty`.

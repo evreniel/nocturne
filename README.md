@@ -75,7 +75,7 @@ and the [v0.2.0 beta release notes](docs/releases/v0.2.0.md).
 | Spotify | Spotify, Spicetify CLI, Nocturne crimson theme, Spicy Lyrics, adblockify, and frameless window |
 | Harness | OpenCode 2.6.x, Caveman 5.1 max savings profile, RTK hook-only + sqlite recall, Ponytail ultra, 27 skills |
 | Login | SDDM Nocturne theme, GTK 3/GTK 4 and Thunar CSS, Fish login shell |
-| Installer | 17 core + 128 official + 13 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
+| Installer | 16 core + 128 official + 13 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
 
 ## Quick Start
 
@@ -109,7 +109,7 @@ available, builds the std-only Rust CLI offline into
 it. `--dry-run` before Rust exists prints the bootstrap plan and exits without
 changing anything.
 
-The installer checks the fixed package set (158 mandatory packages plus the
+The installer checks the fixed package set (157 mandatory packages plus the
 conditional `noto-fonts` fallback), installs missing official packages in one
 pacman transaction and missing AUR packages with `paru` or `yay`, then copies
 the managed configs, sets up Fish, generates the theme, installs SDDM, writes
@@ -180,7 +180,7 @@ and non-Arch notes.
 | `Mod+H/J/K/L` | Focus left/down/up/right |
 | `Mod+1` to `Mod+9` | Switch workspace |
 | `Mod+Shift+F` | Fullscreen window |
-| `Super+Alt+L` | Lock screen |
+| `Super+Shift+L` | Lock screen (Noctalia) |
 
 ## Harness
 

@@ -23,6 +23,11 @@ Changelog and versions follow Semantic Versioning.
   `~/.local/bin/nocturne-wallpaper-focus` with atomic install, staging cleanup,
   and uninstall removal. The daemon preserves pause, resume, retry, reconnect,
   lock file, and signal cleanup behavior without Python runtime dependencies.
+- Noctalia built-in lock screen replaces swaylock: `Super+Shift+L` invokes
+  `noctalia msg session lock`, locks before suspend, keeps the `pixel`
+  transition, and enables the blurred desktop with surface tint and themed
+  login, clock, and welcome widgets plus session, media, weather, Caps Lock,
+  keyboard layout, password reveal, and unlock hint controls.
 - Mandatory coding and analysis packages added to the fixed set: official
   `actionlint`, `base-devel`, `composer`, `cppcheck`, `direnv`,
   `git-filter-repo`, `github-cli`, `gitleaks`, `jdk-openjdk`, `lazygit`,
@@ -30,7 +35,7 @@ Changelog and versions follow Semantic Versioning.
   `platformio-core-udev`, `python`, `python-pipx`, `rustup`, `shellcheck`,
   `syft`, `trivy`, and `zip`; AUR `android-studio`, `appimagetool-bin`,
   `hadolint-bin`, and `linuxdeploy-appimage`. Official mandatory packages are
-  now 128, AUR packages 13, and the fixed set 158 packages; `rustup`
+  now 128, AUR packages 13, and the fixed set 157 packages; `rustup`
   bootstraps the stable toolchain when `rustc` has none.
 - Mandatory Spotify and Spicetify setup: `spotify` and `spicetify-cli` in the
   AUR package set, the Spicy Lyrics (Spikerko) and adblockify (ririxi)
@@ -82,9 +87,9 @@ Changelog and versions follow Semantic Versioning.
   notifications hide when no unread items remain.
 - Setup now reconciles `~/.local/state/noctalia/settings.toml` against the
   shipped Noctalia config: keys declared in `config.toml` and saved wallpaper
-  path keys are removed, unrelated state such as lockscreen widgets is kept,
-  and a running shell receives `config-reload` when the file changes. Shipped
-  bar, dock, and theme defaults apply without manual state deletion.
+  path keys are removed, state outside those declarations is kept, and a
+  running shell receives `config-reload` when the file changes. Shipped bar,
+  dock, theme, and lock screen defaults apply without manual state deletion.
 - Noctalia dock pinned apps now include OBS Studio and Steam after Zed and
   before Spotify.
 - Niri window focus ring is thinner and translucent crimson (`width 2`,
@@ -92,6 +97,13 @@ Changelog and versions follow Semantic Versioning.
   (`softness 45`, `spread 0`, `offset x=0 y=10`, color `#000000B3`) for a
   sleeker floating look. Generated Niri colors append `B3` alpha to the theme
   primary color.
+
+### Removed
+
+- `swaylock` is removed from the core package set, Niri keybinds, runtime
+  command checks, and doctor; the password-protected Noctalia lock screen owns
+  `Super+Shift+L`, and the conflicting `Mod+Shift+L` monitor bind is removed
+  while `Mod+Shift+Right` remains.
 
 ### Fixed
 

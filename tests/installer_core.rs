@@ -394,6 +394,21 @@ active_monitor_only = true
 auto_pause = "always"
 unrelated = true
 
+[lockscreen]
+transition = ["fade"]
+blurred_desktop = false
+fingerprint = false
+
+[lockscreen_widgets]
+enabled = false
+schema_version = 2
+widget_order = [ "lockscreen-login-box@eDP-1" ]
+
+[lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
+background_opacity = 0.88
+background_radius = 12.0
+layout = "compact"
+
 [theme]
 mode = "light"
 community_palette = "Oxocarbon"
@@ -415,6 +430,14 @@ show_on_start = true
         "style = \"regular\"",
         "mode = \"light\"",
         "auto_pause = \"always\"",
+        "transition = [\"fade\"]",
+        "blurred_desktop = false",
+        "fingerprint = false",
+        "enabled = false",
+        "widget_order = [ \"lockscreen-login-box@eDP-1\" ]",
+        "background_opacity = 0.88",
+        "background_radius = 12.0",
+        "layout = \"compact\"",
     ] {
         assert!(
             !settings.contains(absent),
@@ -925,15 +948,7 @@ fn custom_xdg_config_home_rejected() {
 fn non_arch_fallback_with_commands() {
     let s = Sandbox::new();
     fs::remove_file(s.stub("pacman")).unwrap();
-    for pkg in [
-        "niri",
-        "noctalia",
-        "kitty",
-        "fish",
-        "fastfetch",
-        "starship",
-        "swaylock",
-    ] {
+    for pkg in ["niri", "noctalia", "kitty", "fish", "fastfetch", "starship"] {
         s.preinstall(pkg);
     }
     let out = s.run(&[]);
