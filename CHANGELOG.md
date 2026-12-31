@@ -5,6 +5,17 @@ Changelog and versions follow Semantic Versioning.
 
 ## Unreleased
 
+### Added
+
+- Mandatory Spotify and Spicetify setup: `spotify` and `spicetify-cli` in the
+  AUR package set, the Spicy Lyrics (Spikerko) and adblockify (ririxi)
+  extensions installed to `~/.config/spicetify/Extensions`, enabled through
+  `spicetify config extensions` with existing settings preserved, backed up
+  once under `~/.local/state/nocturne/spicetify-backups/Extensions/`, and
+  applied with `spicetify -n backup apply` or `spicetify -n apply` without
+  restarting Spotify. Setup warns and skips apply until Spotify has been
+  launched once.
+
 ### Changed
 
 - Noctalia dock pinned apps now include OBS Studio and Steam after Zed and

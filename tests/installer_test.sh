@@ -21,7 +21,7 @@ BLOCKED_COMMANDS=(
     paru yay kitty ghostty foot wezterm zed zeditor code code-oss codium
     vscodium nvim neovim vim helix hx emacs sublime_text subl zsh fish
     nano starship btop htop fastfetch fzf zoxide lua luac feroxbuster ffuf mpvpaper vkd3d suricata
-    opencode npm npx curl
+    opencode npm npx curl spicetify spotify
 )
 
 for file in /usr/bin/*; do
@@ -102,6 +102,7 @@ command_for_package() {
         nano) printf 'nano\n' ;;
         opencode) printf 'opencode\n' ;;
         zed) printf 'zeditor\n' ;;
+        spicetify-cli) printf 'spicetify\n' ;;
         code) printf 'code\n' ;;
         vscodium-bin) printf 'codium\n' ;;
         neovim) printf 'nvim\n' ;;
@@ -237,13 +238,17 @@ if [[ ${TEST_CURL_FAIL:-0} == 1 ]]; then
     exit 1
 fi
 out=""
+url=""
 prev=""
 for arg in "$@"; do
     if [[ $prev == -o || $prev == --output ]]; then out=$arg; fi
+    if [[ $arg == https://* ]]; then url=$arg; fi
     prev=$arg
 done
 [[ -n $out ]] || exit 0
-cat >"$out" <<'SCRIPT'
+case "$url" in
+    *rtk-ai/rtk*)
+        cat >"$out" <<'SCRIPT'
 #!/bin/sh
 set -eu
 mkdir -p "$HOME/.local/bin"
@@ -269,6 +274,19 @@ exit 0
 RTK
 chmod +x "$HOME/.local/bin/rtk"
 SCRIPT
+        ;;
+    *)
+        if [[ ${TEST_SPICETIFY_DOWNLOAD_FAIL:-0} == 1 ]]; then
+            printf 'curl: simulated extension download failure\n' >&2
+            exit 1
+        fi
+        case "$url" in
+            *rxri/spicetify-extensions*adblock.js) printf '// adblockify stub\n' >"$out" ;;
+            *Spikerko/spicy-lyrics*) printf '// spicy lyrics stub\n' >"$out" ;;
+            *) printf '// upstream stub\n' >"$out" ;;
+        esac
+        ;;
+esac
 EOF
     chmod +x "$T_STUB/curl"
 
@@ -386,6 +404,7 @@ install_for_package() {
         nano) cmd=nano ;;
         opencode) cmd=opencode ;;
         zed) cmd=zeditor ;;
+        spicetify-cli) cmd=spicetify ;;
         code) cmd=code ;;
         vscodium-bin) cmd=codium ;;
         neovim) cmd=nvim ;;
@@ -505,6 +524,57 @@ exit 0
 EOF
     chmod +x "$T_TEMPLATES/noctalia"
 
+    cat >"$T_TEMPLATES/spicetify" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+state=${TEST_PACMAN_STATE:?}
+printf 'spicetify %s\n' "$*" >>"$state/spicetify.log"
+if [[ ${TEST_SPICETIFY_FAIL:-0} == 1 && " $* " == *" apply "* ]]; then
+    printf 'spicetify: simulated apply failure\n' >&2
+    exit 1
+fi
+while (($#)) && [[ $1 == -* ]]; do
+    shift
+done
+config_dir=${SPICETIFY_CONFIG:-$HOME/.config/spicetify}
+config_file="$config_dir/config-xpui.ini"
+if [[ ! -f $config_file ]]; then
+    mkdir -p "$config_dir"
+    printf '[Setting]\n\n[AdditionalOptions]\n' >"$config_file"
+fi
+ext_state="$state/spicetify-extensions"
+touch "$ext_state"
+case "${1:-}" in
+    config)
+        shift
+        if (($# == 0)); then
+            exit 0
+        fi
+        if [[ ${1:-} == extensions && $# -eq 1 ]]; then
+            LC_ALL=C sort -u "$ext_state"
+            exit 0
+        fi
+        while (($#)); do
+            key=${1:-}
+            value=${2:-}
+            shift 2 2>/dev/null || shift
+            if [[ $key == extensions && -n $value ]]; then
+                grep -qxF -- "$value" "$ext_state" || printf '%s\n' "$value" >>"$ext_state"
+            fi
+        done
+        exit 0
+        ;;
+    backup)
+        mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup"
+        printf 'backup\n' >"${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup/xpui.spa"
+        exit 0
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+EOF
+    chmod +x "$T_TEMPLATES/spicetify"
 
     local name
     for name in uwsm sddm thunar swaylock xwayland-satellite pipewire pipewire-pulse \
@@ -538,6 +608,8 @@ run_installer() {
         "TEST_CURL_FAIL=${TEST_CURL_FAIL:-0}"
         "TEST_SKILLS_FAIL=${TEST_SKILLS_FAIL:-0}"
         "TEST_OPENCODE_PLUGIN_FAIL=${TEST_OPENCODE_PLUGIN_FAIL:-0}"
+        "TEST_SPICETIFY_FAIL=${TEST_SPICETIFY_FAIL:-0}"
+        "TEST_SPICETIFY_DOWNLOAD_FAIL=${TEST_SPICETIFY_DOWNLOAD_FAIL:-0}"
         "SHELL=${TEST_SHELL:-}"
         "NOCTURNE_BACKUP_RETENTION=${NOCTURNE_BACKUP_RETENTION:-}"
         "NOCTURNE_SDDM_THEME_DIR=$T_HOME/.test-sddm/themes/nocturne"
@@ -1341,7 +1413,7 @@ test_fixed_package_list() {
         printf 'counts %s %s %s\n' \
             "${#CORE_PACKAGES[@]}" "${#OFFICIAL_PACKAGES[@]}" "${#AUR_PACKAGES[@]}"
     )
-    assert_contains "$out" "counts 17 103 7"
+    assert_contains "$out" "counts 17 103 9"
     [[ $out != *invalid:* ]] || fail "invalid package name in fixed list: $out"
     [[ $out != *duplicate:* ]] || fail "duplicate package in fixed list: $out"
 
@@ -1363,7 +1435,7 @@ test_fixed_core_components_and_theme() {
     assert_eq "$LAST_RC" 0 "core setup exit code"
     assert_contains "$LAST_OUT" "Official packages: 103 required"
     assert_contains "$LAST_OUT" "Dotfile components: niri noctalia kitty fish starship fastfetch btop opencode"
-    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
 
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
     assert_copy_of "$T_HOME/.config/nocturne/noctalia/config.toml" "$REPO_ROOT/stow/noctalia/.config/nocturne/noctalia/config.toml"
@@ -1610,10 +1682,10 @@ test_aur_default_paru_bootstrap_dry_run() {
     preinstall_official
     run_installer --dry-run
     assert_eq "$LAST_RC" 0 "AUR dry-run exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
     assert_contains "$LAST_OUT" "https://aur.archlinux.org/paru.git"
     assert_contains "$LAST_OUT" "makepkg -si --noconfirm"
-    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "paru -S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
     [[ $LAST_OUT != *"approved"* ]] || fail "bootstrap should not ask for confirmation"
     assert_absent "$T_HOME/.local/bin/nocturne"
 }
@@ -1631,16 +1703,20 @@ for arg in "$@"; do
         *) grep -qxF -- "$arg" "$TEST_PACMAN_STATE/installed" || printf '%s\n' "$arg" >> "$TEST_PACMAN_STATE/installed" ;;
     esac
 done
+if grep -qxF spicetify-cli "$TEST_PACMAN_STATE/installed"; then
+    cp "$TEST_TEMPLATES/spicetify" "$TEST_STUB_DIR/spicetify"
+    chmod +x "$TEST_STUB_DIR/spicetify"
+fi
 exit 0
 EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install exit code"
-    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
-    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "Missing AUR packages: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with yay: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
     assert_contains "$LAST_OUT" "AUR packages ready."
     assert_file "$T_PACMAN/yay.log"
-    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$(cat "$T_PACMAN/yay.log")" "-S --needed --noconfirm brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
     assert_copy_of "$T_HOME/.config/nocturne/niri/config.kdl" "$REPO_ROOT/stow/niri/.config/nocturne/niri/config.kdl"
 }
 
@@ -1657,6 +1733,10 @@ for arg in "$@"; do
         *) grep -qxF -- "$arg" "$TEST_PACMAN_STATE/installed" || printf '%s\n' "$arg" >> "$TEST_PACMAN_STATE/installed" ;;
     esac
 done
+if grep -qxF spicetify-cli "$TEST_PACMAN_STATE/installed"; then
+    cp "$TEST_TEMPLATES/spicetify" "$TEST_STUB_DIR/spicetify"
+    chmod +x "$TEST_STUB_DIR/spicetify"
+fi
 exit 0
 EOF
     chmod +x "$T_STUB/paru"
@@ -1667,7 +1747,7 @@ EOF
     chmod +x "$T_STUB/yay"
     run_installer
     assert_eq "$LAST_RC" 0 "AUR install with both helpers exit code"
-    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin suricata"
+    assert_contains "$LAST_OUT" "Installing AUR packages with paru: brave-origin-bin dxvk-bin feroxbuster ffuf mpvpaper proton-ge-custom-bin spicetify-cli spotify suricata"
     assert_file "$T_PACMAN/paru.log"
     assert_absent "$T_PACMAN/yay.log"
 }
@@ -1718,7 +1798,7 @@ EOF
     assert_eq "$LAST_RC" 0 "doctor exit code"
     assert_contains "$LAST_OUT" "AUR helper: yay"
     assert_contains "$LAST_OUT" "AUR helper: paru not installed"
-    assert_contains "$LAST_OUT" "Required packages satisfied: 110 of 110"
+    assert_contains "$LAST_OUT" "Required packages satisfied: 112 of 112"
     assert_contains "$LAST_OUT" "All required packages are installed."
 }
 
@@ -2857,6 +2937,133 @@ test_harness_failure_modes() {
     assert_contains "$LAST_OUT" "OpenCode harness ready."
 }
 
+test_spicetify_setup_and_idempotence() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/spicetify" "$T_HOME/.config/spotify"
+    printf 'app.last-launched-version=1.2.3\n' >"$T_HOME/.config/spotify/prefs"
+    printf '[Setting]\ncurrent_theme = caelestia\n' >"$T_HOME/.config/spicetify/config-xpui.ini"
+    cp "$T_HOME/.config/spicetify/config-xpui.ini" "$T_HOME/config-before.ini"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify setup exit code"
+    assert_contains "$LAST_OUT" "Spicetify extensions ready: adblock.js spicy-lyrics.mjs"
+    assert_contains "$LAST_OUT" "Spicetify extensions: adblock.js spicy-lyrics.mjs"
+    local extensions="$T_HOME/.config/spicetify/Extensions"
+    assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "adblockify file"
+    assert_eq "$(cat "$extensions/spicy-lyrics.mjs")" "// spicy lyrics stub" "spicy lyrics file"
+    assert_eq "$(stat -c %a "$extensions/adblock.js")" 644 "adblockify mode"
+    assert_eq "$(stat -c %a "$extensions/spicy-lyrics.mjs")" 644 "spicy lyrics mode"
+    [[ -z $(find "$extensions" -maxdepth 1 -name '.nocturne.*' -print -quit) ]] ||
+        fail "staging directory left behind"
+    cmp -s "$T_HOME/config-before.ini" "$T_HOME/.config/spicetify/config-xpui.ini" ||
+        fail "spicetify config should be preserved"
+    assert_file "$T_HOME/.local/state/spicetify/Backup/xpui.spa"
+    local log harness
+    log=$(cat "$T_PACMAN/spicetify.log")
+    harness=$(cat "$T_PACMAN/harness.log")
+    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    assert_contains "$log" "spicetify -n backup apply"
+    assert_contains "$harness" "https://raw.githubusercontent.com/rxri/spicetify-extensions/main/adblock/adblock.js"
+    assert_contains "$harness" "https://raw.githubusercontent.com/Spikerko/spicy-lyrics/main/builds/spicy-lyrics.mjs"
+
+    : >"$T_PACMAN/spicetify.log"
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify rerun exit code"
+    log=$(cat "$T_PACMAN/spicetify.log")
+    assert_contains "$log" "spicetify -n apply"
+    [[ $log != *"backup apply"* ]] || fail "rerun should reuse the existing Spicetify backup"
+    assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "adblockify updated on rerun"
+    assert_eq "$(sort "$T_PACMAN/spicetify-extensions" | tr '\n' ' ')" "adblock.js spicy-lyrics.mjs " \
+        "extension config entries"
+}
+
+test_spicetify_preserves_existing_extensions() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/spicetify/Extensions" "$T_HOME/.config/spotify"
+    printf 'app.last-launched-version=1.2.3\n' >"$T_HOME/.config/spotify/prefs"
+    printf 'user adblock\n' >"$T_HOME/.config/spicetify/Extensions/adblock.js"
+    printf 'linked lyrics\n' >"$T_HOME/custom-lyrics.mjs"
+    ln -s "$T_HOME/custom-lyrics.mjs" "$T_HOME/.config/spicetify/Extensions/spicy-lyrics.mjs"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify preserve exit code"
+    local extensions="$T_HOME/.config/spicetify/Extensions"
+    local backup="$T_HOME/.local/state/nocturne/spicetify-backups/Extensions"
+    assert_eq "$(cat "$backup/adblock.js")" "user adblock" "existing adblock backed up"
+    [[ -L $backup/spicy-lyrics.mjs ]] || fail "existing lyrics symlink should be backed up as a symlink"
+    [[ ! -L $extensions/spicy-lyrics.mjs ]] || fail "extension symlink should be replaced"
+    assert_eq "$(cat "$T_HOME/custom-lyrics.mjs")" "linked lyrics" "symlink target untouched"
+    assert_eq "$(cat "$extensions/spicy-lyrics.mjs")" "// spicy lyrics stub" "lyrics replaced"
+
+    printf 'user modified\n' >"$extensions/adblock.js"
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify second rerun exit code"
+    assert_eq "$(cat "$backup/adblock.js")" "user adblock" "original extension backup preserved"
+    assert_eq "$(cat "$extensions/adblock.js")" "// adblockify stub" "extension refreshed from upstream"
+}
+
+test_spicetify_skips_apply_without_spotify_prefs() {
+    export TEST_FONTS=1
+    preinstall_all
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "uninitialized Spotify exit code"
+    assert_contains "$LAST_OUT" "Spotify has not been launched yet"
+    assert_file "$T_HOME/.config/spicetify/Extensions/adblock.js"
+    assert_file "$T_HOME/.config/spicetify/Extensions/spicy-lyrics.mjs"
+    local log
+    log=$(cat "$T_PACMAN/spicetify.log")
+    assert_contains "$log" "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    [[ $log != *" apply"* ]] || fail "apply should not run before Spotify creates its prefs file"
+}
+
+test_spicetify_failure_modes() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.config/spicetify/Extensions" "$T_HOME/.config/spotify"
+    printf 'app.last-launched-version=1.2.3\n' >"$T_HOME/.config/spotify/prefs"
+    printf 'keep adblock\n' >"$T_HOME/.config/spicetify/Extensions/adblock.js"
+
+    TEST_SPICETIFY_DOWNLOAD_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "spicetify setup should fail when a download fails"
+    assert_contains "$LAST_OUT" "Could not download Spicetify extension adblock.js"
+    assert_eq "$(cat "$T_HOME/.config/spicetify/Extensions/adblock.js")" "keep adblock" \
+        "download failure preserves the existing extension"
+    assert_absent "$T_HOME/.config/spicetify/Extensions/spicy-lyrics.mjs"
+    [[ -z $(find "$T_HOME/.config/spicetify/Extensions" -maxdepth 1 -name '.nocturne.*' -print -quit) ]] ||
+        fail "failed download should clean the staging directory"
+
+    TEST_SPICETIFY_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "spicetify setup should fail when backup apply fails"
+    assert_contains "$LAST_OUT" "Spicetify backup and apply failed."
+    assert_file "$T_HOME/.config/spicetify/Extensions/spicy-lyrics.mjs"
+
+    mkdir -p "$T_HOME/.local/state/spicetify/Backup"
+    printf 'backup\n' >"$T_HOME/.local/state/spicetify/Backup/xpui.spa"
+    TEST_SPICETIFY_FAIL=1 run_installer --skip-packages
+    [[ $LAST_RC -ne 0 ]] || fail "spicetify setup should fail when apply fails"
+    assert_contains "$LAST_OUT" "Spicetify apply failed."
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "spicetify retry exit code"
+    assert_contains "$LAST_OUT" "Spicetify extensions ready: adblock.js spicy-lyrics.mjs"
+}
+
+test_spicetify_dry_run_and_missing() {
+    export TEST_FONTS=1
+    run_installer --dry-run
+    assert_eq "$LAST_RC" 0 "spicetify dry-run exit code"
+    assert_contains "$LAST_OUT" "[dry-run] download and install Spicetify extension adblock.js to $T_HOME/.config/spicetify/Extensions/adblock.js"
+    assert_contains "$LAST_OUT" "[dry-run] spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs"
+    assert_contains "$LAST_OUT" "[dry-run] spicetify -n backup apply"
+    assert_absent "$T_HOME/.config"
+
+    run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "missing spicetify should not fail skip-packages setup"
+    assert_contains "$LAST_OUT" "spicetify is not installed; skipping Spicetify extension setup."
+}
+
 test_curl_bootstrap() {
     local src="$T_HOME/bootstrap-src" bare="$T_HOME/remote.git"
     mkdir -p "$src/lib" "$src/stow"
@@ -3015,6 +3222,11 @@ run_test "AUR hardening" test_aur_hardening
 run_test "wrapper recursion and relative PATH" test_wrapper_recursion_and_relative_path
 run_test "harness setup and mandatory skills" test_harness_setup_and_mandatory_skills
 run_test "harness failure modes and retry" test_harness_failure_modes
+run_test "Spicetify extension setup and idempotence" test_spicetify_setup_and_idempotence
+run_test "Spicetify preserves existing extension files" test_spicetify_preserves_existing_extensions
+run_test "Spicetify skips apply without Spotify prefs" test_spicetify_skips_apply_without_spotify_prefs
+run_test "Spicetify failure modes and retry" test_spicetify_failure_modes
+run_test "Spicetify dry-run and missing command" test_spicetify_dry_run_and_missing
 run_test "wallpaper focus daemon pauses and resumes" test_wallpaper_focus_daemon
 run_test "curl bootstrap clone, update, and piped install" test_curl_bootstrap
 run_test "update rejects dirty worktree" test_update_rejects_dirty_tree

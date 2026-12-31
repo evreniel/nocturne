@@ -23,7 +23,7 @@ for module in \
     theme-render-gtk theme-render-thunar theme-render theme-runtime \
     theme-setup theme-preview theme-command wallpaper wallpaper-video \
     gtk-theme-backup gtk-theme sddm-system sddm harness harness-opencode \
-    harness-caveman harness-rtk harness-skills; do
+    harness-caveman harness-rtk harness-skills spicetify; do
     # shellcheck source=/dev/null
     source "$NOCTURNE_ROOT/lib/$module.sh"
 done
