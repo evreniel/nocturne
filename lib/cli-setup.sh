@@ -50,6 +50,9 @@ cmd_setup() {
         die "Animated wallpaper installation failed. Dotfiles and theme are installed, but $WALLPAPER_VIDEO_PATH could not be written."
     fi
     wallpaper_sync_noctalia_after_setup
+    if ! noctalia_clear_state_overrides; then
+        warn "Saved Noctalia overrides could not be cleared; shipped config still applies to fresh sessions."
+    fi
     if ! wallpaper_mpvpaper_assign; then
         die "Animated wallpaper assignment failed. Wallpapers are installed, but $WALLPAPER_MPVPAPER_STATE/assignments.json could not be written."
     fi

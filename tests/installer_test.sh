@@ -856,7 +856,8 @@ EOF
     local settings
     settings=$(cat "$T_HOME/.local/state/noctalia/settings.toml")
     [[ $settings != *"/tmp/old.png"* ]] || fail "saved wallpaper overrides should be cleared"
-    assert_contains "$settings" 'mode = "dark"'
+    [[ $settings != *'mode = "dark"'* ]] || fail "shipped theme overrides should be cleared"
+    assert_contains "$settings" 'config_version = 20'
     assert_contains "$settings" 'enabled = true'
     assert_contains "$settings" 'path = "/tmp/keep.png"'
 
@@ -873,6 +874,60 @@ EOF
     settings=$(cat "$T_HOME/.local/state/noctalia/settings.toml")
     [[ $settings != *"/tmp/offline.png"* ]] || fail "offline setup should clear saved wallpaper overrides"
     assert_contains "$settings" "show_on_start = true"
+}
+
+test_noctalia_state_overrides_cleared_on_setup() {
+    export TEST_FONTS=1
+    preinstall_all
+    mkdir -p "$T_HOME/.local/state/noctalia"
+    cat >"$T_HOME/.local/state/noctalia/settings.toml" <<'EOF'
+config_version = 20
+
+[bar.default]
+background_opacity = 0.5
+thickness = 40
+
+[widget.clock]
+format = "{:%H:%M}"
+tooltip_format = "old"
+
+[widget.workspaces]
+style = "regular"
+
+[dock]
+background_opacity = 0.5
+active_monitor_only = true
+
+[plugin_settings."noctalia/mpvpaper"]
+auto_pause = "always"
+unrelated = true
+
+[theme]
+mode = "light"
+community_palette = "Oxocarbon"
+
+[shell]
+show_on_start = true
+EOF
+    chmod 600 "$T_HOME/.local/state/noctalia/settings.toml"
+    TEST_NOCTALIA_RUNNING=1 run_installer --skip-packages
+    assert_eq "$LAST_RC" 0 "setup exit code"
+    local file="$T_HOME/.local/state/noctalia/settings.toml" settings
+    settings=$(cat "$file")
+    [[ $settings != *"background_opacity = 0.5"* ]] || fail "shipped bar and dock overrides should be cleared"
+    [[ $settings != *"thickness = 40"* ]] || fail "shipped bar overrides should be cleared"
+    [[ $settings != *'format = "{:%H:%M}"'* ]] || fail "shipped clock format should be cleared"
+    [[ $settings != *'tooltip_format = "old"'* ]] || fail "shipped clock tooltip should be cleared"
+    [[ $settings != *'style = "regular"'* ]] || fail "shipped workspace style should be cleared"
+    [[ $settings != *'mode = "light"'* ]] || fail "shipped theme mode should be cleared"
+    [[ $settings != *'auto_pause = "always"'* ]] || fail "shipped plugin override should be cleared"
+    assert_contains "$settings" "config_version = 20"
+    assert_contains "$settings" "active_monitor_only = true"
+    assert_contains "$settings" "unrelated = true"
+    assert_contains "$settings" 'community_palette = "Oxocarbon"'
+    assert_contains "$settings" "show_on_start = true"
+    assert_eq "$(stat -c %a "$file")" 600 "settings mode preserved"
+    assert_contains "$(cat "$T_PACMAN/noctalia.log")" "config-reload"
 }
 
 test_all_installed_skips_pacman() {
@@ -3383,6 +3438,7 @@ test_update_rejects_dirty_tree() {
 
 run_test "fresh minimal Arch installs packages and dotfiles" test_fresh_minimal_arch
 run_test "default wallpaper install, overwrite, and Noctalia sync" test_default_wallpaper_install_and_sync
+run_test "Noctalia state overrides cleared on setup" test_noctalia_state_overrides_cleared_on_setup
 run_test "all packages installed skips pacman install" test_all_installed_skips_pacman
 run_test "backup, idempotent rerun, uninstall, restore" test_backup_idempotent_uninstall_restore
 run_test "stale symlink and folded directory symlink" test_stale_and_folded_symlinks
