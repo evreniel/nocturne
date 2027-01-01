@@ -13,7 +13,7 @@ Spotify with Spicetify, the Nocturne theme, and a frameless window.
 [![ci](https://github.com/evreniel/nocturne/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evreniel/nocturne/actions/workflows/ci.yml)
 [![security](https://github.com/evreniel/nocturne/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/evreniel/nocturne/actions/workflows/security.yml)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
-![Version](https://img.shields.io/badge/version-1.0.0--beta.3-EA5367)
+![Version](https://img.shields.io/badge/version-1.0.0-EA5367)
 ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)
 ![Wayland](https://img.shields.io/badge/Wayland-FFBC00?logo=wayland&logoColor=black)
 ![Niri](https://img.shields.io/badge/niri-26.04-lightgrey)
@@ -26,8 +26,8 @@ Spotify with Spicetify, the Nocturne theme, and a frameless window.
 
 </div>
 
-Current release: `Nocturne v1.0.0-beta.3` (2027-01-01). See [CHANGELOG.md](CHANGELOG.md)
-and the [v1.0.0-beta.3 release notes](docs/releases/v1.0.0-beta.3.md).
+Current release: `Nocturne v1.0.0` (2027-01-02). See [CHANGELOG.md](CHANGELOG.md)
+and the [v1.0.0 release notes](docs/releases/v1.0.0.md).
 
 ## Why Nocturne
 
@@ -341,8 +341,9 @@ by the user. Conflicting files are backed up under
 - [Theming](docs/theming.md) - palettes, generated files, auto mode, and desktop theming
 - [History](docs/history.md) - repository background
 - [Changelog](CHANGELOG.md) - release history
-- [v1.0.0-beta.3 release notes](docs/releases/v1.0.0-beta.3.md) - current beta scope, changes, and known issues
-- [v1.0.0-beta.2 release notes](docs/releases/v1.0.0-beta.2.md) - previous beta archive
+- [v1.0.0 release notes](docs/releases/v1.0.0.md) - stable release scope, changes, and known issues
+- [v1.0.0-beta.3 release notes](docs/releases/v1.0.0-beta.3.md) - previous beta archive
+- [v1.0.0-beta.2 release notes](docs/releases/v1.0.0-beta.2.md) - earlier beta archive
 - [v1.0.0-beta.1 release notes](docs/releases/v1.0.0-beta.1.md) - initial beta archive
 - [Security](.github/SECURITY.md) - private vulnerability reporting and CI scanning
 
