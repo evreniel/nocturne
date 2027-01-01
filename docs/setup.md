@@ -5,22 +5,37 @@ or an existing desktop.
 
 ## What the installer does
 
-`./install.sh` is a thin Bash bootstrap. It verifies a working Rust toolchain
-using existing `rustc` and `cargo`, or installs the stable toolchain through
-`rustup`, builds the std-only Rust package offline with the committed
-`Cargo.lock` into `$XDG_CACHE_HOME/nocturne/build`, and executes the
-`nocturne` binary with the original arguments. Before Rust exists, `--dry-run`
-prints the bootstrap plan and exits without writing. The Rust CLI runs five
-layers:
+`./install.sh` is a thin Bash bootstrap. It verifies `rustc`, `cargo`, and a C
+linker (`cc`, `gcc`, or `clang`). On Arch it installs missing `rustup` and
+`gcc` in one `pacman -Syu --needed --noconfirm` transaction and runs
+`rustup default stable --profile minimal` when the toolchain is still missing;
+other systems use an existing `rustup` or the official installer through
+`curl`. It then builds the std-only Rust package offline with the committed
+`Cargo.lock` into `$XDG_CACHE_HOME/nocturne/build`, and executes the `nocturne`
+binary with the original arguments. Before Rust or a linker exists, `--dry-run`
+prints the bootstrap plan and exits without writing. The Rust CLI runs six
+stages:
 
-1. **Packages**: checks the fixed core and mandatory package set. Missing
-   official packages are installed from the Arch repositories with one
+1. **Multilib gate**: on Arch, setup enables `[multilib]` in
+   `/etc/pacman.conf` before any package or config change, including with
+   `--skip-packages`. The original file is backed up to
+   `~/.local/state/nocturne/system-backups/pacman.conf` and replaced
+   atomically as root-owned mode 644 through `sudo` or `doas`. An already
+   active repository makes no write and no privilege call, dry-run only prints
+   the plan, non-Arch systems skip the gate, and a failure stops setup before
+   dotfiles.
+2. **Packages and GPU drivers**: checks the fixed core and mandatory package
+   set plus automatic GPU and firmware packages chosen from PCI display
+   devices and kernel. Missing official packages and kernel drivers are
+   installed from the Arch repositories with one
    `sudo pacman -Syu --needed --noconfirm` transaction. Missing AUR packages
    are installed with an existing helper (`paru`, or `yay` when `paru` is
-   absent); if neither exists, `paru` is bootstrapped automatically. If every
-   requirement is already present, pacman is not touched; sudo is still used
-   for the SDDM theme and login shell setup.
-2. **Dotfiles**: removes historical Nocturne layout symlinks and legacy v0.1.0
+   absent); if neither exists, `paru` is bootstrapped automatically. Legacy
+   NVIDIA AUR stacks from `data/nvidia-gpus.tsv` are then installed when the
+   detected GPU needs one; a failure warns and continues with pending status.
+   If every requirement is already present, pacman is not touched; sudo is
+   still used for the SDDM theme and login shell setup.
+3. **Dotfiles**: removes historical Nocturne layout symlinks and legacy v0.1.0
    shell blocks, scans the isolated config targets and integration paths for
    conflicts, backs up anything in the way, copies the `niri`, `noctalia`,
    `kitty`, `fish`, `starship`, `fastfetch`, `btop`, and `opencode` config
@@ -30,26 +45,27 @@ layers:
    Kitty, Starship, Fastfetch, btop, htop, and Caveman, the Niri systemd
    drop-in, the UWSM Niri environment file, the `nocturne` CLI wrapper, the
    Fish completion, and the Fish conf.d loader.
-3. **Harness**: provisions the mandatory OpenCode coding stack in native
+4. **Harness**: provisions the mandatory OpenCode coding stack in native
    config paths. It backs up and merges `~/.config/opencode/opencode.json`,
    installs Caveman and its companion runtime under `~/.caveman`, installs RTK
    into `~/.local/bin`, adds the Ponytail plugin, and replaces global OpenCode
    skills with the 27 mandatory Lean Core skills. The detail is under
    [Harness](#harness).
-4. **Spotify and Spicetify**: installs the Spicy Lyrics and adblockify
+5. **Spotify and Spicetify**: installs the Spicy Lyrics and adblockify
    extensions from upstream, installs the Nocturne crimson Spicetify theme,
    selects the theme and extensions in `config-xpui.ini` through the Spicetify
    CLI without overwriting unrelated settings, backs up existing extension and
    theme files once, compiles the Spotify no-titlebar shim, installs the
-   `~/.local/bin/spotify` wrapper and per-user launcher override, and applies
-   Spicetify without restarting Spotify. The detail is under
-   [Spotify and Spicetify](#spotify-and-spicetify).
-5. **Theme, wallpaper, login manager, and login shell**: writes six generated
-   theme files under `~/.local/state/nocturne/theme/` for the saved profile and
-   mode, or `nocturne-crimson` dark on a fresh install, applies the palette to
-   a running Noctalia shell, and installs the GTK 3, GTK 4, and Thunar CSS into
-   `~/.config/gtk-3.0` and `~/.config/gtk-4.0` after backing up conflicting
-   files. Setup copies `data/wallpapers/Ellen.png` and
+   `~/.local/bin/spotify` wrapper and per-user launcher override, makes
+   `/opt/spotify` writable when needed, seeds or updates the Spotify prefs
+   version key, and applies Spicetify without restarting Spotify. The detail is
+   under [Spotify and Spicetify](#spotify-and-spicetify).
+6. **Theme, wallpaper, login manager, login shell, and network**: writes six
+   generated theme files under `~/.local/state/nocturne/theme/` for the saved
+   profile and mode, or `nocturne-crimson` dark on a fresh install, applies the
+   palette to a running Noctalia shell, and installs the GTK 3, GTK 4, and
+   Thunar CSS into `~/.config/gtk-3.0` and `~/.config/gtk-4.0` after backing up
+   conflicting files. Setup copies `data/wallpapers/Ellen.png` and
    `data/wallpapers/Ellen.mp4` to `~/Pictures/Wallpapers/`, overwriting any
    existing files, clears saved Noctalia wallpaper overrides, applies the
    static fallback to a running Noctalia shell, writes the default mpvpaper
@@ -60,6 +76,9 @@ layers:
    `/usr/share/sddm/themes/nocturne`, selects it in
    `/etc/sddm.conf.d/99-nocturne.conf`, enables `sddm.service`, and sets the
    login shell to Fish with `chsh`, recording the previous shell for uninstall.
+   Setup ends by enabling `NetworkManager.service` without `--now` only when
+   none of `systemd-networkd`, `iwd`, `dhcpcd`, `wpa_supplicant`, or `connman`
+   is enabled; otherwise it warns and prints the manual switch commands.
 
 Run it as your normal user. The script refuses to run as root and uses sudo or
 doas for package installation and for the SDDM theme and service installation.
@@ -67,13 +86,17 @@ Setup has no wizard and no package, group, or component selection flags.
 
 ## Dependencies
 
-From a minimal Arch install, `curl` is needed for the one-line bootstrap. If
-`git` is missing, the bootstrap installs it with pacman before cloning the
-repository:
+On a fresh minimal Arch install, install `curl` and `sudo` first as root so
+the one-line bootstrap can run with normal privilege escalation:
 
 ```bash
-sudo pacman -S --needed git
+pacman -Syu --needed curl sudo
 ```
+
+If `git` is missing, the bootstrap installs it on Arch with
+`pacman -Syu --needed --noconfirm git` before cloning the repository. If
+`rustc`, `cargo`, or a C linker are missing, `install.sh` installs `rustup` and
+`gcc` in one full-upgrade transaction before building the CLI.
 
 Core packages handled by the installer:
 
@@ -93,9 +116,11 @@ Core packages handled by the installer:
   screencasting and file picker portals
 - `pipewire`, `pipewire-pulse`, `wireplumber`: audio and volume control
 - `playerctl`: media keys
+- `networkmanager`: network service, enabled at the end of setup when no other
+  network manager is enabled
 - `noto-fonts`: installed only when `fc-list` reports no fonts
 
-Mandatory official packages (128):
+Mandatory official packages (129):
 
 ```text
 actionlint age aircrack-ng base-devel bat bind binwalk btop buildah checksec
@@ -104,8 +129,8 @@ edk2-ovmf ettercap exploitdb eza fail2ban fd ffmpeg firefox firejail fzf
 gamemode gcc gdb ghidra git git-filter-repo github-cli gitleaks gnupg
 gobuster hashcat hcxdumptool hcxtools htop hydra iproute2 jdk-openjdk john
 jq kdenlive kismet lazygit libreoffice-fresh libvirt ltrace lynis mangohud
-masscan metasploit mingw-w64-gcc mitmproxy mpv mtr nano nikto nmap
-noto-fonts-emoji npm obs-studio obsidian openbsd-netcat opencode openssh
+masscan metasploit mingw-w64-gcc mitmproxy mpv mtr nano networkmanager nikto
+nmap noto-fonts-emoji npm obs-studio obsidian openbsd-netcat opencode openssh
 openssl pacman-contrib pass patchelf php php-gd php-sqlite platformio-core
 platformio-core-udev podman podman-compose python python-pipx qemu-full
 radare2 reaver reflector ripgrep rizin rkhunter rsync rustup shellcheck
@@ -122,6 +147,31 @@ android-studio appimagetool-bin brave-origin-bin dxvk-bin feroxbuster ffuf
 hadolint-bin linuxdeploy-appimage mpvpaper proton-ge-custom-bin
 spicetify-cli spotify suricata
 ```
+
+The fixed mandatory set is 158 packages: 16 core, 129 official, and 13 AUR.
+`doctor` reports satisfaction for the 142 official and AUR packages.
+
+GPU and firmware packages are selected automatically from PCI display devices
+and the running kernel, in addition to the fixed set:
+
+- Intel: `mesa`, `vulkan-intel`, `lib32-mesa`, `lib32-vulkan-intel`,
+  `linux-firmware-intel`
+- AMD: `mesa`, `vulkan-radeon`, `lib32-mesa`, `lib32-vulkan-radeon`,
+  `linux-firmware-amdgpu`, `linux-firmware-radeon`
+- NVIDIA modern (Turing and newer): `nvidia-utils`, `lib32-nvidia-utils`,
+  `linux-firmware-nvidia`, plus `nvidia-open` for `linux`, `nvidia-open-lts`
+  for `linux-lts`, or `nvidia-open-dkms` with matching kernel headers and
+  `dkms` for other supported kernels
+- NVIDIA legacy from `data/nvidia-gpus.tsv`: `nvidia-580xx-dkms` and utils
+  for Maxwell, Pascal, and Volta; 470xx for Kepler; 390xx for Fermi; 340xx for
+  Tesla and older, with `lib32-nvidia-<branch>-utils`, `dkms`, and matching
+  kernel headers when needed
+
+Existing NVIDIA kernel module packages, including legacy modules, are
+preserved and their userspace packages are completed instead of swapped.
+Legacy NVIDIA packages are installed from the AUR after the fixed AUR set; a
+failed legacy install warns and continues, and `doctor` reports it as missing.
+Virtual or unknown GPUs warn and select no driver packages.
 
 `spicetify-cli` and `spotify` provide the Spotify client and the Spicetify CLI
 used to install the Nocturne theme, Spicy Lyrics, and adblockify. The official
@@ -186,14 +236,18 @@ Optional overrides:
 - `NOCTURNE_DIR`: checkout directory
 - `NOCTURNE_REPO_URL`: clone URL
 - `NOCTURNE_REF`: branch or tag to clone, default `main`
+- `NOCTURNE_BOOTSTRAP_URL`: script URL fetched by the piped `install.sh`
 
-The local `install.sh` checks `rustc --version` and `cargo --version`, builds
-the release binary with
+The local `install.sh` checks `rustc --version`, `cargo --version`, and a C
+linker (`cc`, `gcc`, or `clang`). On Arch it installs missing `rustup` and
+`gcc` in one `pacman -Syu --needed --noconfirm` transaction, runs
+`rustup default stable --profile minimal` when no usable toolchain exists,
+builds the release binary with
 `cargo build --release --locked --offline --target-dir "$XDG_CACHE_HOME/nocturne/build"`,
 and then executes `$XDG_CACHE_HOME/nocturne/build/release/nocturne` with the
 forwarded arguments. The build is cached between runs; `Cargo.lock` pins the
-single crate with no external dependencies.
-- `NOCTURNE_BOOTSTRAP_URL`: script URL fetched by the piped `install.sh`
+single crate with no external dependencies. With `--dry-run`, a missing
+toolchain or linker prints the bootstrap plan and exits without writing.
 
 Manual clone remains supported:
 
@@ -203,15 +257,26 @@ cd ~/nocturne
 ./install.sh
 ```
 
+Before any package or user configuration change, setup runs the multilib
+gate. On Arch it enables `[multilib]` in `/etc/pacman.conf` even with
+`--skip-packages`, backing up the original to
+`~/.local/state/nocturne/system-backups/pacman.conf` and replacing the file
+atomically as root-owned mode 644 through `sudo` or `doas`. An active
+repository is left untouched with no privilege call, dry-run only prints, and
+non-Arch systems skip the gate. A write failure stops setup before dotfiles.
+
 Setup runs non-interactively:
 
-1. Missing core, official, and AUR packages are listed and installed. On
-   Arch the package step is a full system upgrade, as required before
-   installing packages. Configs are not touched if pacman fails.
+1. Missing core, official, GPU, firmware, and kernel driver packages are
+   listed and installed in one transaction. On Arch the package step is a full
+   system upgrade, as required before installing packages. Configs are not
+   touched if pacman fails.
 2. Missing AUR packages are installed with the detected AUR helper
    (`paru`, or `yay` when `paru` is absent). If neither is installed, `paru`
    is bootstrapped from the AUR automatically without a prompt. AUR builds run
-   as your user with `makepkg`, never as root.
+   as your user with `makepkg`, never as root. Missing legacy NVIDIA AUR
+   packages are then installed with the same helper; a failure warns, records
+   pending status, and continues.
 3. Historical Nocturne symlinks and legacy v0.1.0 shell blocks are removed
    before conflict scanning. Existing files or symlinks at the isolated
    targets (`~/.config/nocturne/<component>/...`), integration paths
@@ -271,11 +336,23 @@ Setup runs non-interactively:
    existing extension files are backed up once under
    `~/.local/state/nocturne/spicetify-backups/Extensions/`, and
    `spicetify -n config extensions ...` adds both filenames to
-   `config-xpui.ini` without overwriting existing settings. Setup runs
-   `spicetify -n backup apply` on a fresh Spicetify state or
-   `spicetify -n apply` when a backup exists, so Spotify is not restarted. If
-   the Spotify prefs file is missing, setup configures the extensions, warns,
-   and skips apply until Spotify has been launched once.
+   `config-xpui.ini` without overwriting existing settings. Setup reads the
+   full Spotify version from `/opt/spotify/spotify --version` or the package
+   version, makes `/opt/spotify` writable with `sudo chown -R <uid>:<gid>`
+   only when needed, and seeds
+   `${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs` with
+   `app.last-launched-version=<version>` mode 600 or updates only that key
+   when the installed version changes. A prefs file without the version key
+   is left untouched and marks apply pending; a seeded prefs file is removed
+   again if apply fails while it is still unchanged. Setup compares
+   `Backup.version` and `Backup.with` with the installed Spotify and Spicetify
+   versions, runs `spicetify -n apply` when they match, `spicetify -n backup
+   apply` on a fresh stock install, or `spicetify -n restore backup` followed
+   by `spicetify -n backup apply` for a stale applied backup. Every Spicetify
+   call uses `-n` so Spotify is not restarted. Ownership failures, a prefs
+   file without the version key, mixed Spotify Apps, a missing backup with
+   applied Apps, or a failed restore warn and mark apply pending without
+   stopping the remaining setup steps.
 7. Six theme files are generated under `~/.local/state/nocturne/theme/` and
    written atomically with mode 644. They cover Niri colors, Kitty colors, the
    GTK/Thunar CSS pair, the btop theme (`nocturne.theme`), and the htop config
@@ -474,7 +551,8 @@ does not change its backup.
 
 Spicetify is configured with `spicetify -n config extensions adblock.js
 extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne
-inject_css 1 inject_theme_js 0 replace_colors 1`. The Nocturne theme is CSS and
+inject_css 1 inject_theme_js 0 replace_colors 1 prefs_path <prefs>
+spotify_path <spotify>`. The Nocturne theme is CSS and
 color only, so theme JavaScript injection is disabled. The Spicetify CLI updates
 `config-xpui.ini` in place and preserves unrelated settings such as custom
 keys. Setup verifies that both extension filenames appear in
@@ -504,16 +582,36 @@ override offsets. A missing compiler or build failure stops setup with an
 error. Launching Spotify with `CEF_NOFRAME_DEBUG=1 ~/.local/bin/spotify` prints
 whether the shim patched the delegate.
 
-When Spotify has been initialized and a Spicetify backup exists, setup runs
-`spicetify -n apply`; without an existing backup it runs
-`spicetify -n backup apply`. The `-n` flag keeps setup from restarting a
-running Spotify. If the Spotify prefs file configured by Spicetify, or
-`${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs`, does not exist, setup still
-installs the extensions, theme, shim, and launcher override and configures
-Spicetify but warns and skips apply. Launch Spotify once, quit it, and rerun
-`./install.sh --skip-packages`. Download, config, compile, or apply failures
-stop setup with an error and can be retried by rerunning setup. Spicetify
-requires network access for extension downloads.
+Spotify does not need to be launched once before setup. Setup locates Spotify
+at `/opt/spotify` (overridable for tests with `NOCTURNE_SPOTIFY_DIR`) and reads
+the full version from `/opt/spotify/spotify --version`, falling back to the
+installed package version. It runs `sudo chown -R <uid>:<gid> /opt/spotify`
+only when the Spotify directory or its Apps directory is not writable; an
+ownership failure warns and leaves apply pending while setup continues. A
+missing Spotify installation or an unreadable version also warns and marks
+Spicetify pending.
+
+Setup seeds `${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs` with
+`app.last-launched-version=<version>` mode 600 when the file is missing. When
+prefs exists, setup updates only that key if the installed Spotify version
+changed and preserves the rest of the file and its mode. A prefs file without
+the key is left untouched and marks apply pending. The Spicetify config also
+receives `prefs_path` and `spotify_path` pointing at these locations, and
+every Spicetify call uses `-n` so a running Spotify is never restarted.
+
+A Spicetify backup is current only when `Backup.version` matches the Spotify
+version and `Backup.with` matches the Spicetify version. Setup runs
+`spicetify -n apply` when the backup is current, `spicetify -n backup apply`
+on a fresh stock install, and `spicetify -n restore backup` followed by
+`spicetify -n backup apply` when a stale backup exists on an applied install.
+A seeded prefs file is removed if apply fails while the file is still the
+unchanged seed. Mixed Spotify Apps, an empty Apps directory, or applied Apps
+without a backup warn and mark apply pending. Ownership failures, a prefs file
+without the version key, restore failures, and apply failures are reported as
+pending in the summary and `doctor` and can be retried by rerunning
+`./install.sh --skip-packages`. Download, config, or compile failures stop
+setup with an error. Spicetify requires network access for extension
+downloads.
 
 ## Install profiles
 
@@ -675,7 +773,7 @@ choice in place and removes the state file.
 ./install.sh                  # install fixed packages, copy configs, reset theme and wallpaper
 ./install.sh doctor           # read-only package, config, service, theme, login shell, and backup report
 ./install.sh --dry-run        # show planned actions without changing anything
-./install.sh --skip-packages  # skip pacman; install configs, OpenCode harness and skills, Spicetify extensions, theme, and no-titlebar shim when installed, wallpaper, login shell, and SDDM when available
+./install.sh --skip-packages  # run multilib gate; skip pacman; install configs, OpenCode harness and skills, Spicetify when installed, theme, wallpaper, login shell, SDDM when available, and enable NetworkManager
 ./install.sh restore          # restore the latest backup snapshot
 ./install.sh restore <name>   # restore a named or path snapshot
 ./install.sh uninstall        # remove managed files, Spotify shim, and launcher override; restore GTK/SDDM and launcher backups and login shell
@@ -757,11 +855,12 @@ directories that do not contain a `manifest.tsv`. `./install.sh prune [keep]`
 rotates manually and accepts the same retention rules; zero or negative values
 are rejected.
 
-Setup stops before changing anything when:
+Setup stops before changing user configuration when:
 
 - it is run as root,
 - `XDG_CONFIG_HOME` is set to something other than `~/.config`,
 - `~/.config` is a symlink or not a directory,
+- the multilib gate cannot read or replace `/etc/pacman.conf`,
 - a target parent directory is not writable, for example because of root-owned
   files,
 - a needed package is missing and neither sudo nor doas is available.
@@ -814,13 +913,19 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 
 `./install.sh doctor` is read-only and reports:
 
-- core package status, package satisfaction counts, missing packages, and
-  font availability
+- multilib state, the `networkmanager` package, and NetworkManager service
+  status with manual switch commands when another network manager is enabled
+- core package status, satisfaction for the 142 official and AUR packages,
+  missing packages, GPU packages, and font availability
 - installed AUR helpers
+- detected PCI display devices, selected GPU packages, legacy NVIDIA package
+  readiness, and hardware warnings
 - managed file status, conflicts, backup count, latest snapshot, and
   retention
 - PipeWire socket and user service process state
 - saved theme state, resolved variant, generated files, and Noctalia runtime
+- Spicetify extensions, theme, prefs and version state, ownership, backup
+  metadata, apply status, and pending reasons
 - current login shell, Fish path, whether Fish is the login shell, and saved
   login-shell restore state
 
@@ -830,26 +935,30 @@ at `~/.local/bin/nocturne` or `~/.local/bin/<cmd>` is never deleted.
 ./install.sh --skip-packages
 ```
 
-This skips pacman and AUR entirely and does not require `stow` or any package
-manager. Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
+This skips pacman and AUR packages and does not require `stow`, but the
+multilib gate still runs first and can ask for `sudo` or `doas` to update
+`/etc/pacman.conf` with a backup. Legacy NVIDIA AUR installation is skipped.
+Missing runtime commands such as `niri`, `noctalia`, `kitty`, `fish`,
 `fastfetch`, or `starship` produce warnings, not failures. The harness layer
-still updates the OpenCode stack from upstream latest, and the Spicetify
-extensions, Nocturne theme, and Spotify no-titlebar shim are refreshed when
-`spicetify` is installed; both need network access. Missing `spicetify` is
-skipped with a warning. The theme layer still
-generates the local theme files,
-installs GTK and Thunar CSS, copies the default wallpapers, writes the
-mpvpaper default assignment, and clears saved overrides. Noctalia is updated
-when it is running. If `sddm` is installed, its
-Nocturne theme and service are still applied; otherwise the SDDM step is
-skipped with a message. The login shell is set to Fish when `chsh` and the
-required privilege path are available.
+still updates the OpenCode stack from upstream latest, and Spicetify still
+refreshes extensions, the Nocturne theme, prefs, and the Spotify no-titlebar
+shim when `spicetify` is installed; both need network access. Missing
+`spicetify` is skipped with a warning. The theme layer still generates the
+local theme files, installs GTK and Thunar CSS, copies the default wallpapers,
+writes the mpvpaper default assignment, and clears saved overrides. Noctalia
+is updated when it is running. If `sddm` is installed, its Nocturne theme and
+service are still applied; otherwise the SDDM step is skipped with a message.
+The login shell is set to Fish when `chsh` and the required privilege path are
+available. NetworkManager is enabled when its package is present, no conflict
+is enabled, and `systemctl` and a privilege helper are available; otherwise it
+is skipped or warns with manual commands.
 
 ## Other distributions
 
-The installer checks for `pacman`. Without pacman it skips package
-installation automatically. Install `niri`, `noctalia`, `kitty`, `fish`,
-`fastfetch`, `starship`, and the other tools from your distribution, then run:
+The installer checks for `pacman`. Without pacman it skips the multilib gate,
+package installation, GPU driver selection, and AUR packages automatically.
+Install `niri`, `noctalia`, `kitty`, `fish`, `fastfetch`, `starship`, and the
+other tools from your distribution, then run:
 
 ```bash
 ./install.sh
@@ -857,12 +966,14 @@ installation automatically. Install `niri`, `noctalia`, `kitty`, `fish`,
 
 If any of `niri`, `noctalia`, `kitty`, `fish`, `fastfetch`, or `starship` is
 missing, setup stops with the list of missing commands. `--skip-packages`
-skips that check and warns about missing runtime commands. AUR packages are
-skipped with a warning when pacman is unavailable.
+skips that check and warns about missing runtime commands. The NetworkManager
+step still runs when `systemctl` and a privilege helper are available and no
+conflicting network service is enabled.
 
 ## First session
 
-From a TTY:
+Reboot or log out, then choose Niri in SDDM and log in. From a TTY, start the
+session with:
 
 ```bash
 uwsm start niri-session
@@ -873,8 +984,6 @@ Or without UWSM:
 ```bash
 niri-session
 ```
-
-Pick the Niri session in your display manager if you use one.
 
 ## Verify
 
@@ -906,10 +1015,12 @@ nocturne update
 ```
 
 This runs `git pull --ff-only` in the repository checkout, then reapplies the
-managed file copies, OpenCode harness and skills, Spicetify extensions,
-Nocturne Spicetify theme, Spotify no-titlebar shim and launcher override, and
-login shell with packages skipped. The harness and Spicetify steps still use
-network access for upstream tools, skills, and extensions. It reloads
+multilib gate, managed file copies, OpenCode harness and skills, Spicetify
+extensions, prefs, Nocturne Spicetify theme, Spotify no-titlebar shim and
+launcher override, login shell, and NetworkManager enable with packages
+skipped. The multilib gate can ask for `sudo` to edit `/etc/pacman.conf`. The
+harness and Spicetify steps still use network access for upstream tools,
+skills, and extensions. It reloads
 the `default` install profile when one is saved, otherwise it uses the default
 retention. If the pull fails, nothing is reapplied. The equivalent manual
 sequence is:
@@ -957,6 +1068,7 @@ the Rust theme asset test in `tests/theme_assets.rs`. Focused commands are:
 cargo test --locked --offline
 cargo test --locked --offline --test installer_core
 cargo test --locked --offline --test installer_features
+cargo test --locked --offline --test bootstrap
 cargo test --locked --offline --test wallpaper_focus
 cargo test --locked --offline --test theme_assets
 ```
@@ -966,21 +1078,27 @@ command stubs and no `stow` command. They exercise fresh minimal setup,
 preinstalled packages, stale and folded symlinks, current-layout repository
 symlink migration to regular copies, backups, rollback, uninstall ownership
 for modified files, restore ownership, dry-run, non-Arch fallback, doctor
-reports, fixed package and component lists, removed CLI flags, Fastfetch
-config and automatic Fish greeting, btop and htop wrappers, htop layout
-preservation across theme changes, legacy layout migration, legacy shell block
-cleanup, integration wrappers and drop-ins, native config preservation,
-default login shell setup and restore, AUR helper auto-detection and
-bootstrap, retention-only install profiles, backup rotation, theme switching,
-preview, auto fallback, Noctalia IPC failures, theme state validation, default
-wallpaper copy, overwrite, and Noctalia sync, UWSM environment delivery, GTK
-and Thunar CSS installation and restore, SDDM theme installation, backup,
-rollback, and uninstall, OpenCode harness configuration, mandatory skill
-replacement, and failure retry, Spicetify extension installation, existing
-extension backup, Nocturne theme and launcher backup, Spotify no-titlebar
-compiler failure, wrapper preload and uninstall, first-run skip, and failure
-retry, plus the focus-aware wallpaper pause daemon, curl bootstrap
-clone/update/refusal behavior, and piped argument forwarding.
+reports, fixed package and component lists, removed CLI flags, multilib
+parsing, backup, atomic replacement, dry-run, conflict skip, and non-Arch
+behavior, PCI GPU detection for Intel, AMD, modern and legacy NVIDIA, kernel
+module selection, legacy AUR failure handling, NetworkManager enable and
+conflict behavior, Fastfetch config and automatic Fish greeting, btop and htop
+wrappers, htop layout preservation across theme changes, legacy layout
+migration, legacy shell block cleanup, integration wrappers and drop-ins,
+native config preservation, default login shell setup and restore, AUR helper
+auto-detection and bootstrap, retention-only install profiles, backup
+rotation, theme switching, preview, auto fallback, Noctalia IPC failures,
+theme state validation, default wallpaper copy, overwrite, and Noctalia sync,
+UWSM environment delivery, GTK and Thunar CSS installation and restore, SDDM
+theme installation, backup, rollback, and uninstall, OpenCode harness
+configuration, mandatory skill replacement, and failure retry, Spicetify
+extension installation, existing extension backup, Nocturne theme and launcher
+backup, Spotify version detection, prefs seeding and updates, missing-key
+pending state, chown on unwritable files, backup metadata restore, compiler
+failure, wrapper preload and uninstall, failure retry, plus the focus-aware
+wallpaper pause daemon, bootstrap checks for git, rustup, gcc or another C
+linker, curl bootstrap clone/update/refusal behavior, and piped argument
+forwarding.
 
 `tests/theme_assets.rs` validates token files and contrast, Noctalia
 palette JSON, static config syntax and wiring, the SDDM theme metadata and
@@ -1001,10 +1119,22 @@ generated theme pass after `./install.sh theme set` in the Arch container.
   `paru` or `yay` manually, then rerun.
 - **AUR package install fails**: fix the helper error and rerun; configs were
   not touched. Confirm package names against the fixed AUR list above.
+- **Multilib setup fails**: confirm `sudo` or `doas` works and
+  `/etc/pacman.conf` is readable and replaceable. Setup stops before dotfiles
+  and backs up the original under
+  `~/.local/state/nocturne/system-backups/pacman.conf`.
+- **NetworkManager is not enabled**: setup leaves it disabled when
+  `systemd-networkd`, `iwd`, `dhcpcd`, `wpa_supplicant`, or `connman` is
+  enabled. Run the printed `systemctl disable --now <unit>` commands, then
+  `sudo systemctl enable --now NetworkManager.service`, and configure Wi-Fi
+  with `nmtui` if needed.
 - **Permission error on a config**: inspect with `./install.sh doctor`; fix
   ownership of root-owned files, then rerun as your user.
-- **GPU does not start Niri**: setup warns when `/dev/dri` is absent. Install
-  the driver for your GPU (`mesa` covers Intel and AMD).
+- **GPU does not start Niri or the NVIDIA driver is skipped**: setup warns when
+  `/dev/dri` is absent. Run `./install.sh doctor` and inspect the Hardware and
+  System sections for detected GPUs, selected packages, and kernel header
+  problems. Custom kernels need matching headers for DKMS, and failed legacy
+  NVIDIA AUR installs can be retried by rerunning `./install.sh`.
 - **`XDG_CONFIG_HOME` warning**: unset it so Niri and Noctalia use
   `~/.config`, or apply the configs manually.
 - **A terminal, btop, or htop still uses default colors**: run
@@ -1028,16 +1158,20 @@ generated theme pass after `./install.sh theme set` in the Arch container.
   `fastfetch --key-padding-left 5`.
 - **Legacy Nocturne shell blocks remain**: rerun `./install.sh --skip-packages`
   to clean up v0.1.0 path and source blocks and legacy state files.
-- **Spotify has not been launched yet**: setup installs the extensions,
-  theme, shim, and launcher override and configures Spicetify but skips apply.
-  Open Spotify once, quit it, then rerun `./install.sh --skip-packages`.
+- **Spicetify is pending**: run `./install.sh doctor` and read the Spicetify
+  report. Common causes are `/opt/spotify` not writable (fix ownership with
+  `sudo chown -R "$(id -u):$(id -g)" /opt/spotify` and rerun), a prefs file
+  without `app.last-launched-version`, mixed Spotify Apps, a stale or missing
+  backup, or a failed restore or apply. Fix the reported cause, then rerun
+  `./install.sh --skip-packages`.
 - **Spicetify extensions or theme do not load**: confirm `spicetify` is
-  installed, both extension filenames appear in `spicetify config extensions`,
-  `spicetify config current_theme` and `color_scheme` report `Nocturne`, the
-  files exist under `~/.config/spicetify/Extensions/` and
-  `~/.config/spicetify/Themes/Nocturne/`, and a backup exists under
-  `~/.local/state/spicetify/Backup/`. Rerun `./install.sh --skip-packages` to
-  refresh and apply them.
+  installed, both extension filenames appear in `spicetify -n config
+  extensions`, `spicetify -n config current_theme` and `color_scheme` report
+  `Nocturne`, the files exist under
+  `${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Extensions/` and
+  `.../Themes/Nocturne/`, and a current backup exists under
+  `${SPICETIFY_CONFIG:-$HOME/.config/spicetify}/Backup/`. Rerun
+  `./install.sh --skip-packages` to refresh and apply them.
 - **Spotify still shows the white title bar**: confirm
   `~/.local/lib/nocturne/cef-noframe.so` and
   `~/.local/share/applications/spotify.desktop` exist, then launch Spotify from

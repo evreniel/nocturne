@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/sudo.log"
 while (($#)); do
-case "$1" in
-    -n|-E|-H) shift ;;
-    --) shift; break ;;
-    -*) shift ;;
-    *) break ;;
-esac
+    case "$1" in
+        -n|-E|-H) shift ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) break ;;
+    esac
 done
+if [[ ${1:-} == install ]]; then
+    args=()
+    while (($#)); do
+        if [[ ( $1 == -o || $1 == -g ) && ${2:-} == root ]]; then
+            shift 2
+            continue
+        fi
+        args+=("$1")
+        shift
+    done
+    exec "${args[@]}"
+fi
 exec "$@"

@@ -56,6 +56,17 @@ case "${1:-}" in
     cat "$state/installed" 2>/dev/null || true
     exit 0
     ;;
+-Q)
+    shift
+    pkg=${1:-}
+    line=$(grep -m1 -E "^${pkg} " "$state/versions" 2>/dev/null || true)
+    if [[ -z $line ]]; then
+        printf 'error: package %s was not found\n' "$pkg" >&2
+        exit 1
+    fi
+    printf '%s\n' "$line"
+    exit 0
+    ;;
 -Syu)
     for arg in "$@"; do
         case "$arg" in

@@ -1011,14 +1011,37 @@ fn doctor_is_read_only() {
     s.write_home(".config/nocturne/niri/config.kdl", "existing\n");
     let out = s.run(&["doctor"]);
     out.ok("doctor exit code")
+        .contains("System")
+        .contains("Hardware")
         .contains("Packages")
         .contains("Dotfiles")
         .contains("Theme")
+        .contains("Spicetify")
         .contains("not installed");
     assert_not_symlink(&s.path(".config/nocturne/niri/config.kdl"));
     assert_contains(&s.read_home(".config/nocturne/niri/config.kdl"), "existing");
     assert_absent(&s.path(".local/state/nocturne/backups"));
-    assert_absent(&s.pacman.join("systemctl.log"));
+    assert_absent(&s.pacman.join("sudo.log"));
+    assert_absent(&s.pacman.join("chown.log"));
+    let systemctl = read_text(&s.pacman.join("systemctl.log"));
+    for line in systemctl.lines() {
+        assert!(
+            line.starts_with("is-enabled "),
+            "doctor must not change service state: {line}"
+        );
+    }
+    assert_contains(&systemctl, "is-enabled NetworkManager.service");
+    if s.pacman.join("spicetify.log").exists() {
+        let log = read_text(&s.pacman.join("spicetify.log"));
+        assert!(
+            !log.contains(" apply"),
+            "doctor must not apply Spicetify: {log}"
+        );
+        assert!(
+            !log.contains("config"),
+            "doctor must not configure Spicetify: {log}"
+        );
+    }
 }
 
 #[test]

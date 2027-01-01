@@ -1,12 +1,16 @@
+use crate::fsutil::{
+    atomic_write, create_temp_file, is_file_nolink, lexists, next_temp_path, remove_path,
+};
 use crate::output::{die, info, ok, section, warn};
-use crate::paths::{dry_run, rt, skip_packages};
+use crate::paths::{dry_run, home, rt, skip_packages};
 use crate::process::{
-    capture, command_exists, dry_run_command, privilege_command, run_inherit, run_quiet,
+    capture, command_exists, dry_run_command, privilege_command, quote_command, run_inherit,
+    run_quiet,
 };
 use std::collections::HashSet;
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +102,316 @@ pub fn is_arch() -> bool {
     command_exists("pacman")
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MultilibState {
+    Active,
+    Commented,
+    Missing,
+}
+
+pub fn pacman_conf_path() -> PathBuf {
+    env::var("NOCTURNE_PACMAN_CONF")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/etc/pacman.conf"))
+}
+
+pub fn multilib_backup_path() -> PathBuf {
+    home().join(".local/state/nocturne/system-backups/pacman.conf")
+}
+
+fn multilib_header_state(line: &str) -> Option<(MultilibState, bool)> {
+    let body = line.trim_end_matches(['\r', '\n']);
+    let trimmed = body.trim();
+    if trimmed == "[multilib]" {
+        return Some((MultilibState::Active, true));
+    }
+    if let Some(rest) = trimmed.strip_prefix('#') {
+        if rest.trim() == "[multilib]" {
+            return Some((MultilibState::Commented, true));
+        }
+    }
+    None
+}
+
+pub fn multilib_state_in(content: &str) -> MultilibState {
+    let mut found = MultilibState::Missing;
+    for line in content.lines() {
+        if let Some((state, _)) = multilib_header_state(line) {
+            if state == MultilibState::Active {
+                return MultilibState::Active;
+            }
+            found = MultilibState::Commented;
+        }
+    }
+    found
+}
+
+pub fn multilib_state() -> MultilibState {
+    match fs::read_to_string(pacman_conf_path()) {
+        Ok(content) => multilib_state_in(&content),
+        Err(_) => MultilibState::Missing,
+    }
+}
+
+fn uncomment_option_line(line: &str) -> Option<String> {
+    let (body, ending) = match line.strip_suffix("\r\n") {
+        Some(body) => (body, "\r\n"),
+        None => match line.strip_suffix('\n') {
+            Some(body) => (body, "\n"),
+            None => (line, ""),
+        },
+    };
+    let leading_len = body.len() - body.trim_start().len();
+    let leading = &body[..leading_len];
+    let rest = body[leading_len..].strip_prefix('#')?;
+    let after_hash = rest.strip_prefix(' ').unwrap_or(rest);
+    if ["Include", "Server", "SigLevel"]
+        .iter()
+        .any(|key| after_hash.starts_with(key))
+    {
+        Some(format!("{leading}{after_hash}{ending}"))
+    } else {
+        None
+    }
+}
+
+pub fn multilib_enabled_content(content: &str) -> String {
+    if multilib_state_in(content) == MultilibState::Active {
+        return content.to_string();
+    }
+    let mut lines: Vec<String> = content.split_inclusive('\n').map(String::from).collect();
+    if !content.is_empty() && !content.ends_with('\n') {
+        if let Some(last) = lines.last_mut() {
+            last.push('\n');
+        }
+    }
+    let mut changed = false;
+    let mut index = 0;
+    while index < lines.len() {
+        let line = &lines[index];
+        let body = line.trim_end_matches(['\r', '\n']);
+        let trimmed = body.trim();
+        if let Some(rest) = trimmed.strip_prefix('#') {
+            if rest.trim() == "[multilib]" {
+                let leading_len = body.len() - body.trim_start().len();
+                let leading = &body[..leading_len];
+                let ending = &line[body.len()..];
+                lines[index] = format!("{leading}[multilib]{ending}");
+                changed = true;
+                let mut follow = index + 1;
+                while follow < lines.len() {
+                    let Some(uncommented) = uncomment_option_line(&lines[follow]) else {
+                        break;
+                    };
+                    lines[follow] = uncommented;
+                    follow += 1;
+                }
+                break;
+            }
+        }
+        index += 1;
+    }
+    let mut result: String = lines.concat();
+    if !changed {
+        if !result.is_empty() && !result.ends_with('\n') {
+            result.push('\n');
+        }
+        if !result.is_empty() {
+            result.push('\n');
+        }
+        result.push_str("[multilib]\nInclude = /etc/pacman.d/mirrorlist\n");
+    }
+    result
+}
+
+fn write_multilib_config(content: &str) -> bool {
+    let target = pacman_conf_path();
+    let parent = target.parent().unwrap_or(Path::new("/"));
+    let Some(priv_cmd) = privilege_command() else {
+        warn("Neither sudo nor doas is available; cannot update pacman.conf.");
+        return false;
+    };
+    let backup = multilib_backup_path();
+    if lexists(&backup) && !is_file_nolink(&backup) {
+        warn(&format!(
+            "Backup path is not a regular file: {}.",
+            backup.display()
+        ));
+        return false;
+    }
+    let original = match fs::read(&target) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => {
+            warn(&format!("Could not read {}.", target.display()));
+            return false;
+        }
+    };
+    if let Some(bytes) = &original {
+        if !lexists(&backup) && atomic_write(&backup, bytes, 0o600).is_err() {
+            warn(&format!(
+                "Could not back up {} to {}.",
+                target.display(),
+                backup.display()
+            ));
+            return false;
+        }
+    }
+    let Some(backup_parent) = backup.parent() else {
+        return false;
+    };
+    if fs::create_dir_all(backup_parent).is_err() {
+        return false;
+    }
+    let Ok((local_temp, mut file)) = create_temp_file(backup_parent, ".pacman.conf.") else {
+        warn("Could not create a local pacman.conf replacement file.");
+        return false;
+    };
+    use std::io::Write;
+    let prepared = file
+        .write_all(content.as_bytes())
+        .and_then(|_| file.flush())
+        .is_ok();
+    drop(file);
+    if !prepared {
+        let _ = remove_path(&local_temp);
+        warn("Could not write a local pacman.conf replacement file.");
+        return false;
+    }
+    let staged = next_temp_path(parent, ".pacman.conf.nocturne.");
+    let install_args = vec![
+        "install".to_string(),
+        "-o".into(),
+        "root".into(),
+        "-g".into(),
+        "root".into(),
+        "-m".into(),
+        "644".into(),
+        local_temp.to_string_lossy().into_owned(),
+        staged.to_string_lossy().into_owned(),
+    ];
+    let mv_args = vec![
+        "mv".into(),
+        "-f".into(),
+        staged.to_string_lossy().into_owned(),
+        target.to_string_lossy().into_owned(),
+    ];
+    let installed = run_inherit(priv_cmd, &install_args);
+    if !installed {
+        let _ = remove_path(&local_temp);
+        let _ = run_quiet(
+            priv_cmd,
+            &[
+                "rm".to_string(),
+                "-f".into(),
+                staged.to_string_lossy().into_owned(),
+            ],
+        );
+        warn("Could not install the new pacman.conf temporary file.");
+        return false;
+    }
+    let moved = run_inherit(priv_cmd, &mv_args);
+    if !moved {
+        let _ = run_quiet(
+            priv_cmd,
+            &[
+                "rm".to_string(),
+                "-f".into(),
+                staged.to_string_lossy().into_owned(),
+            ],
+        );
+        let _ = remove_path(&local_temp);
+        warn("Could not replace pacman.conf.");
+        return false;
+    }
+    let _ = remove_path(&local_temp);
+    true
+}
+
+pub fn ensure_multilib() -> bool {
+    section("Multilib");
+    if !is_arch() {
+        info("pacman not found; skipping multilib configuration.");
+        return true;
+    }
+    let path = pacman_conf_path();
+    let content = match fs::read_to_string(&path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(_) => {
+            warn(&format!("Could not read {}.", path.display()));
+            return false;
+        }
+    };
+    let state = multilib_state_in(&content);
+    if state == MultilibState::Active {
+        ok("Multilib repository is enabled.");
+        return true;
+    }
+    let replacement = multilib_enabled_content(&content);
+    if dry_run() {
+        if privilege_command().is_none() {
+            warn("Neither sudo nor doas is available; setup would fail to update pacman.conf.");
+            return false;
+        }
+        if path.exists() {
+            info(&format!(
+                "[dry-run] back up {} to {}",
+                path.display(),
+                multilib_backup_path().display()
+            ));
+        }
+        if let Some(priv_cmd) = privilege_command() {
+            let staged = path
+                .parent()
+                .unwrap_or(Path::new("/"))
+                .join(".pacman.conf.nocturne.<temporary>");
+            info(&format!(
+                "[dry-run] {}",
+                quote_command(
+                    priv_cmd,
+                    &[
+                        "install".to_string(),
+                        "-o".into(),
+                        "root".into(),
+                        "-g".into(),
+                        "root".into(),
+                        "-m".into(),
+                        "644".into(),
+                        "<temporary-file>".into(),
+                        staged.to_string_lossy().into_owned(),
+                    ]
+                )
+            ));
+            info(&format!(
+                "[dry-run] {}",
+                quote_command(
+                    priv_cmd,
+                    &[
+                        "mv".into(),
+                        "-f".into(),
+                        staged.to_string_lossy().into_owned(),
+                        path.to_string_lossy().into_owned(),
+                    ]
+                )
+            ));
+        }
+        return true;
+    }
+    if privilege_command().is_none() {
+        warn("Neither sudo nor doas is available; cannot enable the multilib repository.");
+        return false;
+    }
+    info("Enabling the multilib repository in pacman.conf.");
+    if !write_multilib_config(&replacement) {
+        return false;
+    }
+    ok("Multilib repository enabled.");
+    true
+}
+
 pub fn package_command(pkg: &str) -> String {
     match pkg {
         "wireplumber" => "wpctl".to_string(),
@@ -143,6 +457,10 @@ fn installed_pacman_contains(pkg: &str) -> bool {
         *guard = Some(set);
     }
     guard.as_ref().unwrap().contains(pkg)
+}
+
+pub fn package_installed(pkg: &str) -> bool {
+    is_arch() && installed_pacman_contains(pkg)
 }
 
 pub fn reset_pacman_cache() {
@@ -296,7 +614,14 @@ pub fn setup_packages() {
         return;
     }
 
-    let missing = collect_missing(&set);
+    let hardware = crate::hardware::plan();
+    crate::hardware::print_plan_warnings(&hardware);
+    let mut missing = collect_missing(&set);
+    for pkg in &hardware.official_packages {
+        if !package_satisfied(pkg) {
+            push_unique(&mut missing.all, pkg.clone());
+        }
+    }
     if missing.all.is_empty() {
         ok("All required packages are installed.");
         activate_audio_services();
@@ -327,10 +652,16 @@ pub fn setup_packages() {
     }
     reset_pacman_cache();
     let remaining = collect_missing(&set);
-    if !remaining.all.is_empty() {
+    let mut remaining_all = remaining.all;
+    for pkg in &hardware.official_packages {
+        if !package_satisfied(pkg) {
+            push_unique(&mut remaining_all, pkg.clone());
+        }
+    }
+    if !remaining_all.is_empty() {
         die(&format!(
             "Packages still missing after installation: {}",
-            remaining.all.join(" ")
+            remaining_all.join(" ")
         ));
     }
     activate_audio_services();
@@ -363,7 +694,7 @@ pub fn aur_missing(set: &PackageSet) -> Vec<String> {
         .collect()
 }
 
-fn aur_bootstrap_helper(helper: &str) -> bool {
+pub fn aur_bootstrap_helper(helper: &str) -> bool {
     if !aur_helper_supported(helper) {
         die(&format!(
             "Unsupported AUR helper: {helper}. Use paru or yay."

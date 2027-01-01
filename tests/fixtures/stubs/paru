@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/paru.log"
+if [[ ${TEST_LEGACY_AUR_FAIL:-0} == 1 ]]; then
+    for arg in "$@"; do
+        if [[ $arg == *nvidia-*xx-* ]]; then
+            printf 'paru: simulated legacy NVIDIA failure\n' >&2
+            exit 1
+        fi
+    done
+fi
 for arg in "$@"; do
     case "$arg" in
         -*) ;;

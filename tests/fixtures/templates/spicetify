@@ -3,47 +3,82 @@ set -euo pipefail
 state=${TEST_PACMAN_STATE:?}
 printf 'spicetify %s\n' "$*" >>"$state/spicetify.log"
 if [[ ${TEST_SPICETIFY_FAIL:-0} == 1 && " $* " == *" apply "* ]]; then
-printf 'spicetify: simulated apply failure\n' >&2
-exit 1
+    if [[ ${TEST_SPICETIFY_MUTATE_PREFS:-0} == 1 ]]; then
+        prefs="${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs"
+        if [[ -f $prefs ]]; then
+            printf 'app.user-touched=1\n' >>"$prefs"
+        fi
+    fi
+    printf 'spicetify: simulated apply failure\n' >&2
+    exit 1
 fi
-while (($#)) && [[ $1 == -* ]]; do
-shift
-done
 config_dir=${SPICETIFY_CONFIG:-$HOME/.config/spicetify}
 config_file="$config_dir/config-xpui.ini"
-if [[ ! -f $config_file ]]; then
-mkdir -p "$config_dir"
-printf '[Setting]\n\n[AdditionalOptions]\n' >"$config_file"
-fi
+state_dir=${SPICETIFY_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/spicetify}
+backup_dir="$state_dir/Backup"
+spotify_dir=${NOCTURNE_SPOTIFY_DIR:-/opt/spotify}
+spotify_version=${TEST_SPOTIFY_VERSION:-1.3.12.2781.g1dd5c2566d12}
+spicetify_version=${TEST_SPICETIFY_VERSION:-2.46.7}
+
+ensure_config() {
+    mkdir -p "$config_dir"
+    if [[ ! -f $config_file ]]; then
+        printf '[Setting]\n\n[AdditionalOptions]\n' >"$config_file"
+    fi
+}
+
 get_key() {
-local key=$1 line value=""
-while IFS= read -r line || [[ -n $line ]]; do
-    if [[ $line =~ ^[[:space:]]*$key[[:space:]]*=[[:space:]]*(.*)$ ]]; then
-        value=${BASH_REMATCH[1]}
-    fi
-done <"$config_file"
-printf '%s\n' "$value"
-}
-set_key() {
-local key=$1 value=$2 tmp="$config_file.tmp.$$" line found=0
-while IFS= read -r line || [[ -n $line ]]; do
-    if [[ $line =~ ^[[:space:]]*$key[[:space:]]*= ]]; then
-        if (( ! found )); then
-            printf '%s = %s\n' "$key" "$value"
-            found=1
+    local key=$1 line value=""
+    [[ -f $config_file ]] || return 0
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ ^[[:space:]]*$key[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+            value=${BASH_REMATCH[1]}
         fi
-    else
-        printf '%s\n' "$line"
-    fi
-done <"$config_file" >"$tmp"
-if (( ! found )); then
-    printf '%s = %s\n' "$key" "$value" >>"$tmp"
-fi
-mv -f "$tmp" "$config_file"
+    done <"$config_file"
+    printf '%s\n' "$value"
 }
-case "${1:-}" in
-config)
-    shift
+
+set_section_key() {
+    local section=$1 key=$2 value=$3 tmp="$config_file.tmp.$$"
+    ensure_config
+    awk -v sec="$section" -v key="$key" -v val="$value" '
+        function header(line) { return line ~ /^[[:space:]]*\[[^]]+\][[:space:]]*$/ }
+        {
+            line = $0
+            if (header(line)) {
+                if (insec && !done) {
+                    print key " = " val
+                    done = 1
+                }
+                insec = (line ~ ("^[[:space:]]*\\[" sec "\\][[:space:]]*$"))
+                print line
+                next
+            }
+            if (insec && line ~ ("^[[:space:]]*" key "[[:space:]]*=")) {
+                if (!done) {
+                    print key " = " val
+                    done = 1
+                }
+                next
+            }
+            print line
+        }
+        END {
+            if (insec && !done) {
+                print key " = " val
+                done = 1
+            }
+            if (!done) {
+                print ""
+                print "[" sec "]"
+                print key " = " val
+            }
+        }
+    ' "$config_file" >"$tmp"
+    mv -f "$tmp" "$config_file"
+}
+
+do_config() {
     if (($# == 0)); then
         exit 0
     fi
@@ -65,22 +100,97 @@ config)
         if [[ $key == extensions && -n $value ]]; then
             current=$(get_key extensions)
             if [[ -z $current ]]; then
-                set_key extensions "$value"
+                set_section_key Setting extensions "$value"
             elif [[ "|$current|" != *"|$value|"* ]]; then
-                set_key extensions "$current|$value"
+                set_section_key Setting extensions "$current|$value"
             fi
         else
-            set_key "$key" "$value"
+            set_section_key Setting "$key" "$value"
         fi
     done
-    exit 0
-    ;;
-backup)
-    mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup"
-    printf 'backup\n' >"${XDG_STATE_HOME:-$HOME/.local/state}/spicetify/Backup/xpui.spa"
-    exit 0
-    ;;
-*)
-    exit 0
-    ;;
-esac
+}
+
+do_backup() {
+    mkdir -p "$backup_dir"
+    shopt -s nullglob
+    local spas=("$spotify_dir/Apps"/*.spa)
+    shopt -u nullglob
+    if ((${#spas[@]} == 0)); then
+        printf 'spicetify: no stock Spotify .spa files found to back up\n' >&2
+        exit 1
+    fi
+    local spa
+    for spa in "${spas[@]}"; do
+        cp "$spa" "$backup_dir/$(basename "$spa")"
+    done
+    set_section_key Backup version "$spotify_version"
+    set_section_key Backup with "$spicetify_version"
+}
+
+do_apply() {
+    mkdir -p "$spotify_dir/Apps/xpui" "$spotify_dir/Apps/login"
+    printf 'applied xpui\n' >"$spotify_dir/Apps/xpui/index.js"
+    printf 'applied login\n' >"$spotify_dir/Apps/login/index.html"
+    shopt -s nullglob
+    local spas=("$spotify_dir/Apps"/*.spa)
+    shopt -u nullglob
+    if ((${#spas[@]})); then
+        rm -f "${spas[@]}"
+    fi
+}
+
+do_restore() {
+    local target=${1:-}
+    if [[ $target != backup ]]; then
+        printf 'spicetify: unsupported restore target: %s\n' "$target" >&2
+        exit 1
+    fi
+    if [[ ${TEST_SPICETIFY_RESTORE_FAIL:-0} == 1 ]]; then
+        printf 'spicetify: simulated restore failure\n' >&2
+        exit 1
+    fi
+    shopt -s nullglob
+    local spas=("$backup_dir"/*.spa)
+    shopt -u nullglob
+    if ((${#spas[@]} == 0)); then
+        printf 'spicetify: no backup files to restore\n' >&2
+        exit 1
+    fi
+    rm -rf "$spotify_dir/Apps/xpui" "$spotify_dir/Apps/login"
+    mkdir -p "$spotify_dir/Apps"
+    cp "${spas[@]}" "$spotify_dir/Apps/"
+}
+
+while (($#)); do
+    case "$1" in
+        -n)
+            shift
+            ;;
+        --version)
+            printf '%s\n' "$spicetify_version"
+            exit 0
+            ;;
+        config)
+            shift
+            do_config "$@"
+            exit 0
+            ;;
+        backup)
+            shift
+            do_backup
+            ;;
+        apply)
+            shift
+            do_apply
+            ;;
+        restore)
+            shift
+            do_restore "$@"
+            exit 0
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+exit 0
