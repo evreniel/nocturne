@@ -1,10 +1,14 @@
 use crate::fsutil::{
-    atomic_copy, chmod, copy_tree, create_temp_dir, create_temp_file, file_contains_line,
-    is_dir_nolink, is_file_nolink, lexists, remove_path, sorted_entries,
+    atomic_copy, atomic_write, chmod, copy_tree, create_temp_dir, create_temp_file,
+    file_contains_line, file_mode, is_dir_nolink, is_file_nolink, is_writable, lexists,
+    remove_path, sorted_entries,
 };
 use crate::output::{err, info, ok, section, warn};
 use crate::paths::{dry_run, home, root, state_dir};
-use crate::process::{capture_stdout, command_exists, run_quiet};
+use crate::process::{
+    capture_stdout, capture_stdout_lossy, command_exists, current_gid, current_uid,
+    privilege_command, run_inherit, run_quiet,
+};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,9 +44,385 @@ fn spicetify_state_dir() -> PathBuf {
         })
 }
 
-fn backup_ready() -> bool {
-    let dir = spicetify_state_dir().join("Backup");
-    is_dir_nolink(&dir) && !sorted_entries(&dir).is_empty()
+fn backup_dir() -> PathBuf {
+    spicetify_state_dir().join("Backup")
+}
+
+fn backup_has_spa() -> bool {
+    let dir = backup_dir();
+    sorted_entries(&dir).iter().any(|path| {
+        is_file_nolink(path)
+            && path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| name.ends_with(".spa"))
+                .unwrap_or(false)
+    })
+}
+
+fn spotify_dir() -> PathBuf {
+    env::var("NOCTURNE_SPOTIFY_DIR")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/opt/spotify"))
+}
+
+fn spotify_apps_dir() -> PathBuf {
+    spotify_dir().join("Apps")
+}
+
+fn spotify_prefs_path() -> PathBuf {
+    let base = env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|item| !item.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".config"));
+    base.join("spotify/prefs")
+}
+
+fn package_version(pkg: &str) -> Option<String> {
+    let output = capture_stdout("pacman", &["-Q", pkg])?;
+    let rest = output.trim().strip_prefix(pkg)?.trim();
+    if rest.is_empty() {
+        return None;
+    }
+    let no_epoch = rest.split_once(':').map(|(_, value)| value).unwrap_or(rest);
+    let no_pkgrel = no_epoch
+        .rsplit_once('-')
+        .map(|(value, _)| value)
+        .unwrap_or(no_epoch);
+    if no_pkgrel.is_empty() {
+        None
+    } else {
+        Some(no_pkgrel.to_string())
+    }
+}
+
+fn parse_spotify_version(output: &str) -> Option<String> {
+    for line in output.lines() {
+        let Some(index) = line.find("Spotify version ") else {
+            continue;
+        };
+        let rest = &line[index + "Spotify version ".len()..];
+        let token = rest
+            .split(|ch: char| ch == ',' || ch.is_whitespace())
+            .next()
+            .unwrap_or("");
+        if !token.is_empty() {
+            return Some(token.to_string());
+        }
+    }
+    None
+}
+
+fn spotify_version() -> Option<String> {
+    let binary = spotify_dir().join("spotify");
+    if is_file_nolink(&binary) {
+        let path = binary.to_string_lossy().into_owned();
+        if let Some((_, stdout, _)) = capture_stdout_lossy(&path, &["--version"]) {
+            if let Some(version) = parse_spotify_version(&stdout) {
+                return Some(version);
+            }
+        }
+    }
+    package_version("spotify")
+}
+
+fn spicetify_version() -> Option<String> {
+    if let Some(output) = capture_stdout("spicetify", &["-n", "--version"]) {
+        if let Some(line) = output.lines().map(str::trim).find(|line| !line.is_empty()) {
+            return Some(line.to_string());
+        }
+    }
+    package_version("spicetify-cli")
+}
+
+fn config_ini_path() -> PathBuf {
+    spicetify_dir().join("config-xpui.ini")
+}
+
+fn config_values(section: Option<&str>) -> Vec<(String, String)> {
+    let Ok(content) = fs::read_to_string(config_ini_path()) else {
+        return Vec::new();
+    };
+    let mut current: Option<String> = None;
+    let mut values = Vec::new();
+    for raw in content.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
+            continue;
+        }
+        if line.starts_with('[') && line.ends_with(']') {
+            current = Some(line[1..line.len() - 1].trim().to_string());
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        let value = value.trim();
+        if section.is_none() || current.as_deref() == section {
+            values.push((key.to_string(), value.to_string()));
+        }
+    }
+    values
+}
+
+fn config_value(section: Option<&str>, key: &str) -> Option<String> {
+    config_values(section)
+        .into_iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value)
+        .filter(|value| !value.is_empty())
+}
+
+fn backup_metadata() -> (Option<String>, Option<String>) {
+    (
+        config_value(Some("Backup"), "version"),
+        config_value(Some("Backup"), "with"),
+    )
+}
+
+fn apps_state() -> &'static str {
+    let apps = spotify_apps_dir();
+    let has_spa = sorted_entries(&apps).iter().any(|path| {
+        is_file_nolink(path)
+            && path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| name.ends_with(".spa"))
+                .unwrap_or(false)
+    });
+    let has_applied = is_dir_nolink(&apps.join("xpui")) || is_dir_nolink(&apps.join("login"));
+    match (has_spa, has_applied) {
+        (true, true) => "mixed",
+        (true, false) => "stock",
+        (false, true) => "applied",
+        (false, false) => "empty",
+    }
+}
+
+fn prefs_version(content: &str) -> Option<String> {
+    for line in content.lines() {
+        if let Some(value) = line.strip_prefix("app.last-launched-version=") {
+            return Some(value.trim().to_string());
+        }
+    }
+    None
+}
+
+enum PrefsOutcome {
+    Seeded(String),
+    Updated,
+    Present,
+    MissingKey,
+}
+
+fn prepare_prefs(version: &str) -> Result<PrefsOutcome, String> {
+    let path = spotify_prefs_path();
+    if lexists(&path) {
+        if !is_file_nolink(&path) {
+            return Err(format!(
+                "Spotify prefs path is not a regular file: {}",
+                path.display()
+            ));
+        }
+        let content = fs::read_to_string(&path)
+            .map_err(|_| format!("Could not read Spotify prefs: {}", path.display()))?;
+        let Some(current) = prefs_version(&content) else {
+            return Ok(PrefsOutcome::MissingKey);
+        };
+        if current == version {
+            return Ok(PrefsOutcome::Present);
+        }
+        let key = "app.last-launched-version=";
+        let mut replaced = false;
+        let mut updated = String::with_capacity(content.len() + version.len());
+        for line in content.split_inclusive('\n') {
+            let (body, ending) = if let Some(body) = line.strip_suffix("\r\n") {
+                (body, "\r\n")
+            } else if let Some(body) = line.strip_suffix('\n') {
+                (body, "\n")
+            } else {
+                (line, "")
+            };
+            if !replaced && body.starts_with(key) {
+                updated.push_str(key);
+                updated.push_str(version);
+                updated.push_str(ending);
+                replaced = true;
+            } else {
+                updated.push_str(line);
+            }
+        }
+        let mode = file_mode(&path).unwrap_or(0o600) & 0o777;
+        atomic_write(&path, updated.as_bytes(), mode)
+            .map_err(|_| format!("Could not update Spotify prefs: {}", path.display()))?;
+        return Ok(PrefsOutcome::Updated);
+    }
+    let seed = format!("app.last-launched-version={version}\n");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|_| {
+            format!(
+                "Could not create Spotify prefs directory: {}",
+                parent.display()
+            )
+        })?;
+    }
+    atomic_write(&path, seed.as_bytes(), 0o600)
+        .map_err(|_| format!("Could not seed Spotify prefs: {}", path.display()))?;
+    Ok(PrefsOutcome::Seeded(seed))
+}
+
+fn cleanup_seeded_prefs(seed: &str) {
+    let path = spotify_prefs_path();
+    if fs::read_to_string(&path)
+        .map(|content| content == seed)
+        .unwrap_or(false)
+    {
+        let _ = fs::remove_file(&path);
+    }
+}
+
+fn spotify_dirs_ready() -> bool {
+    is_dir_nolink(&spotify_dir()) && is_dir_nolink(&spotify_apps_dir())
+}
+
+fn spotify_writable() -> bool {
+    spotify_dirs_ready() && is_writable(&spotify_dir()) && is_writable(&spotify_apps_dir())
+}
+
+fn ensure_spotify_writable() -> bool {
+    if spotify_writable() {
+        return true;
+    }
+    let Some(priv_cmd) = privilege_command() else {
+        return false;
+    };
+    let owner = format!("{}:{}", current_uid(), current_gid());
+    run_inherit(
+        priv_cmd,
+        &[
+            "chown".to_string(),
+            "-R".to_string(),
+            owner,
+            spotify_dir().to_string_lossy().into_owned(),
+        ],
+    )
+}
+
+pub struct SpicetifyReport {
+    pub applied: bool,
+    pub reason: String,
+    pub spotify_version: Option<String>,
+    pub spicetify_version: Option<String>,
+    pub ownership: String,
+    pub prefs: String,
+    pub backup: String,
+}
+
+pub fn report() -> SpicetifyReport {
+    let spotify_ver = spotify_version();
+    let spicetify_ver = if command_exists("spicetify") {
+        spicetify_version()
+    } else {
+        None
+    };
+    let dirs = spotify_dirs_ready();
+    let writable = dirs && is_writable(&spotify_dir()) && is_writable(&spotify_apps_dir());
+    let ownership = if !dirs {
+        format!("missing ({})", spotify_dir().display())
+    } else if writable {
+        "writable".to_string()
+    } else {
+        "not writable".to_string()
+    };
+    let prefs_path = spotify_prefs_path();
+    let prefs = match fs::read_to_string(&prefs_path) {
+        Ok(content) => match prefs_version(&content) {
+            Some(value) if spotify_ver.as_deref() == Some(value.as_str()) => "valid".to_string(),
+            Some(value) => format!("version {value} does not match installed Spotify"),
+            None => "missing app.last-launched-version".to_string(),
+        },
+        Err(_) => format!("missing ({})", prefs_path.display()),
+    };
+    let (backup_ver, backup_with) = backup_metadata();
+    let backup_exists = backup_has_spa();
+    let matching = backup_exists
+        && backup_ver.as_deref() == spotify_ver.as_deref()
+        && backup_with.as_deref() == spicetify_ver.as_deref()
+        && spotify_ver.is_some()
+        && spicetify_ver.is_some();
+    let backup = if matching {
+        "matching".to_string()
+    } else if backup_exists || backup_ver.is_some() || backup_with.is_some() {
+        "stale".to_string()
+    } else {
+        "missing".to_string()
+    };
+    let apps = apps_state();
+    let applications = if !command_exists("spicetify") {
+        "missing spicetify command".to_string()
+    } else if !dirs {
+        "Spotify installation not found; install Spotify first".to_string()
+    } else if !writable {
+        "Spotify files are not writable by the current user".to_string()
+    } else if spotify_ver.is_none() {
+        "could not determine installed Spotify version".to_string()
+    } else if spicetify_ver.is_none() {
+        "could not determine Spicetify version".to_string()
+    } else if matches!(prefs.as_str(), "valid") {
+        match apps {
+            "mixed" => {
+                "Spotify Apps contains mixed applied and stock files; reinstall Spotify".to_string()
+            }
+            "empty" => "Spotify Apps is empty; reinstall Spotify".to_string(),
+            "stock" => "Spicetify apply needed".to_string(),
+            _ if matching => "matching backup and applied applications".to_string(),
+            _ if backup_exists => {
+                "Spicetify backup is stale; restore and reapply needed".to_string()
+            }
+            _ => "Spicetify backup is missing; reinstall Spotify".to_string(),
+        }
+    } else if prefs.starts_with("missing app.") {
+        "Spotify prefs has no app.last-launched-version entry".to_string()
+    } else if prefs.starts_with("missing (") {
+        "Spotify prefs missing".to_string()
+    } else {
+        "Spotify prefs version does not match installed Spotify".to_string()
+    };
+    let applied = applications == "matching backup and applied applications";
+    SpicetifyReport {
+        applied,
+        reason: applications,
+        spotify_version: spotify_ver,
+        spicetify_version: spicetify_ver,
+        ownership,
+        prefs,
+        backup,
+    }
+}
+
+pub fn print_report(report: &SpicetifyReport) {
+    let status = if report.applied { "applied" } else { "pending" };
+    info(&format!("Spicetify: {status} ({})", report.reason));
+    info(&format!(
+        "Spicetify versions: Spotify {}, Spicetify {}",
+        report.spotify_version.as_deref().unwrap_or("unknown"),
+        report.spicetify_version.as_deref().unwrap_or("unknown")
+    ));
+    info(&format!(
+        "Spotify ownership: {} ({})",
+        report.ownership,
+        spotify_dir().display()
+    ));
+    info(&format!(
+        "Spotify prefs: {} ({})",
+        report.prefs,
+        spotify_prefs_path().display()
+    ));
+    info(&format!("Spicetify backup: {}", report.backup));
 }
 
 fn extensions_dir() -> PathBuf {
@@ -99,35 +479,6 @@ fn desktop_backup() -> PathBuf {
 
 fn desktop_owned(path: &Path) -> bool {
     is_file_nolink(path) && file_contains_line(path, "X-Nocturne-Spotify-Noframe=true")
-}
-
-fn prefs_path() -> String {
-    let config = spicetify_dir().join("config-xpui.ini");
-    let mut value = String::new();
-    if let Ok(content) = fs::read_to_string(&config) {
-        for line in content.lines() {
-            let trimmed = line.trim_start();
-            let Some(rest) = trimmed.strip_prefix("prefs_path") else {
-                continue;
-            };
-            let rest = rest.trim_start();
-            let Some(rest) = rest.strip_prefix('=') else {
-                continue;
-            };
-            value = rest.trim().to_string();
-            break;
-        }
-    }
-    if value.is_empty() {
-        let base = env::var("XDG_CONFIG_HOME")
-            .ok()
-            .filter(|item| !item.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home().join(".config"));
-        base.join("spotify/prefs").to_string_lossy().into_owned()
-    } else {
-        value.replace("$HOME", &home().to_string_lossy())
-    }
 }
 
 fn install_extensions() -> bool {
@@ -435,6 +786,8 @@ pub fn spotify_noframe_remove() -> bool {
 
 pub fn setup_spicetify() -> bool {
     section("Spicetify");
+    let spotify = spotify_dir();
+    let prefs = spotify_prefs_path();
     if dry_run() {
         info(&format!(
             "[dry-run] download and install Spicetify extension {} to {}",
@@ -458,11 +811,29 @@ pub fn setup_spicetify() -> bool {
             "[dry-run] install Spotify launcher override at {}",
             desktop_target().display()
         ));
+        if !spotify_writable() {
+            let command = privilege_command().unwrap_or("sudo");
+            info(&format!(
+                "[dry-run] {command} chown -R {}:{} {}",
+                current_uid(),
+                current_gid(),
+                spotify.display()
+            ));
+        }
+        if !lexists(&prefs) {
+            info(&format!(
+                "[dry-run] seed Spotify prefs at {} with app.last-launched-version mode 600",
+                prefs.display()
+            ));
+        }
         info(&format!(
-            "[dry-run] spicetify -n config extensions {} extensions {} current_theme {THEME_NAME} color_scheme {THEME_SCHEME} inject_css 1 inject_theme_js 0 replace_colors 1",
-            EXTENSIONS[0], EXTENSIONS[1]
+            "[dry-run] spicetify -n config extensions {} extensions {} current_theme {THEME_NAME} color_scheme {THEME_SCHEME} inject_css 1 inject_theme_js 0 replace_colors 1 prefs_path {} spotify_path {}",
+            EXTENSIONS[0],
+            EXTENSIONS[1],
+            prefs.display(),
+            spotify.display()
         ));
-        if backup_ready() {
+        if backup_has_spa() {
             info("[dry-run] spicetify -n apply");
         } else {
             info("[dry-run] spicetify -n backup apply");
@@ -484,6 +855,44 @@ pub fn setup_spicetify() -> bool {
     if !install_extensions() || !install_theme() || !noframe_build() || !desktop_install() {
         return false;
     }
+    if !spotify_dirs_ready() {
+        warn(&format!(
+            "Spotify installation not found at {}. Spicetify setup is pending; install Spotify and rerun setup.",
+            spotify.display()
+        ));
+        return true;
+    }
+    let Some(version) = spotify_version() else {
+        warn(&format!(
+            "Could not determine the installed Spotify version from {}. Spicetify setup is pending.",
+            spotify.display()
+        ));
+        return true;
+    };
+    let mut ownership_ok = true;
+    if !spotify_writable() {
+        if ensure_spotify_writable() && spotify_writable() {
+            ok(&format!(
+                "Spotify files made writable: {}",
+                spotify.display()
+            ));
+        } else {
+            ownership_ok = false;
+            warn(&format!(
+                "Could not make {} writable with chown. Spicetify setup will continue, but apply is pending.",
+                spotify.display()
+            ));
+        }
+    }
+    let (seeded, pending_prefs) = match prepare_prefs(&version) {
+        Ok(PrefsOutcome::Seeded(content)) => (Some(content), false),
+        Ok(PrefsOutcome::Updated | PrefsOutcome::Present) => (None, false),
+        Ok(PrefsOutcome::MissingKey) => (None, true),
+        Err(message) => {
+            warn(&format!("{message}. Spicetify setup is pending."));
+            return true;
+        }
+    };
     let mut args: Vec<String> = vec!["-n".into(), "config".into()];
     for ext in EXTENSIONS {
         args.push("extensions".into());
@@ -504,11 +913,15 @@ pub fn setup_spicetify() -> bool {
         ]
         .map(String::from),
     );
+    args.push("prefs_path".into());
+    args.push(prefs.to_string_lossy().into_owned());
+    args.push("spotify_path".into());
+    args.push(spotify.to_string_lossy().into_owned());
     if !run_quiet("spicetify", &args) {
         err("Could not configure Spicetify.");
         return false;
     }
-    let Some(configured) = capture_stdout("spicetify", &["config", "extensions"]) else {
+    let Some(configured) = capture_stdout("spicetify", &["-n", "config", "extensions"]) else {
         err("Could not read Spicetify extension configuration.");
         return false;
     };
@@ -520,32 +933,75 @@ pub fn setup_spicetify() -> bool {
             return false;
         }
     }
-    let theme_value = capture_stdout("spicetify", &["config", "current_theme"]);
+    let theme_value = capture_stdout("spicetify", &["-n", "config", "current_theme"]);
     if theme_value.as_deref().map(str::trim) != Some(THEME_NAME) {
         err(&format!(
             "Spicetify current_theme is not set to {THEME_NAME}."
         ));
         return false;
     }
-    let scheme_value = capture_stdout("spicetify", &["config", "color_scheme"]);
+    let scheme_value = capture_stdout("spicetify", &["-n", "config", "color_scheme"]);
     if scheme_value.as_deref().map(str::trim) != Some(THEME_SCHEME) {
         err(&format!(
             "Spicetify color_scheme is not set to {THEME_SCHEME}."
         ));
         return false;
     }
-    let prefs = prefs_path();
-    if prefs.is_empty() || !Path::new(&prefs).is_file() {
-        warn("Spotify has not been launched yet; Spicetify extensions and theme are configured but not applied. Launch Spotify, quit it, then rerun setup.");
+    if pending_prefs {
+        warn("Spotify prefs has no app.last-launched-version entry; it was left unchanged and Spicetify apply is pending. Launch Spotify once or restore prefs, then rerun setup.");
         return true;
     }
-    if backup_ready() {
-        if !run_quiet("spicetify", &["-n", "apply"]) {
-            err("Spicetify apply failed.");
-            return false;
+    if !ownership_ok {
+        warn("Spicetify extensions and theme are configured, but apply is pending until Spotify files are writable.");
+        return true;
+    }
+    let Some(spicetify_ver) = spicetify_version() else {
+        warn("Could not determine the Spicetify version; Spicetify apply is pending.");
+        return true;
+    };
+    let apps = apps_state();
+    if apps == "mixed" {
+        warn("Spotify Apps contains mixed applied and stock files; reinstall Spotify. Spicetify apply is pending.");
+        return true;
+    }
+    if apps == "empty" {
+        warn("Spotify Apps is empty; reinstall Spotify. Spicetify apply is pending.");
+        return true;
+    }
+    let (backup_version, backup_with) = backup_metadata();
+    let backup_exists = backup_has_spa();
+    let matching = backup_exists
+        && backup_version.as_deref() == Some(version.as_str())
+        && backup_with.as_deref() == Some(spicetify_ver.as_str());
+    let result: Result<(), &'static str> = if matching {
+        if run_quiet("spicetify", &["-n", "apply"]) {
+            Ok(())
+        } else {
+            Err("Spicetify apply failed.")
         }
-    } else if !run_quiet("spicetify", &["-n", "backup", "apply"]) {
-        err("Spicetify backup and apply failed.");
+    } else if apps == "stock" {
+        if run_quiet("spicetify", &["-n", "backup", "apply"]) {
+            Ok(())
+        } else {
+            Err("Spicetify backup and apply failed.")
+        }
+    } else if backup_exists {
+        if !run_quiet("spicetify", &["-n", "restore", "backup"]) {
+            Err("Spicetify restore failed.")
+        } else if run_quiet("spicetify", &["-n", "backup", "apply"]) {
+            Ok(())
+        } else {
+            Err("Spicetify backup and apply failed.")
+        }
+    } else {
+        warn("Spotify backup is missing and Spotify Apps has applied files; reinstall Spotify or restore a backup. Spicetify apply is pending.");
+        return true;
+    };
+    if let Err(message) = result {
+        if let Some(seed) = &seeded {
+            cleanup_seeded_prefs(seed);
+        }
+        err(message);
         return false;
     }
     ok(&format!(

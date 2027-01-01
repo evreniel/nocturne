@@ -1,7 +1,51 @@
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$TEST_PACMAN_STATE/systemctl.log"
-if [[ ${TEST_SYSTEMCTL_FAIL:-0} == 1 && " $* " == *" enable sddm.service "* ]]; then
-printf 'simulated systemctl failure\n' >&2
-exit 1
-fi
-exit 0
+state=${TEST_PACMAN_STATE:?}
+enabled_file="$state/systemctl-enabled"
+touch "$enabled_file"
+printf '%s\n' "$*" >> "$state/systemctl.log"
+user=0
+args=()
+for arg in "$@"; do
+    if [[ $arg == --user ]]; then
+        user=1
+    else
+        args+=("$arg")
+    fi
+done
+cmd=${args[0]:-}
+unit=${args[1]:-}
+case "$cmd" in
+is-enabled)
+    if grep -qxF -- "$unit" "$enabled_file"; then
+        printf 'enabled\n'
+        exit 0
+    fi
+    printf 'disabled\n'
+    exit 1
+    ;;
+enable)
+    if (( user == 0 )) && [[ ${TEST_SYSTEMCTL_FAIL:-0} == 1 && $unit == sddm.service ]]; then
+        printf 'simulated systemctl failure\n' >&2
+        exit 1
+    fi
+    if (( user == 0 )) && [[ ${TEST_SYSTEMCTL_NETWORK_FAIL:-0} == 1 && $unit == NetworkManager.service ]]; then
+        printf 'simulated NetworkManager systemctl failure\n' >&2
+        exit 1
+    fi
+    if (( user == 0 )) && ! grep -qxF -- "$unit" "$enabled_file"; then
+        printf '%s\n' "$unit" >>"$enabled_file"
+    fi
+    exit 0
+    ;;
+disable)
+    if (( user == 0 )); then
+        tmp="$enabled_file.tmp.$$"
+        grep -vxF -- "$unit" "$enabled_file" >"$tmp" 2>/dev/null || true
+        mv -f "$tmp" "$enabled_file"
+    fi
+    exit 0
+    ;;
+*)
+    exit 0
+    ;;
+esac

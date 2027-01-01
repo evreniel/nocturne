@@ -25,7 +25,7 @@ ensure_git() {
         die "git is required and neither sudo nor doas is available."
     fi
     info "git not found; installing git with pacman..."
-    "$privilege" pacman -S --needed --noconfirm git || die "Could not install git."
+    "$privilege" pacman -Syu --needed --noconfirm git || die "Could not install git."
     command -v git >/dev/null 2>&1 || die "git is still unavailable after installation."
 }
 

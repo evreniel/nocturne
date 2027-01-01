@@ -92,6 +92,10 @@ const BLOCKED: &[&str] = &[
     "zip",
 ];
 
+pub const KERNEL_RELEASE: &str = "6.12.1-arch1-1";
+pub const SPOTIFY_VERSION: &str = "1.3.12.2781.g1dd5c2566d12";
+pub const SPICETIFY_VERSION: &str = "2.46.7";
+
 static NEXT: AtomicUsize = AtomicUsize::new(1);
 
 pub fn fixture_root() -> PathBuf {
@@ -118,6 +122,9 @@ pub struct Sandbox {
     pub templates: PathBuf,
     pub pacman: PathBuf,
     pub sandbox_bin: PathBuf,
+    pub spotify: PathBuf,
+    pub pci: PathBuf,
+    pub modules: PathBuf,
     env: BTreeMap<String, String>,
     root_override: Option<PathBuf>,
 }
@@ -136,7 +143,19 @@ impl Sandbox {
         let templates = base.join("templates");
         let pacman = base.join("pacman");
         let sandbox_bin = base.join("sandbox-bin");
-        for dir in [&home, &stubs, &templates, &pacman, &sandbox_bin] {
+        let spotify = base.join("spotify");
+        let pci = base.join("pci");
+        let modules = base.join("modules");
+        for dir in [
+            &home,
+            &stubs,
+            &templates,
+            &pacman,
+            &sandbox_bin,
+            &spotify,
+            &pci,
+            &modules,
+        ] {
             fs::create_dir_all(dir).unwrap();
         }
         make_symlink_farm(&sandbox_bin);
@@ -160,6 +179,31 @@ impl Sandbox {
         }
         fs::write(pacman.join("login-shell"), "/usr/bin/bash\n").unwrap();
         fs::write(pacman.join("installed"), "").unwrap();
+        fs::write(
+            pacman.join("versions"),
+            format!("spotify 1:1.3.12.2781-1\nspicetify-cli {SPICETIFY_VERSION}-2\n"),
+        )
+        .unwrap();
+        fs::write(pacman.join("systemctl-enabled"), "").unwrap();
+        fs::write(
+            pacman.join("pacman.conf"),
+            "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n",
+        )
+        .unwrap();
+        fs::create_dir_all(modules.join(KERNEL_RELEASE)).unwrap();
+        fs::write(modules.join(KERNEL_RELEASE).join("pkgbase"), "linux\n").unwrap();
+        fs::create_dir_all(spotify.join("Apps")).unwrap();
+        fs::write(spotify.join("Apps/xpui.spa"), "stock xpui\n").unwrap();
+        fs::write(spotify.join("Apps/login.spa"), "stock login\n").unwrap();
+        let spotify_bin = spotify.join("spotify");
+        fs::write(
+            &spotify_bin,
+            format!(
+                "#!/usr/bin/env bash\nprintf 'Spotify version %s, Copyright (c) 2026, Spotify Ltd\\n' \"${{TEST_SPOTIFY_VERSION:-{SPOTIFY_VERSION}}}\"\n"
+            ),
+        )
+        .unwrap();
+        set_exec(&spotify_bin);
         Self {
             base,
             home,
@@ -167,6 +211,9 @@ impl Sandbox {
             templates,
             pacman,
             sandbox_bin,
+            spotify,
+            pci,
+            modules,
             env: BTreeMap::new(),
             root_override: None,
         }
@@ -182,6 +229,39 @@ impl Sandbox {
 
     pub fn set_root(&mut self, root: &Path) {
         self.root_override = Some(root.to_path_buf());
+    }
+
+    pub fn set_systemctl_enabled(&self, units: &[&str]) {
+        let mut content = String::new();
+        for unit in units {
+            content.push_str(unit);
+            content.push('\n');
+        }
+        fs::write(self.pacman.join("systemctl-enabled"), content).unwrap();
+    }
+
+    pub fn add_gpu(&self, bdf: &str, vendor: &str, device: &str) {
+        let dir = self.pci.join(bdf);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("vendor"), format!("0x{vendor}\n")).unwrap();
+        fs::write(dir.join("device"), format!("0x{device}\n")).unwrap();
+        fs::write(dir.join("class"), "0x030000\n").unwrap();
+    }
+
+    pub fn set_kernel(&mut self, release: &str, pkgbase: Option<&str>) {
+        self.set_env("NOCTURNE_KERNEL_RELEASE", release);
+        if let Some(pkgbase) = pkgbase {
+            let dir = self.modules.join(release);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("pkgbase"), format!("{pkgbase}\n")).unwrap();
+        }
+    }
+
+    pub fn install_chown_stub(&self) {
+        let path = self.stub("chown");
+        let script = "#!/usr/bin/env bash\nstate=${TEST_PACMAN_STATE:?}\nprintf '%s\\n' \"$*\" >>\"$state/chown.log\"\nif [[ ${TEST_CHOWN_FAIL:-0} == 1 ]]; then\n    printf 'chown: simulated failure\\n' >&2\n    exit 1\nfi\n/usr/bin/chown \"$@\" || exit $?\nargs=(\"$@\")\nlast=\"${args[${#args[@]}-1]}\"\nif [[ -d $last ]]; then\n    chmod -R u+rwX \"$last\"\nfi\n";
+        fs::write(&path, script).unwrap();
+        set_exec(&path);
     }
 
     pub fn path(&self, rel: &str) -> PathBuf {
@@ -316,6 +396,8 @@ impl Sandbox {
             ("TEST_GIT_PULL_FAIL", "0".into()),
             ("TEST_GIT_DIRTY", "0".into()),
             ("TEST_SYSTEMCTL_FAIL", "0".into()),
+            ("TEST_SYSTEMCTL_NETWORK_FAIL", "0".into()),
+            ("TEST_CHOWN_FAIL", "0".into()),
             ("TEST_CHSH_FAIL", "0".into()),
             ("TEST_NPM_FAIL", "0".into()),
             ("TEST_CURL_FAIL", "0".into()),
@@ -323,6 +405,10 @@ impl Sandbox {
             ("TEST_OPENCODE_PLUGIN_FAIL", "0".into()),
             ("TEST_SPICETIFY_FAIL", "0".into()),
             ("TEST_SPICETIFY_DOWNLOAD_FAIL", "0".into()),
+            ("TEST_SPICETIFY_RESTORE_FAIL", "0".into()),
+            ("TEST_SPOTIFY_VERSION", SPOTIFY_VERSION.into()),
+            ("TEST_SPICETIFY_VERSION", SPICETIFY_VERSION.into()),
+            ("TEST_LEGACY_AUR_FAIL", "0".into()),
             ("SHELL", String::new()),
             ("NOCTURNE_BACKUP_RETENTION", String::new()),
             (
@@ -339,6 +425,14 @@ impl Sandbox {
                     .display()
                     .to_string(),
             ),
+            (
+                "NOCTURNE_PACMAN_CONF",
+                self.pacman.join("pacman.conf").display().to_string(),
+            ),
+            ("NOCTURNE_PCI_SYSFS", self.pci.display().to_string()),
+            ("NOCTURNE_MODULES_DIR", self.modules.display().to_string()),
+            ("NOCTURNE_KERNEL_RELEASE", KERNEL_RELEASE.into()),
+            ("NOCTURNE_SPOTIFY_DIR", self.spotify.display().to_string()),
             ("LC_ALL", "C".into()),
             ("NO_COLOR", "1".into()),
             (

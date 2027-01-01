@@ -1,5 +1,5 @@
 use crate::output::{die, info, section, warn};
-use crate::packages::{setup_aur, setup_packages};
+use crate::packages::{ensure_multilib, setup_aur, setup_packages};
 use crate::paths::{
     check_xdg_config_home, init_runtime, retention, retention_apply_defaults, retention_set,
     skip_packages,
@@ -162,12 +162,16 @@ fn cmd_setup(parsed: &Parsed) {
     }
     check_xdg_config_home();
     retention_apply_defaults();
+    if !ensure_multilib() {
+        die("Multilib configuration failed. No dotfiles or user configuration were changed.");
+    }
     setup_apply_options(parsed);
 
     setup_packages();
     if !skip_packages() && !setup_aur() {
         exit(1);
     }
+    crate::hardware::setup_legacy_nvidia_aur();
     crate::managed::setup_dotfiles();
     if !wallpaper_focus_setup() {
         die(&format!(
@@ -216,6 +220,7 @@ fn cmd_setup(parsed: &Parsed) {
         info("SDDM not installed; skipping SDDM theme setup.");
     }
     crate::shell::default_shell_apply();
+    crate::network::setup_networkmanager();
     crate::summary::print_setup_summary();
     let _ = retention();
 }

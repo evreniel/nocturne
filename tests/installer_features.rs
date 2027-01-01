@@ -4,9 +4,15 @@ use common::*;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn repo(rel: &str) -> PathBuf {
     repo_root().join(rel)
+}
+
+fn id_value(flag: &str) -> String {
+    let out = Command::new("id").arg(flag).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
 fn aur_list() -> String {
@@ -17,6 +23,42 @@ fn preinstall_all_sb() -> Sandbox {
     let s = Sandbox::new();
     s.preinstall_all();
     s
+}
+
+fn pacman_install_args(s: &Sandbox) -> Vec<String> {
+    let path = s.pacman.join("pacman_calls.log");
+    assert_file(&path);
+    let calls = read_text(&path);
+    let line = calls
+        .lines()
+        .find(|line| line.contains("-Syu"))
+        .unwrap_or_else(|| panic!("no pacman -Syu call in:\n{calls}"));
+    line.split_whitespace().map(str::to_string).collect()
+}
+
+fn assert_pkg_once(args: &[String], pkg: &str) {
+    let count = args.iter().filter(|item| item.as_str() == pkg).count();
+    assert_eq!(
+        count, 1,
+        "expected package {pkg} exactly once in pacman args: {args:?}"
+    );
+}
+
+fn assert_no_pkg(args: &[String], pkg: &str) {
+    assert!(
+        !args.iter().any(|item| item == pkg),
+        "unexpected package {pkg} in pacman args: {args:?}"
+    );
+}
+
+fn assert_no_pacman_install(s: &Sandbox) {
+    let path = s.pacman.join("pacman_calls.log");
+    if let Ok(calls) = fs::read_to_string(&path) {
+        assert!(
+            !calls.lines().any(|line| line.contains("-S")),
+            "unexpected pacman install call:\n{calls}"
+        );
+    }
 }
 
 #[test]
@@ -33,7 +75,7 @@ fn fixed_package_list() {
         !all.iter().any(|pkg| pkg == "swaylock"),
         "swaylock must not be required"
     );
-    assert_eq!(official.len(), 128, "official package count");
+    assert_eq!(official.len(), 129, "official package count");
     assert_eq!(aur.len(), 13, "AUR package count");
     let mut seen = std::collections::HashSet::new();
     for pkg in &all {
@@ -69,7 +111,7 @@ fn fixed_core_components_and_theme() {
     let s = preinstall_all_sb();
     let out = s.run(&["--skip-packages"]);
     out.ok("core setup exit code");
-    out.contains("Official packages: 128 required");
+    out.contains("Official packages: 129 required");
     out.contains("Dotfile components: niri noctalia kitty fish starship fastfetch btop opencode");
     out.contains(&format!("AUR packages: {}", aur_list()));
     for (target, source) in [
@@ -589,7 +631,7 @@ fn doctor_reports_packages() {
     out.ok("doctor exit code");
     out.contains("AUR helper: yay");
     out.contains("AUR helper: paru not installed");
-    out.contains("Required packages satisfied: 141 of 141");
+    out.contains("Required packages satisfied: 142 of 142");
     out.contains("All required packages are installed.");
 }
 
@@ -621,7 +663,7 @@ fn non_tty_setup_dry_run() {
     let s = Sandbox::new();
     let out = s.run(&["--dry-run"]);
     out.ok("non-TTY setup exit code")
-        .contains("Official packages: 128 required")
+        .contains("Official packages: 129 required")
         .contains("Next steps:");
     assert_absent(&s.path(".config"));
 }
@@ -1685,6 +1727,11 @@ fn spicetify_setup_and_idempotence() {
     assert_copy_of(&desktop, &repo("data/integration/spotify.desktop"));
     assert_eq!(s.mode(&desktop), 0o644, "desktop override mode");
     assert_file(&s.path(".local/state/spicetify/Backup/xpui.spa"));
+    assert_eq_str(
+        &s.read_home(".config/spotify/prefs"),
+        &format!("app.last-launched-version={SPOTIFY_VERSION}\n"),
+        "existing prefs version updated to installed Spotify",
+    );
     let log = read_text(&s.pacman.join("spicetify.log"));
     let harness = read_text(&s.pacman.join("harness.log"));
     assert_contains(&log, "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1");
@@ -1856,22 +1903,33 @@ fn spicetify_theme_and_launcher_backups() {
 }
 
 #[test]
-fn spicetify_skips_apply_without_spotify_prefs() {
+fn spicetify_seeds_prefs_without_first_launch() {
     let s = preinstall_all_sb();
     let out = s.run(&["--skip-packages"]);
-    out.ok("uninitialized Spotify exit code")
-        .contains("Spotify has not been launched yet");
+    out.ok("Spotify setup without first launch exit code")
+        .contains("Spicetify extensions ready: adblock.js spicy-lyrics.mjs")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+    let prefs = s.path(".config/spotify/prefs");
+    assert_file(&prefs);
+    assert_eq_str(
+        &read_text(&prefs),
+        &format!("app.last-launched-version={SPOTIFY_VERSION}\n"),
+        "seeded Spotify prefs",
+    );
+    assert_eq!(s.mode(&prefs), 0o600, "seeded prefs mode");
     assert_file(&s.path(".config/spicetify/Extensions/adblock.js"));
     assert_file(&s.path(".config/spicetify/Extensions/spicy-lyrics.mjs"));
     assert_file(&s.path(".config/spicetify/Themes/Nocturne/user.css"));
     assert_file(&s.path(".local/lib/nocturne/cef-noframe.so"));
     assert_file(&s.path(".local/share/applications/spotify.desktop"));
+    assert_dir(&s.spotify.join("Apps/xpui"));
+    assert_absent(&s.spotify.join("Apps/xpui.spa"));
     let log = read_text(&s.pacman.join("spicetify.log"));
     assert_contains(&log, "spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1");
-    assert!(
-        !log.contains(" apply"),
-        "apply should not run before Spotify creates its prefs file"
-    );
+    assert_contains(&log, &format!("prefs_path {}", prefs.display()));
+    assert_contains(&log, &format!("spotify_path {}", s.spotify.display()));
+    assert_contains(&log, "spicetify -n backup apply");
+    assert!(!read_text(&s.pacman.join("sudo.log")).contains("chown"));
 }
 
 #[test]
@@ -1893,6 +1951,11 @@ fn spicetify_failure_modes() {
         "download failure preserves the existing extension",
     );
     assert_absent(&s.path(".config/spicetify/Extensions/spicy-lyrics.mjs"));
+    assert_eq_str(
+        &s.read_home(".config/spotify/prefs"),
+        "app.last-launched-version=1.2.3\n",
+        "download failure leaves prefs unchanged",
+    );
     assert!(!fs::read_dir(s.path(".config/spicetify/Extensions"))
         .unwrap()
         .any(|e| e
@@ -1903,17 +1966,178 @@ fn spicetify_failure_modes() {
     out.fail("spicetify setup should fail when backup apply fails")
         .contains("Spicetify backup and apply failed.");
     assert_file(&s.path(".config/spicetify/Extensions/spicy-lyrics.mjs"));
-    s.mkdir(&s.path(".local/state/spicetify/Backup"));
-    s.write(
-        &s.path(".local/state/spicetify/Backup/xpui.spa"),
-        "backup\n",
-    );
+    assert_absent(&s.path(".local/state/spicetify/Backup/xpui.spa"));
+    s.run(&["--skip-packages"])
+        .ok("spicetify retry exit code")
+        .contains("Spicetify extensions ready: adblock.js spicy-lyrics.mjs");
     let out = s.run_env(&[("TEST_SPICETIFY_FAIL", "1")], &["--skip-packages"]);
     out.fail("spicetify setup should fail when apply fails")
         .contains("Spicetify apply failed.");
     s.run(&["--skip-packages"])
-        .ok("spicetify retry exit code")
-        .contains("Spicetify extensions ready: adblock.js spicy-lyrics.mjs");
+        .ok("spicetify final retry exit code")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+}
+
+#[test]
+fn spicetify_apply_failure_cleans_seeded_prefs() {
+    let s = preinstall_all_sb();
+    let prefs = s.path(".config/spotify/prefs");
+    let out = s.run_env(&[("TEST_SPICETIFY_FAIL", "1")], &["--skip-packages"]);
+    out.fail("seed failure setup")
+        .contains("Spicetify backup and apply failed.");
+    assert_absent(&prefs);
+    let out = s.run_env(
+        &[
+            ("TEST_SPICETIFY_FAIL", "1"),
+            ("TEST_SPICETIFY_MUTATE_PREFS", "1"),
+        ],
+        &["--skip-packages"],
+    );
+    out.fail("mutated seed failure setup")
+        .contains("Spicetify backup and apply failed.");
+    assert_eq_str(
+        &read_text(&prefs),
+        &format!("app.last-launched-version={SPOTIFY_VERSION}\napp.user-touched=1\n"),
+        "changed seeded prefs must survive apply failure",
+    );
+    s.run(&["--skip-packages"])
+        .ok("retry after preserved seed")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+}
+
+#[test]
+fn spicetify_updates_prefs_version_preserving_lines() {
+    let s = preinstall_all_sb();
+    let prefs = s.write_home(
+        ".config/spotify/prefs",
+        "app.some-setting=keep\napp.last-launched-version=1.2.3\napp.other=also\n",
+    );
+    fs::set_permissions(&prefs, fs::Permissions::from_mode(0o640)).unwrap();
+    s.run(&["--skip-packages"])
+        .ok("prefs version update setup exit code")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+    assert_eq_str(
+        &read_text(&prefs),
+        &format!(
+            "app.some-setting=keep\napp.last-launched-version={SPOTIFY_VERSION}\napp.other=also\n"
+        ),
+        "prefs version update preserves other lines",
+    );
+    assert_eq!(s.mode(&prefs), 0o640, "prefs mode preserved on update");
+}
+
+#[test]
+fn spicetify_missing_prefs_version_key_stays_pending() {
+    let s = preinstall_all_sb();
+    let prefs = s.write_home(".config/spotify/prefs", "other=keep\n");
+    fs::set_permissions(&prefs, fs::Permissions::from_mode(0o600)).unwrap();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("missing prefs key setup exit code")
+        .contains("Spotify prefs has no app.last-launched-version entry; it was left unchanged")
+        .contains("Spicetify: pending (Spotify prefs has no app.last-launched-version entry)");
+    assert_eq_str(
+        &read_text(&prefs),
+        "other=keep\n",
+        "prefs without version key must not be edited",
+    );
+    assert_eq!(s.mode(&prefs), 0o600, "prefs mode unchanged");
+    let log = read_text(&s.pacman.join("spicetify.log"));
+    assert_contains(&log, "spicetify -n config extensions adblock.js");
+    assert!(
+        !log.contains(" apply"),
+        "apply must be skipped without prefs version"
+    );
+    let out = s.run(&["doctor"]);
+    out.ok("doctor pending Spicetify exit code")
+        .contains("Spicetify: pending (Spotify prefs has no app.last-launched-version entry)");
+    assert_eq_str(
+        &read_text(&prefs),
+        "other=keep\n",
+        "doctor must not edit prefs",
+    );
+    assert_eq!(s.mode(&prefs), 0o600, "doctor must not change prefs mode");
+}
+
+#[test]
+fn spicetify_restores_stale_backup_for_applied_apps() {
+    let s = preinstall_all_sb();
+    let apps = s.spotify.join("Apps");
+    fs::remove_file(apps.join("xpui.spa")).unwrap();
+    fs::remove_file(apps.join("login.spa")).unwrap();
+    s.mkdir(&apps.join("xpui"));
+    s.mkdir(&apps.join("login"));
+    s.write(&apps.join("xpui/index.js"), "applied xpui\n");
+    s.write(&apps.join("login/index.html"), "applied login\n");
+    let backup = s.path(".local/state/spicetify/Backup");
+    s.write(&backup.join("xpui.spa"), "old backup xpui\n");
+    s.write(&backup.join("login.spa"), "old backup login\n");
+    s.write_home(
+        ".config/spicetify/config-xpui.ini",
+        "[Setting]\ncurrent_theme = old\n\n[Backup]\nversion = 1.0.0\nwith = 2.0.0\n",
+    );
+    let out = s.run(&["--skip-packages"]);
+    out.ok("stale backup setup exit code")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+    let log = read_text(&s.pacman.join("spicetify.log"));
+    let restore_at = log
+        .find("spicetify -n restore backup")
+        .expect("restore backup command expected");
+    let backup_apply_at = log
+        .find("spicetify -n backup apply")
+        .expect("backup apply command expected");
+    assert!(
+        restore_at < backup_apply_at,
+        "restore must run before backup apply:\n{log}"
+    );
+    let config = s.read_home(".config/spicetify/config-xpui.ini");
+    assert_contains(&config, &format!("version = {SPOTIFY_VERSION}"));
+    assert_contains(&config, &format!("with = {SPICETIFY_VERSION}"));
+    assert_contains(&config, "current_theme = Nocturne");
+    assert_dir(&apps.join("xpui"));
+    assert_absent(&apps.join("xpui.spa"));
+    assert_file(&backup.join("xpui.spa"));
+    assert_eq_str(
+        &s.read_home(".config/spotify/prefs"),
+        &format!("app.last-launched-version={SPOTIFY_VERSION}\n"),
+        "prefs seeded before backup repair",
+    );
+}
+
+#[test]
+fn spicetify_handles_spotify_ownership_when_needed() {
+    let s = preinstall_all_sb();
+    s.install_chown_stub();
+    fs::set_permissions(&s.spotify, fs::Permissions::from_mode(0o555)).unwrap();
+    fs::set_permissions(s.spotify.join("Apps"), fs::Permissions::from_mode(0o555)).unwrap();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("ownership repair setup exit code")
+        .contains("Spotify files made writable:")
+        .contains("Spicetify: applied (matching backup and applied applications)");
+    let uid = id_value("-u");
+    let gid = id_value("-g");
+    let expected = format!("chown -R {uid}:{gid} {}", s.spotify.display());
+    assert_contains(&read_text(&s.pacman.join("sudo.log")), &expected);
+    assert_contains(
+        &read_text(&s.pacman.join("chown.log")),
+        &format!("-R {uid}:{gid} {}", s.spotify.display()),
+    );
+
+    let s = preinstall_all_sb();
+    s.install_chown_stub();
+    fs::set_permissions(&s.spotify, fs::Permissions::from_mode(0o555)).unwrap();
+    fs::set_permissions(s.spotify.join("Apps"), fs::Permissions::from_mode(0o555)).unwrap();
+    let out = s.run_env(&[("TEST_CHOWN_FAIL", "1")], &["--skip-packages"]);
+    out.ok("ownership failure must not fail setup")
+        .contains("Could not make")
+        .contains("Spicetify setup will continue, but apply is pending")
+        .contains("Spicetify: pending (Spotify files are not writable by the current user)");
+    let log = read_text(&s.pacman.join("spicetify.log"));
+    assert!(
+        !log.contains(" apply"),
+        "apply must be skipped when ownership fails"
+    );
+    fs::set_permissions(&s.spotify, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(s.spotify.join("Apps"), fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]
@@ -2008,8 +2232,14 @@ fn spicetify_dry_run_and_missing() {
     ));
     out.contains(&format!("[dry-run] install Spotify launcher override at {}/.local/share/applications/spotify.desktop", s.home.display()));
     out.contains("[dry-run] spicetify -n config extensions adblock.js extensions spicy-lyrics.mjs current_theme Nocturne color_scheme Nocturne inject_css 1 inject_theme_js 0 replace_colors 1");
+    out.contains(&format!(
+        "[dry-run] seed Spotify prefs at {} with app.last-launched-version mode 600",
+        s.path(".config/spotify/prefs").display()
+    ));
     out.contains("[dry-run] spicetify -n backup apply");
     assert_absent(&s.path(".config"));
+    assert_absent(&s.pacman.join("sudo.log"));
+    assert_absent(&s.pacman.join("chown.log"));
     let out = s.run(&["--skip-packages"]);
     out.ok("missing spicetify should not fail skip-packages setup")
         .contains("spicetify is not installed; skipping Spicetify setup.");
@@ -2286,4 +2516,568 @@ fn wallpaper_focus_build_failure() {
         leftovers, 0,
         "failed wallpaper focus build should clean its staging file"
     );
+}
+
+#[test]
+fn multilib_enables_commented_block_with_backup() {
+    let s = preinstall_all_sb();
+    let conf = s.pacman.join("pacman.conf");
+    let original = "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n#SigLevel = PackageRequired\n";
+    fs::write(&conf, original).unwrap();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("multilib enable exit code")
+        .contains("Multilib repository enabled.");
+    assert_eq_str(
+        &s.read(&conf),
+        "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\nSigLevel = PackageRequired\n",
+        "multilib block enabled",
+    );
+    let backup = s.path(".local/state/nocturne/system-backups/pacman.conf");
+    assert_eq_str(&s.read(&backup), original, "pacman.conf backup");
+    assert_eq!(s.mode(&backup), 0o600, "backup mode");
+    let sudo = read_text(&s.pacman.join("sudo.log"));
+    assert_contains(&sudo, "install -o root -g root -m 644");
+    assert_contains(&sudo, "mv -f");
+    assert!(
+        !fs::read_dir(&s.pacman).unwrap().any(|entry| entry
+            .ok()
+            .map(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .contains(".pacman.conf.nocturne."))
+            .unwrap_or(false)),
+        "staged pacman.conf temporary file left behind"
+    );
+    assert_copy_of(
+        &s.path(".config/nocturne/niri/config.kdl"),
+        &repo("stow/niri/.config/nocturne/niri/config.kdl"),
+    );
+}
+
+#[test]
+fn multilib_appends_missing_block() {
+    let s = preinstall_all_sb();
+    let conf = s.pacman.join("pacman.conf");
+    let original = "[options]\nArchitecture = auto\n[core]\nInclude = /etc/pacman.d/mirrorlist";
+    fs::write(&conf, original).unwrap();
+    s.run(&["--skip-packages"])
+        .ok("missing multilib exit code")
+        .contains("Multilib repository enabled.");
+    assert_eq_str(
+        &s.read(&conf),
+        "[options]\nArchitecture = auto\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n",
+        "missing multilib block appended",
+    );
+    assert_eq_str(
+        &s.read(&s.path(".local/state/nocturne/system-backups/pacman.conf")),
+        original,
+        "missing block backup",
+    );
+}
+
+#[test]
+fn multilib_active_config_is_untouched() {
+    let s = preinstall_all_sb();
+    let conf = s.pacman.join("pacman.conf");
+    let original = read_text(&conf);
+    let out = s.run(&["--skip-packages"]);
+    out.ok("active multilib exit code")
+        .contains("Multilib repository is enabled.");
+    assert_eq_str(&s.read(&conf), &original, "active pacman.conf unchanged");
+    assert_absent(&s.path(".local/state/nocturne/system-backups/pacman.conf"));
+    let sudo = read_text(&s.pacman.join("sudo.log"));
+    assert!(
+        !sudo.contains("pacman.conf"),
+        "active multilib must not call sudo for pacman.conf:\n{sudo}"
+    );
+}
+
+#[test]
+fn multilib_dry_run_prints_without_writing() {
+    let s = Sandbox::new();
+    let conf = s.pacman.join("pacman.conf");
+    let original = "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n";
+    fs::write(&conf, original).unwrap();
+    let out = s.run(&["--dry-run"]);
+    out.ok("multilib dry-run exit code")
+        .contains("[dry-run] back up")
+        .contains("[dry-run] sudo install -o root -g root -m 644")
+        .contains("[dry-run] sudo mv -f");
+    assert_eq_str(
+        &s.read(&conf),
+        original,
+        "dry-run must not rewrite pacman.conf",
+    );
+    assert_absent(&s.path(".local/state/nocturne/system-backups/pacman.conf"));
+    assert_absent(&s.pacman.join("sudo.log"));
+}
+
+#[test]
+fn multilib_write_failure_aborts_before_dotfiles() {
+    let mut s = Sandbox::new();
+    let conf = s.path("missing-etc/pacman.conf");
+    s.set_env("NOCTURNE_PACMAN_CONF", &conf.display().to_string());
+    let out = s.run(&["--skip-packages"]);
+    out.fail("multilib write failure setup")
+        .contains("Multilib configuration failed. No dotfiles or user configuration were changed.");
+    assert_absent(&s.path(".config/nocturne"));
+    assert_absent(&s.path(".local/state/nocturne/theme"));
+}
+
+#[test]
+fn multilib_skipped_without_pacman() {
+    let s = Sandbox::new();
+    fs::remove_file(s.stub("pacman")).unwrap();
+    let conf = s.pacman.join("pacman.conf");
+    let commented =
+        "[options]\nArchitecture = auto\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n";
+    fs::write(&conf, commented).unwrap();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("non-Arch multilib skip exit code")
+        .contains("pacman not found; skipping multilib configuration.");
+    assert_eq_str(
+        &s.read(&conf),
+        commented,
+        "non-Arch leaves pacman.conf untouched",
+    );
+    assert_absent(&s.path(".local/state/nocturne/system-backups/pacman.conf"));
+    assert_absent(&s.pacman.join("sudo.log"));
+}
+
+#[test]
+fn gpu_intel_packages() {
+    let s = preinstall_all_sb();
+    s.add_gpu("0000:00:02.0", "8086", "1234");
+    let out = s.run(&[]);
+    out.ok("Intel GPU setup exit code")
+        .contains("GPU: Intel GPU 0000:00:02.0")
+        .contains("GPU status: ready");
+    let args = pacman_install_args(&s);
+    for pkg in [
+        "mesa",
+        "vulkan-intel",
+        "lib32-mesa",
+        "lib32-vulkan-intel",
+        "linux-firmware-intel",
+    ] {
+        assert_pkg_once(&args, pkg);
+    }
+    for pkg in [
+        "vulkan-radeon",
+        "linux-firmware-amdgpu",
+        "linux-firmware-radeon",
+        "nvidia-utils",
+        "nvidia-open",
+    ] {
+        assert_no_pkg(&args, pkg);
+    }
+}
+
+#[test]
+fn gpu_amd_packages() {
+    let s = preinstall_all_sb();
+    s.add_gpu("0000:00:02.0", "1002", "744c");
+    let out = s.run(&[]);
+    out.ok("AMD GPU setup exit code")
+        .contains("GPU: AMD GPU 0000:00:02.0")
+        .contains("GPU status: ready");
+    let args = pacman_install_args(&s);
+    for pkg in [
+        "mesa",
+        "vulkan-radeon",
+        "lib32-mesa",
+        "lib32-vulkan-radeon",
+        "linux-firmware-amdgpu",
+        "linux-firmware-radeon",
+    ] {
+        assert_pkg_once(&args, pkg);
+    }
+    for pkg in [
+        "vulkan-intel",
+        "linux-firmware-intel",
+        "nvidia-utils",
+        "nvidia-open",
+    ] {
+        assert_no_pkg(&args, pkg);
+    }
+}
+
+#[test]
+fn gpu_hybrid_deduplicates_packages() {
+    let s = preinstall_all_sb();
+    s.add_gpu("0000:00:02.0", "8086", "1234");
+    s.add_gpu("0000:01:00.0", "10de", "1e02");
+    let out = s.run(&[]);
+    out.ok("hybrid GPU setup exit code").contains(
+        "GPU: Intel GPU 0000:00:02.0, NVIDIA 10de:1e02 0000:01:00.0 [modern (nvidia-open)]",
+    );
+    let args = pacman_install_args(&s);
+    for pkg in [
+        "mesa",
+        "vulkan-intel",
+        "lib32-mesa",
+        "lib32-vulkan-intel",
+        "linux-firmware-intel",
+        "nvidia-utils",
+        "lib32-nvidia-utils",
+        "linux-firmware-nvidia",
+        "nvidia-open",
+    ] {
+        assert_pkg_once(&args, pkg);
+    }
+    for pkg in ["nvidia-open-lts", "nvidia-open-dkms"] {
+        assert_no_pkg(&args, pkg);
+    }
+}
+
+#[test]
+fn nvidia_modern_kernel_packages() {
+    type Case = (
+        &'static str,
+        Option<&'static str>,
+        &'static str,
+        &'static [&'static str],
+        &'static [&'static str],
+    );
+    let cases: [Case; 3] = [
+        (
+            "6.12.1-arch1-1",
+            Some("linux"),
+            "linux",
+            &["nvidia-open"],
+            &[
+                "nvidia-open-lts",
+                "nvidia-open-dkms",
+                "dkms",
+                "linux-headers",
+            ],
+        ),
+        (
+            "6.12.1-1-lts",
+            Some("linux-lts"),
+            "linux-lts",
+            &["nvidia-open-lts"],
+            &[
+                "nvidia-open",
+                "nvidia-open-dkms",
+                "dkms",
+                "linux-lts-headers",
+            ],
+        ),
+        (
+            "6.12.1-zen1-1-zen",
+            Some("linux-zen"),
+            "linux-zen",
+            &["nvidia-open-dkms", "dkms", "linux-zen-headers"],
+            &["nvidia-open", "nvidia-open-lts", "linux-headers"],
+        ),
+    ];
+    for (release, pkgbase, label, expected, absent) in cases {
+        let mut s = preinstall_all_sb();
+        s.set_kernel(release, pkgbase);
+        s.add_gpu("0000:01:00.0", "10de", "1e02");
+        let out = s.run(&[]);
+        out.ok(&format!("NVIDIA {label} setup exit code"))
+            .contains("GPU status: ready");
+        let args = pacman_install_args(&s);
+        for pkg in [
+            "nvidia-utils",
+            "lib32-nvidia-utils",
+            "linux-firmware-nvidia",
+        ] {
+            assert_pkg_once(&args, pkg);
+        }
+        for pkg in expected {
+            assert_pkg_once(&args, pkg);
+        }
+        for pkg in absent {
+            assert_no_pkg(&args, pkg);
+        }
+    }
+}
+
+#[test]
+fn nvidia_custom_kernel_without_headers_skips_driver() {
+    let mut s = preinstall_all_sb();
+    s.set_kernel("6.12.1-custom", Some("linux-custom"));
+    s.add_gpu("0000:01:00.0", "10de", "1e02");
+    let out = s.run(&[]);
+    out.ok("custom kernel setup exit code")
+        .contains("Cannot determine kernel headers for kernel 6.12.1-custom; NVIDIA driver skipped.")
+        .contains("GPU status: pending (Cannot determine kernel headers for kernel 6.12.1-custom; NVIDIA driver skipped.)")
+        .not_contains("GPU packages:");
+    assert_no_pacman_install(&s);
+    assert_copy_of(
+        &s.path(".config/nocturne/niri/config.kdl"),
+        &repo("stow/niri/.config/nocturne/niri/config.kdl"),
+    );
+}
+
+#[test]
+fn nvidia_preserves_existing_module() {
+    let s = preinstall_all_sb();
+    s.preinstall("nvidia-open");
+    s.add_gpu("0000:01:00.0", "10de", "1e02");
+    let out = s.run(&[]);
+    out.ok("existing NVIDIA module setup exit code")
+        .contains("Keeping installed NVIDIA kernel module package: nvidia-open")
+        .contains("GPU status: ready");
+    let args = pacman_install_args(&s);
+    for pkg in [
+        "nvidia-utils",
+        "lib32-nvidia-utils",
+        "linux-firmware-nvidia",
+    ] {
+        assert_pkg_once(&args, pkg);
+    }
+    for pkg in [
+        "nvidia-open",
+        "nvidia-open-lts",
+        "nvidia-open-dkms",
+        "dkms",
+        "linux-headers",
+    ] {
+        assert_no_pkg(&args, pkg);
+    }
+}
+
+#[test]
+fn nvidia_legacy_generations_select_aur_stack() {
+    for (device, branch) in [
+        ("1b80", "580xx"),
+        ("0fc6", "470xx"),
+        ("0dc4", "390xx"),
+        ("0191", "340xx"),
+    ] {
+        let s = preinstall_all_sb();
+        s.install_fixture_stub("paru");
+        s.add_gpu("0000:01:00.0", "10de", device);
+        let expected =
+            format!("nvidia-{branch}-dkms nvidia-{branch}-utils lib32-nvidia-{branch}-utils");
+        let out = s.run(&[]);
+        out.ok(&format!("legacy NVIDIA {branch} setup exit code"))
+            .contains(&format!(
+                "Legacy NVIDIA {branch} packages ready: {expected}"
+            ))
+            .contains(&format!("Legacy NVIDIA AUR: {expected}"))
+            .contains("GPU status: ready");
+        let args = pacman_install_args(&s);
+        for pkg in ["dkms", "linux-headers"] {
+            assert_pkg_once(&args, pkg);
+        }
+        let paru = read_text(&s.pacman.join("paru.log"));
+        assert_contains(&paru, &format!("-S --needed --noconfirm {expected}"));
+        assert_not_contains(&paru, "spicetify-cli");
+    }
+}
+
+#[test]
+fn nvidia_legacy_preserves_existing_module() {
+    let s = preinstall_all_sb();
+    s.install_fixture_stub("paru");
+    s.preinstall("nvidia-470xx-dkms");
+    s.add_gpu("0000:01:00.0", "10de", "0fc6");
+    let out = s.run(&[]);
+    out.ok("legacy existing module setup exit code")
+        .contains("Keeping installed NVIDIA kernel module package: nvidia-470xx-dkms")
+        .contains("Legacy NVIDIA 470xx packages ready: nvidia-470xx-utils lib32-nvidia-470xx-utils")
+        .contains("GPU status: ready");
+    assert_no_pacman_install(&s);
+    let paru = read_text(&s.pacman.join("paru.log"));
+    assert_contains(
+        &paru,
+        "-S --needed --noconfirm nvidia-470xx-utils lib32-nvidia-470xx-utils",
+    );
+    assert_not_contains(&paru, "nvidia-470xx-dkms");
+}
+
+#[test]
+fn nvidia_legacy_aur_failure_is_pending_not_fatal() {
+    let s = preinstall_all_sb();
+    s.install_fixture_stub("paru");
+    s.add_gpu("0000:01:00.0", "10de", "1b80");
+    let out = s.run_env(&[("TEST_LEGACY_AUR_FAIL", "1")], &[]);
+    out.ok("legacy AUR failure setup exit code")
+        .contains("Legacy NVIDIA 580xx AUR packages failed to install")
+        .contains("GPU status: pending (Legacy NVIDIA 580xx AUR packages failed to install");
+    assert_copy_of(
+        &s.path(".config/nocturne/niri/config.kdl"),
+        &repo("stow/niri/.config/nocturne/niri/config.kdl"),
+    );
+    let doctor = s.run(&["doctor"]);
+    doctor
+        .ok("doctor after legacy AUR failure exit code")
+        .contains("Legacy NVIDIA 580xx packages missing:");
+}
+
+#[test]
+fn gpu_unknown_and_virtual_devices_warn_only() {
+    let s = preinstall_all_sb();
+    s.add_gpu("0000:00:02.0", "1af4", "1050");
+    s.add_gpu("0000:01:00.0", "10de", "dead");
+    s.add_gpu("0000:02:00.0", "9999", "beef");
+    let out = s.run(&[]);
+    out.ok("unknown GPU setup exit code")
+        .contains("Virtual GPU detected (virtio)")
+        .contains("Unknown NVIDIA GPU PCI ID 10de:dead")
+        .contains("Unknown GPU vendor 9999:beef")
+        .contains("GPU: virtio virtual GPU 0000:00:02.0, NVIDIA unknown device 10de:dead 0000:01:00.0, unknown GPU vendor 9999:beef 0000:02:00.0");
+    assert_no_pacman_install(&s);
+}
+
+#[test]
+fn gpu_installed_packages_skip_pacman() {
+    let s = preinstall_all_sb();
+    for pkg in [
+        "mesa",
+        "vulkan-intel",
+        "lib32-mesa",
+        "lib32-vulkan-intel",
+        "linux-firmware-intel",
+    ] {
+        s.preinstall(pkg);
+    }
+    s.add_gpu("0000:00:02.0", "8086", "1234");
+    let out = s.run(&[]);
+    out.ok("preinstalled GPU setup exit code")
+        .contains("All required packages are installed.")
+        .contains("GPU: Intel GPU 0000:00:02.0");
+    assert_no_pacman_install(&s);
+}
+
+#[test]
+fn networkmanager_enabled_at_end_without_now() {
+    let s = preinstall_all_sb();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("NetworkManager setup exit code")
+        .contains("NetworkManager service enabled.")
+        .contains("NetworkManager: enabled (NetworkManager.service)");
+    let systemctl = read_text(&s.pacman.join("systemctl.log"));
+    assert_contains(&systemctl, "enable NetworkManager.service");
+    assert_not_contains(&systemctl, "--now");
+    assert!(
+        read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .any(|line| line == "NetworkManager.service"),
+        "NetworkManager should be enabled"
+    );
+    let doctor = s.run(&["doctor"]);
+    doctor
+        .ok("doctor NetworkManager exit code")
+        .contains("NetworkManager: enabled (NetworkManager.service)");
+}
+
+#[test]
+fn networkmanager_already_enabled_is_idempotent() {
+    let s = preinstall_all_sb();
+    s.set_systemctl_enabled(&["NetworkManager.service"]);
+    let out = s.run(&["--skip-packages"]);
+    out.ok("already enabled NetworkManager exit code")
+        .contains("NetworkManager service is already enabled.")
+        .contains("NetworkManager: enabled (NetworkManager.service)");
+    let systemctl = read_text(&s.pacman.join("systemctl.log"));
+    assert_not_contains(&systemctl, "enable NetworkManager.service");
+    assert_eq!(
+        read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .filter(|line| *line == "NetworkManager.service")
+            .count(),
+        1,
+        "already enabled unit unchanged"
+    );
+}
+
+#[test]
+fn networkmanager_dry_run_prints_without_enabling() {
+    let s = preinstall_all_sb();
+    let out = s.run(&["--dry-run"]);
+    out.ok("NetworkManager dry-run exit code")
+        .contains("[dry-run] sudo systemctl enable NetworkManager.service");
+    let systemctl = read_text(&s.pacman.join("systemctl.log"));
+    assert_not_contains(&systemctl, "enable NetworkManager.service");
+    assert!(
+        !read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .any(|line| line == "NetworkManager.service"),
+        "dry-run leaves NetworkManager disabled"
+    );
+}
+
+#[test]
+fn networkmanager_skip_packages_requires_installed_package() {
+    let s = Sandbox::new();
+    let out = s.run(&["--skip-packages"]);
+    out.ok("skip-packages without NetworkManager exit code")
+        .contains("NetworkManager is not installed; skipping service enable.");
+    assert!(
+        !read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .any(|line| line == "NetworkManager.service"),
+        "missing package does not enable NetworkManager"
+    );
+
+    let s = Sandbox::new();
+    s.preinstall("networkmanager");
+    let out = s.run(&["--skip-packages"]);
+    out.ok("skip-packages with NetworkManager exit code")
+        .contains("NetworkManager service enabled.");
+    assert!(
+        read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .any(|line| line == "NetworkManager.service"),
+        "installed package enables NetworkManager"
+    );
+}
+
+#[test]
+fn networkmanager_systemctl_failure_warns_and_continues() {
+    let s = preinstall_all_sb();
+    let out = s.run_env(
+        &[("TEST_SYSTEMCTL_NETWORK_FAIL", "1")],
+        &["--skip-packages"],
+    );
+    out.ok("NetworkManager failure exit code")
+        .contains("Could not enable NetworkManager service.")
+        .contains("NetworkManager: not enabled (NetworkManager.service)");
+    assert!(
+        !read_text(&s.pacman.join("systemctl-enabled"))
+            .lines()
+            .any(|line| line == "NetworkManager.service"),
+        "failed enable leaves unit disabled"
+    );
+    assert_copy_of(
+        &s.path(".config/nocturne/niri/config.kdl"),
+        &repo("stow/niri/.config/nocturne/niri/config.kdl"),
+    );
+}
+
+#[test]
+fn networkmanager_conflicting_services_block_enable() {
+    for unit in nocturne::network::CONFLICTS {
+        let s = preinstall_all_sb();
+        s.set_systemctl_enabled(&[unit]);
+        let out = s.run(&["--skip-packages"]);
+        out.ok(&format!("conflict {unit} setup exit code"))
+            .contains(&format!(
+                "NetworkManager was not enabled because another network manager is enabled: {unit}."
+            ))
+            .contains(&format!("  sudo systemctl disable --now {unit}"))
+            .contains("  sudo systemctl enable --now NetworkManager.service")
+            .contains(&format!(
+                "NetworkManager: not enabled (NetworkManager.service); conflicting enabled units: {unit}"
+            ));
+        let systemctl = read_text(&s.pacman.join("systemctl.log"));
+        assert_not_contains(&systemctl, "enable NetworkManager.service");
+        assert!(
+            !read_text(&s.pacman.join("systemctl-enabled"))
+                .lines()
+                .any(|line| line == "NetworkManager.service"),
+            "conflicting unit blocks NetworkManager enable"
+        );
+        let doctor = s.run(&["doctor"]);
+        doctor
+            .ok(&format!("conflict {unit} doctor exit code"))
+            .contains("NetworkManager conflicts with enabled network services.")
+            .contains(&format!("  sudo systemctl disable --now {unit}"));
+    }
 }

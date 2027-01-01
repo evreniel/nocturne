@@ -26,6 +26,27 @@ rust_usable() {
         cargo --version >/dev/null 2>&1
 }
 
+linker_usable() {
+    local compiler
+    for compiler in cc gcc clang; do
+        if command -v "$compiler" >/dev/null 2>&1 &&
+            "$compiler" --version >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+privilege_cmd() {
+    if command -v sudo >/dev/null 2>&1; then
+        printf 'sudo\n'
+    elif command -v doas >/dev/null 2>&1; then
+        printf 'doas\n'
+    else
+        return 1
+    fi
+}
+
 dry_run=0
 for arg in "$@"; do
     case "$arg" in
@@ -38,36 +59,57 @@ for arg in "$@"; do
     esac
 done
 
-if ! rust_usable; then
+if ! rust_usable || ! linker_usable; then
     if ((dry_run)); then
-        printf '  [dry-run] Rust toolchain not found; would ensure rustup and stable toolchain\n' >&2
+        if ! rust_usable; then
+            printf '  [dry-run] Rust toolchain not found; would ensure rustup and stable toolchain\n' >&2
+        fi
+        if ! linker_usable; then
+            printf '  [dry-run] C linker not found; would ensure gcc\n' >&2
+        fi
         printf '  [dry-run] cargo build --release --locked --offline --manifest-path %s/Cargo.toml\n' "$NOCTURNE_ROOT" >&2
         printf '  [dry-run] %s --dry-run %s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/nocturne/build/release/nocturne" "$*" >&2
         exit 0
     fi
-    if command -v rustup >/dev/null 2>&1; then
-        rustup default stable --profile minimal || die "Could not install the stable Rust toolchain with rustup."
-    elif command -v pacman >/dev/null 2>&1; then
-        if command -v sudo >/dev/null 2>&1; then
-            privilege=sudo
-        elif command -v doas >/dev/null 2>&1; then
-            privilege=doas
-        else
-            die "Rust is required, and neither sudo nor doas is available to install rustup."
+    if command -v pacman >/dev/null 2>&1; then
+        privilege=$(privilege_cmd) ||
+            die "Rust or a C linker is required, and neither sudo nor doas is available to install packages."
+        packages=()
+        if ! rust_usable; then
+            packages+=(rustup)
         fi
-        "$privilege" pacman -S --needed --noconfirm rustup || die "Could not install rustup."
-        if ! command -v rustup >/dev/null 2>&1 ||
-            ! rustup default stable --profile minimal; then
-            die "Could not install the stable Rust toolchain."
+        if ! linker_usable; then
+            packages+=(gcc)
+        fi
+        if ((${#packages[@]})); then
+            "$privilege" pacman -Syu --needed --noconfirm "${packages[@]}" ||
+                die "Could not install required packages: ${packages[*]}."
+        fi
+        if ! rust_usable; then
+            if command -v rustup >/dev/null 2>&1; then
+                rustup default stable --profile minimal ||
+                    die "Could not install the stable Rust toolchain with rustup."
+            else
+                die "rustup is unavailable after installation."
+            fi
+        fi
+    elif ! rust_usable; then
+        if command -v rustup >/dev/null 2>&1; then
+            rustup default stable --profile minimal ||
+                die "Could not install the stable Rust toolchain with rustup."
+        else
+            command -v curl >/dev/null 2>&1 ||
+                die "Rust is required, and curl is unavailable to install rustup."
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+                sh -s -- -y --profile minimal || die "Could not install Rust with rustup."
         fi
     else
-        command -v curl >/dev/null 2>&1 || die "Rust is required, and curl is unavailable to install rustup."
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
-            sh -s -- -y --profile minimal || die "Could not install Rust with rustup."
+        die "A C linker is required to build Nocturne, and no supported linker was found."
     fi
     export PATH="$HOME/.cargo/bin:$PATH"
     hash -r 2>/dev/null || true
     rust_usable || die "Rust toolchain is required; rustc and cargo are still unavailable."
+    linker_usable || die "C linker is required to build Nocturne; install gcc or another C compiler."
 fi
 
 build_dir="${XDG_CACHE_HOME:-$HOME/.cache}/nocturne/build"

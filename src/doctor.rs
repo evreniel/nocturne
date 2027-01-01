@@ -5,7 +5,8 @@ use crate::managed::{
 };
 use crate::output::{info, ok, section, warn};
 use crate::packages::{
-    aur_helper_installed, collect_missing, fonts_available, is_arch, package_satisfied, PackageSet,
+    aur_helper_installed, collect_missing, fonts_available, is_arch, multilib_state,
+    package_satisfied, MultilibState, PackageSet,
 };
 use crate::paths::{home, retention};
 use crate::process::{capture, command_exists, current_uid, privilege_command};
@@ -169,15 +170,106 @@ fn doctor_dotfiles() {
     info(&format!("Backup retention: {} snapshot(s)", retention()));
 }
 
+fn doctor_system() {
+    section("System");
+    let conf = crate::packages::pacman_conf_path();
+    match multilib_state() {
+        MultilibState::Active => ok("Multilib repository enabled"),
+        MultilibState::Commented => info(&format!(
+            "Multilib repository disabled (commented in {})",
+            conf.display()
+        )),
+        MultilibState::Missing => info(&format!(
+            "Multilib repository disabled (missing from {})",
+            conf.display()
+        )),
+    }
+    if package_satisfied("networkmanager") {
+        ok("package networkmanager");
+    } else {
+        info("missing package networkmanager");
+    }
+    let network = crate::network::status();
+    info(&format!(
+        "NetworkManager: {}",
+        crate::network::status_line(&network)
+    ));
+    if !network.conflicts.is_empty() {
+        warn("NetworkManager conflicts with enabled network services.");
+        info("Manual switch commands:");
+        for unit in &network.conflicts {
+            info(&format!("  sudo systemctl disable --now {unit}"));
+        }
+        info("  sudo systemctl enable --now NetworkManager.service");
+    }
+}
+
+fn doctor_hardware() {
+    section("Hardware");
+    let hardware = crate::hardware::plan();
+    for warning in &hardware.warnings {
+        warn(warning);
+    }
+    if hardware.devices.is_empty() {
+        info("No PCI display devices detected");
+    } else {
+        for device in &hardware.devices {
+            info(&format!("GPU: {}", device.description()));
+        }
+    }
+    if !hardware.official_packages.is_empty() {
+        info(&format!(
+            "GPU packages selected: {}",
+            hardware.official_packages.join(" ")
+        ));
+    }
+    if let Some(legacy) = &hardware.legacy {
+        let missing: Vec<&String> = legacy
+            .packages
+            .iter()
+            .filter(|pkg| !package_satisfied(pkg))
+            .collect();
+        if missing.is_empty() {
+            ok(&format!(
+                "Legacy NVIDIA {} packages ready: {}",
+                legacy.family,
+                legacy.packages.join(" ")
+            ));
+        } else {
+            info(&format!(
+                "Legacy NVIDIA {} packages missing: {}",
+                legacy.family,
+                missing
+                    .iter()
+                    .map(|pkg| pkg.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+        }
+    }
+    if let Some(reason) = &hardware.skip_reason {
+        warn(reason);
+    }
+}
+
+fn doctor_spicetify() {
+    section("Spicetify");
+    let report = crate::spicetify::report();
+    crate::spicetify::print_report(&report);
+}
+
 fn doctor_theme_show() {
     crate::theme_cli::theme_show();
 }
 
 pub fn doctor_command() {
+    doctor_system();
     doctor_packages();
+    doctor_hardware();
     doctor_dotfiles();
     doctor_services();
     doctor_theme_show();
+    doctor_spicetify();
     default_shell_report();
     let _ = (read_state, default_shell_current, default_shell_target);
 }

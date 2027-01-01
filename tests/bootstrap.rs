@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn run_env(program: &str, args: &[String], envs: &[(String, String)], stdin: Option<&Path>) -> Out {
@@ -51,6 +51,35 @@ fn set_exec(path: &Path) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+fn write_exec(path: &Path, content: &str) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(path, content).unwrap();
+    set_exec(path);
+}
+
+fn link_tool(bin: &Path, name: &str) {
+    fs::create_dir_all(bin).unwrap();
+    std::os::unix::fs::symlink(format!("/usr/bin/{name}"), bin.join(name)).unwrap();
+}
+
+fn run_script(program: &Path, args: &[&str], envs: &[(String, String)]) -> Out {
+    let mut argv = vec![program.display().to_string()];
+    argv.extend(args.iter().map(|arg| (*arg).to_string()));
+    run_env("/bin/bash", &argv, envs, None)
+}
+
+fn install_env(home: &Path, bin: &Path, log: &Path) -> Vec<(String, String)> {
+    let log = log.display().to_string();
+    let bin_text = bin.display().to_string();
+    env_for(home, bin, &[("TEST_LOG", &log), ("TEST_BIN", &bin_text)])
+}
+
+fn push_env(envs: &mut Vec<(String, String)>, key: &str, value: &str) {
+    envs.push((key.to_string(), value.to_string()));
+}
+
 #[test]
 fn install_dry_run_without_rust() {
     let s = Sandbox::new();
@@ -79,6 +108,7 @@ fn install_dry_run_without_rust() {
     );
     out.ok("dry-run without Rust exit code")
         .contains("Rust toolchain not found; would ensure rustup and stable toolchain")
+        .contains("C linker not found; would ensure gcc")
         .contains("cargo build --release --locked --offline")
         .contains("--dry-run");
     assert_absent(&cache);
@@ -271,4 +301,407 @@ fn curl_bootstrap() {
         "--skip-packages",
         "piped install forwards arguments",
     );
+}
+
+#[test]
+fn bootstrap_installs_missing_git_with_privilege() {
+    for privilege in ["sudo", "doas"] {
+        let s = Sandbox::new();
+        let bin = s.path("min-bin");
+        s.mkdir(&bin);
+        for tool in ["bash", "dirname", "mkdir"] {
+            link_tool(&bin, tool);
+        }
+        let git_template = s.path("git-template");
+        write_exec(
+            &git_template,
+            r#"#!/bin/bash
+set -euo pipefail
+printf 'git %s\n' "$*" >> "$TEST_LOG"
+target="${@: -1}"
+/usr/bin/mkdir -p "$target"
+/usr/bin/cat > "$target/install.sh" <<'EOF'
+#!/bin/bash
+printf '%s\n' "$*" > "$TEST_INSTALL_LOG"
+exit 0
+EOF
+/usr/bin/chmod +x "$target/install.sh"
+"#,
+        );
+        write_exec(
+            &bin.join(privilege),
+            r#"#!/bin/bash
+printf '%s %s\n' "${0##*/}" "$*" >> "$TEST_LOG"
+exec "$@"
+"#,
+        );
+        write_exec(
+            &bin.join("pacman"),
+            r#"#!/bin/bash
+printf 'pacman %s\n' "$*" >> "$TEST_LOG"
+/usr/bin/cp -p "$TEST_GIT_TEMPLATE" "$TEST_BIN/git"
+exit 0
+"#,
+        );
+        let home = s.path("bootstrap-install-home");
+        s.mkdir(&home);
+        let target = home.join("nocturne");
+        let log = s.path("bootstrap.log");
+        let install_log = s.path("bootstrap-install.log");
+        let mut envs = install_env(&home, &bin, &log);
+        push_env(
+            &mut envs,
+            "TEST_GIT_TEMPLATE",
+            &git_template.display().to_string(),
+        );
+        push_env(
+            &mut envs,
+            "TEST_INSTALL_LOG",
+            &install_log.display().to_string(),
+        );
+        push_env(&mut envs, "NOCTURNE_DIR", &target.display().to_string());
+        let out = run_script(
+            &repo_root().join("bootstrap.sh"),
+            &["--skip-packages"],
+            &envs,
+        );
+        out.ok(&format!("missing git bootstrap via {privilege} exit code"))
+            .contains("git not found; installing git with pacman...");
+        let logged = read_text(&log);
+        assert_contains(
+            &logged,
+            &format!("{privilege} pacman -Syu --needed --noconfirm git"),
+        );
+        assert_contains(&logged, "pacman -Syu --needed --noconfirm git");
+        assert_eq_str(
+            read_text(&install_log).trim_end(),
+            "--skip-packages",
+            "bootstrap install forwards arguments",
+        );
+    }
+}
+
+#[test]
+fn bootstrap_reports_missing_git_and_privilege() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["bash", "dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    let home = s.path("bootstrap-missing-home");
+    s.mkdir(&home);
+    let log = s.path("bootstrap-missing.log");
+    let envs = install_env(&home, &bin, &log);
+    let out = run_script(&repo_root().join("bootstrap.sh"), &[], &envs);
+    out.fail("bootstrap without git or pacman exit code")
+        .contains("git is required. Install git and run the command again.");
+
+    write_exec(
+        &bin.join("pacman"),
+        r#"#!/bin/bash
+printf 'pacman %s\n' "$*" >> "$TEST_LOG"
+exit 0
+"#,
+    );
+    let out = run_script(&repo_root().join("bootstrap.sh"), &[], &envs);
+    out.fail("bootstrap without privilege exit code")
+        .contains("git is required and neither sudo nor doas is available.");
+    assert_absent(&log);
+}
+
+fn write_rust_stubs(s: &Sandbox, templates: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
+    let rustc = templates.join("rustc");
+    write_exec(
+        &rustc,
+        r#"#!/bin/bash
+if [[ ${1:-} == --version ]]; then
+    printf 'rustc 1.99.1\n'
+    exit 0
+fi
+exit 1
+"#,
+    );
+    let cargo = templates.join("cargo");
+    write_exec(
+        &cargo,
+        r#"#!/bin/bash
+if [[ ${1:-} == --version ]]; then
+    printf 'cargo 1.99.1\n'
+    exit 0
+fi
+printf 'cargo %s\n' "$*" >> "$TEST_LOG"
+target=""
+prev=""
+for arg in "$@"; do
+    if [[ $prev == --target-dir ]]; then
+        target=$arg
+    fi
+    prev=$arg
+done
+/usr/bin/mkdir -p "$target/release"
+/usr/bin/cp -p "$TEST_FAKE_BIN" "$target/release/nocturne"
+exit 0
+"#,
+    );
+    let fake_bin = s.path("fake-nocturne");
+    write_exec(
+        &fake_bin,
+        r#"#!/bin/bash
+printf 'exec %s\n' "$*" >> "$TEST_LOG"
+exit 0
+"#,
+    );
+    let gcc = templates.join("gcc");
+    write_exec(
+        &gcc,
+        r#"#!/bin/bash
+if [[ ${1:-} == --version ]]; then
+    printf 'gcc 14.0\n'
+    exit 0
+fi
+exit 1
+"#,
+    );
+    (rustc, cargo, fake_bin, gcc)
+}
+
+fn write_rustup_stub(path: &Path) {
+    write_exec(
+        path,
+        r#"#!/bin/bash
+printf 'rustup %s\n' "$*" >> "$TEST_LOG"
+if [[ ${1:-} == default ]]; then
+    /usr/bin/cp -p "$TEST_RUSTC_TEMPLATE" "$TEST_BIN/rustc"
+    /usr/bin/cp -p "$TEST_CARGO_TEMPLATE" "$TEST_BIN/cargo"
+fi
+exit 0
+"#,
+    );
+}
+
+fn push_rust_envs(
+    envs: &mut Vec<(String, String)>,
+    rustc: &Path,
+    cargo: &Path,
+    gcc: &Path,
+    fake_bin: &Path,
+) {
+    push_env(envs, "TEST_RUSTC_TEMPLATE", &rustc.display().to_string());
+    push_env(envs, "TEST_CARGO_TEMPLATE", &cargo.display().to_string());
+    push_env(envs, "TEST_GCC_TEMPLATE", &gcc.display().to_string());
+    push_env(envs, "TEST_FAKE_BIN", &fake_bin.display().to_string());
+}
+
+#[test]
+fn install_arch_installs_missing_rust_and_linker() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    let templates = s.path("templates");
+    s.mkdir(&templates);
+    let (rustc, cargo, fake_bin, gcc) = write_rust_stubs(&s, &templates);
+    let rustup = templates.join("rustup");
+    write_rustup_stub(&rustup);
+    write_exec(
+        &bin.join("sudo"),
+        r#"#!/bin/bash
+printf 'sudo %s\n' "$*" >> "$TEST_LOG"
+exec "$@"
+"#,
+    );
+    write_exec(
+        &bin.join("pacman"),
+        r#"#!/bin/bash
+set -euo pipefail
+printf 'pacman %s\n' "$*" >> "$TEST_LOG"
+/usr/bin/cp -p "$TEST_RUSTUP_TEMPLATE" "$TEST_BIN/rustup"
+/usr/bin/cp -p "$TEST_GCC_TEMPLATE" "$TEST_BIN/gcc"
+exit 0
+"#,
+    );
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let mut envs = install_env(&home, &bin, &log);
+    push_rust_envs(&mut envs, &rustc, &cargo, &gcc, &fake_bin);
+    push_env(
+        &mut envs,
+        "TEST_RUSTUP_TEMPLATE",
+        &rustup.display().to_string(),
+    );
+    let out = run_script(&repo_root().join("install.sh"), &["--skip-packages"], &envs);
+    out.ok("Arch missing Rust and linker install exit code");
+    let logged = read_text(&log);
+    let sudo_calls = logged
+        .lines()
+        .filter(|line| *line == "sudo pacman -Syu --needed --noconfirm rustup gcc")
+        .count();
+    assert_eq!(
+        sudo_calls, 1,
+        "expected one sudo package transaction:\n{logged}"
+    );
+    let pacman_calls = logged
+        .lines()
+        .filter(|line| *line == "pacman -Syu --needed --noconfirm rustup gcc")
+        .count();
+    assert_eq!(
+        pacman_calls, 1,
+        "expected one pacman package transaction:\n{logged}"
+    );
+    assert_contains(&logged, "rustup default stable --profile minimal");
+    assert_contains(
+        &logged,
+        &format!(
+            "cargo build --release --locked --offline --manifest-path {}/Cargo.toml --target-dir {}/.cache/nocturne/build",
+            repo_root().display(),
+            home.display()
+        ),
+    );
+    assert_contains(&logged, "exec --skip-packages");
+}
+
+#[test]
+fn install_arch_missing_privilege_fails() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    write_exec(
+        &bin.join("pacman"),
+        r#"#!/bin/bash
+printf 'pacman %s\n' "$*" >> "$TEST_LOG"
+exit 0
+"#,
+    );
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let envs = install_env(&home, &bin, &log);
+    let out = run_script(&repo_root().join("install.sh"), &[], &envs);
+    out.fail("Arch missing Rust and privilege exit code")
+        .contains("Rust or a C linker is required, and neither sudo nor doas is available to install packages.");
+    assert_absent(&log);
+}
+
+#[test]
+fn install_non_arch_rustup_fallback() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    let templates = s.path("templates");
+    s.mkdir(&templates);
+    let (rustc, cargo, fake_bin, gcc) = write_rust_stubs(&s, &templates);
+    fs::copy(&gcc, bin.join("gcc")).unwrap();
+    set_exec(&bin.join("gcc"));
+    let rustup = templates.join("rustup");
+    write_rustup_stub(&rustup);
+    fs::copy(&rustup, bin.join("rustup")).unwrap();
+    set_exec(&bin.join("rustup"));
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let mut envs = install_env(&home, &bin, &log);
+    push_rust_envs(&mut envs, &rustc, &cargo, &gcc, &fake_bin);
+    let out = run_script(&repo_root().join("install.sh"), &["--skip-packages"], &envs);
+    out.ok("non-Arch rustup fallback exit code");
+    let logged = read_text(&log);
+    assert_contains(&logged, "rustup default stable --profile minimal");
+    assert_not_contains(&logged, "pacman");
+    assert_contains(&logged, "exec --skip-packages");
+}
+
+#[test]
+fn install_non_arch_curl_fallback() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir", "sh"] {
+        link_tool(&bin, tool);
+    }
+    let templates = s.path("templates");
+    s.mkdir(&templates);
+    let (rustc, cargo, fake_bin, gcc) = write_rust_stubs(&s, &templates);
+    fs::copy(&gcc, bin.join("gcc")).unwrap();
+    set_exec(&bin.join("gcc"));
+    write_exec(
+        &bin.join("curl"),
+        r#"#!/bin/bash
+printf 'curl %s\n' "$*" >> "$TEST_LOG"
+/usr/bin/cat <<'EOF'
+#!/bin/sh
+printf 'curl-sh %s\n' "$*" >> "$TEST_LOG"
+/usr/bin/cp -p "$TEST_RUSTC_TEMPLATE" "$TEST_BIN/rustc"
+/usr/bin/cp -p "$TEST_CARGO_TEMPLATE" "$TEST_BIN/cargo"
+exit 0
+EOF
+"#,
+    );
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let mut envs = install_env(&home, &bin, &log);
+    push_rust_envs(&mut envs, &rustc, &cargo, &gcc, &fake_bin);
+    let out = run_script(&repo_root().join("install.sh"), &["--skip-packages"], &envs);
+    out.ok("non-Arch curl fallback exit code");
+    let logged = read_text(&log);
+    assert_contains(
+        &logged,
+        "curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs",
+    );
+    assert_contains(&logged, "curl-sh");
+    assert_contains(&logged, "exec --skip-packages");
+}
+
+#[test]
+fn install_non_arch_prerequisite_errors() {
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    let templates = s.path("templates");
+    s.mkdir(&templates);
+    let (_rustc, _cargo, _fake_bin, gcc) = write_rust_stubs(&s, &templates);
+    fs::copy(&gcc, bin.join("gcc")).unwrap();
+    set_exec(&bin.join("gcc"));
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let envs = install_env(&home, &bin, &log);
+    let out = run_script(&repo_root().join("install.sh"), &[], &envs);
+    out.fail("non-Arch missing curl exit code")
+        .contains("Rust is required, and curl is unavailable to install rustup.");
+    assert_absent(&home.join(".cache"));
+
+    let s = Sandbox::new();
+    let bin = s.path("min-bin");
+    s.mkdir(&bin);
+    for tool in ["dirname", "mkdir"] {
+        link_tool(&bin, tool);
+    }
+    let templates = s.path("templates");
+    s.mkdir(&templates);
+    let (rustc, cargo, _fake_bin, _gcc) = write_rust_stubs(&s, &templates);
+    fs::copy(&rustc, bin.join("rustc")).unwrap();
+    set_exec(&bin.join("rustc"));
+    fs::copy(&cargo, bin.join("cargo")).unwrap();
+    set_exec(&bin.join("cargo"));
+    let home = s.path("install-home");
+    s.mkdir(&home);
+    let log = s.path("install.log");
+    let envs = install_env(&home, &bin, &log);
+    let out = run_script(&repo_root().join("install.sh"), &[], &envs);
+    out.fail("non-Arch missing linker exit code")
+        .contains("A C linker is required to build Nocturne, and no supported linker was found.");
+    assert_absent(&home.join(".cache"));
 }

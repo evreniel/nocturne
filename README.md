@@ -75,14 +75,19 @@ and the [v1.0.0-beta.3 release notes](docs/releases/v1.0.0-beta.3.md).
 | Spotify | Spotify, Spicetify CLI, Nocturne crimson theme, Spicy Lyrics, adblockify, and frameless window |
 | Harness | OpenCode 2.6.x, Caveman 5.1 max savings profile, RTK hook-only + sqlite recall, Ponytail ultra, 27 skills |
 | Login | SDDM Nocturne theme, GTK 3/GTK 4 and Thunar CSS, Fish login shell |
-| Installer | 16 core + 128 official + 13 AUR packages, isolated managed copies, backups, rollback, dry-run, doctor |
+| Installer | 16 core + 129 official + 13 AUR packages, multilib gate, GPU and firmware detection, isolated managed copies, backups, rollback, dry-run, doctor |
 
 ## Quick Start
 
-Requirements: Arch Linux x86_64, `curl`, an existing or minimal install,
-`sudo` or `doas`, and network access for the repository, packages, AUR, and the
-OpenCode harness. If `git` is missing on Arch, the bootstrap installs it with
-pacman before cloning.
+Requirements: Arch Linux x86_64, network access, and `sudo` or `doas`. On a
+fresh minimal Arch install, install `curl` and `sudo` first as root:
+
+```bash
+pacman -Syu --needed curl sudo
+```
+
+If `git` is missing on Arch, the bootstrap installs it with
+`pacman -Syu --needed --noconfirm git` before cloning.
 
 1. Preview the changes with the curl bootstrap:
 
@@ -102,23 +107,33 @@ the remaining arguments. It refuses dirty worktrees and non-Nocturne
 directories instead of overwriting them. The command is pipe-based, so it works
 in Bash, Zsh, and Fish.
 
-`install.sh` ensures a working Rust toolchain using existing `rustc` and
-`cargo`, or installs the stable toolchain with `rustup` when neither is
-available, builds the std-only Rust CLI offline into
-`$XDG_CACHE_HOME/nocturne/build` with the committed `Cargo.lock`, and executes
-it. `--dry-run` before Rust exists prints the bootstrap plan and exits without
-changing anything.
+`install.sh` ensures a working Rust toolchain with `rustc`, `cargo`, and a C
+linker. On Arch it installs missing `rustup` and `gcc` in one
+`pacman -Syu --needed --noconfirm` transaction and runs
+`rustup default stable --profile minimal` when needed; other systems use an
+existing `rustup` or the official installer through `curl`. It then builds the
+std-only Rust CLI offline into `$XDG_CACHE_HOME/nocturne/build` with the
+committed `Cargo.lock` and executes it. `--dry-run` before Rust or a linker
+exists prints the bootstrap plan and exits without changing anything.
 
-The installer checks the fixed package set (157 mandatory packages plus the
-conditional `noto-fonts` fallback), installs missing official packages in one
-pacman transaction and missing AUR packages with `paru` or `yay`, then copies
-the managed configs, sets up Fish, generates the theme, installs SDDM, writes
-the wallpaper assets, builds the Rust focus daemon, provisions the OpenCode
-harness, and configures Spicetify with the Nocturne theme, the Spicy Lyrics
-and adblockify extensions, and the Spotify no-titlebar shim. Setup is
-non-interactive and requests privilege escalation only where needed.
+Setup starts with the multilib gate: on Arch it enables `[multilib]` in
+`/etc/pacman.conf` with a backup before any package or config change, even
+with `--skip-packages`; a write failure stops setup before dotfiles. The
+installer checks the fixed package set (158 mandatory packages plus the
+conditional `noto-fonts` fallback) and automatic GPU and firmware packages,
+installs missing official packages and kernel drivers in one pacman
+transaction and missing AUR packages with `paru` or `yay`, then installs
+legacy NVIDIA AUR stacks when needed, copies the managed configs, sets up
+Fish, generates the theme, installs SDDM, writes the wallpaper assets, builds
+the Rust focus daemon, provisions the OpenCode harness, and configures
+Spicetify with the Nocturne theme, the Spicy Lyrics and adblockify extensions,
+and the Spotify no-titlebar shim without requiring a first Spotify launch.
+Setup ends by enabling `NetworkManager.service` without `--now` unless another
+network manager is enabled. It is non-interactive and requests privilege
+escalation only where needed.
 
-3. Reboot or log out, then start the Niri session from SDDM:
+3. Reboot or log out, then choose Niri in SDDM. From a TTY, start the session
+with:
 
 ```bash
 uwsm start niri-session
@@ -138,10 +153,11 @@ Already installed and only want to refresh configs and harness?
 curl -fsSL https://raw.githubusercontent.com/evreniel/nocturne/main/install.sh | bash -s -- --skip-packages
 ```
 
-`--skip-packages` skips pacman and AUR, but still updates the OpenCode harness
-and mandatory skills from upstream latest, and refreshes the Spicetify
-extensions, Nocturne theme, and Spotify no-titlebar shim when `spicetify` is
-installed. Both need network access.
+`--skip-packages` skips package and AUR installation, but still runs the
+multilib gate (which can ask for `sudo` to edit `/etc/pacman.conf`), updates
+the OpenCode harness and mandatory skills from upstream latest, and refreshes
+the Spicetify extensions, Nocturne theme, and Spotify no-titlebar shim when
+`spicetify` is installed. Both need network access.
 Arguments are forwarded to `install.sh` after `bash -s --`. To use another
 checkout path, branch, or pinned tag, set `NOCTURNE_DIR`, `NOCTURNE_REF`, or
 `NOCTURNE_REPO_URL`. Review the script first or pin a commit URL if you prefer
@@ -151,7 +167,7 @@ to inspect before running.
 <summary>Manual clone without the bootstrap</summary>
 
 ```bash
-sudo pacman -S --needed git
+sudo pacman -Syu --needed git
 git clone https://github.com/evreniel/nocturne.git ~/nocturne
 cd ~/nocturne
 ./install.sh --dry-run
@@ -231,10 +247,17 @@ so no Spicetify CSS can remove it. Setup compiles the vendored MIT-licensed
 `~/.local/bin/spotify` that preloads it, and adds the per-user launcher
 override `~/.local/share/applications/spotify.desktop` so dock, launcher, and
 URI opens go through the wrapper. A pre-existing launcher file is backed up
-once under `~/.local/state/nocturne/spotify-backups/`. If Spotify has never
-been launched, setup configures everything and warns; launch Spotify once,
-quit it, and rerun `./install.sh --skip-packages`. See
-[Spotify and Spicetify](docs/setup.md#spotify-and-spicetify).
+once under `~/.local/state/nocturne/spotify-backups/`. Setup reads the full
+Spotify version from `/opt/spotify/spotify --version` or the package version,
+makes `/opt/spotify` writable with `chown -R <uid>:<gid>` only when needed,
+and seeds `${XDG_CONFIG_HOME:-$HOME/.config}/spotify/prefs` with
+`app.last-launched-version=<version>` mode 600 or updates only that key when
+the installed version changes. It compares `Backup.version` and `Backup.with`
+with the installed Spotify and Spicetify versions, restores a stale backup
+before reapplying, and always runs Spicetify with `-n`. Spotify does not need
+to be launched once beforehand; ownership failures, a prefs file without the
+version key, or mixed Spotify Apps are reported as pending in the summary and
+`doctor`. See [Spotify and Spicetify](docs/setup.md#spotify-and-spicetify).
 
 ## Theming and Wallpaper
 
@@ -263,7 +286,7 @@ See [Theming](docs/theming.md).
 | Niri | Scrollable window management, workspaces, input, and keybinds |
 | Noctalia | Bar, panels, dock, lock screen, notifications, OSD, wallpaper, and themes |
 | Theme engine | Generates Niri, Kitty, GTK/Thunar, btop, htop, and SDDM theme files from tokens |
-| Installer | Std-only Rust CLI for packages, conflict backups, isolated copies, validation, rollback, and recovery commands, launched by a thin Bash bootstrap |
+| Installer | Std-only Rust CLI for multilib, packages, GPU and firmware detection, NetworkManager, conflict backups, isolated copies, validation, rollback, and recovery commands, launched by a thin Bash bootstrap |
 | Spotify | Spicetify CLI with the Nocturne crimson theme, Spicy Lyrics, adblockify, and the no-titlebar shim |
 | Harness | OpenCode, Caveman proxy, RTK output filter, Ponytail, and curated skills |
 
@@ -399,7 +422,10 @@ cargo test --locked --offline --test theme_assets
 | Wallpaper focus daemon build fails | Confirm `rustup` and `rustc` are installed, then rerun `./install.sh --skip-packages` |
 | Animated wallpaper does not start | Check `mpvpaper`, `~/.local/state/noctalia/mpvpaper/assignments.json`, and restart Noctalia or the session |
 | Login shell is still Bash | Check `getent passwd "$USER"` and run `chsh -s "$(command -v fish)" "$USER"` with sudo or doas, then log in again |
-| Spicetify extensions or theme are not active | Launch Spotify once and quit it, then rerun `./install.sh --skip-packages` |
+| Spicetify extensions or theme are not active | Run `./install.sh doctor`, fix the pending reason such as unwritable `/opt/spotify`, a prefs file without `app.last-launched-version`, a stale backup, or mixed Spotify Apps, then rerun `./install.sh --skip-packages` |
+| NetworkManager is not enabled | Setup leaves it disabled when another network manager is enabled; run the `systemctl disable --now` and `enable --now` commands printed by setup or `doctor`, then configure Wi-Fi with `nmtui` if needed |
+| Multilib setup fails | Confirm `sudo` or `doas` works and `/etc/pacman.conf` is writable; setup stops before dotfiles and backups are under `~/.local/state/nocturne/system-backups/` |
+| NVIDIA driver is skipped or legacy packages are missing | Run `./install.sh doctor` and check the Hardware section; custom kernels need matching headers for DKMS, and failed legacy AUR installs can be retried by rerunning `./install.sh` |
 | Spotify still shows the white title bar | Confirm `~/.local/lib/nocturne/cef-noframe.so` and `~/.local/share/applications/spotify.desktop` exist, launch Spotify from the launcher or `~/.local/bin/spotify`, and run with `CEF_NOFRAME_DEBUG=1` to inspect the shim |
 | Spotify no-titlebar build fails | Confirm `gcc`, or `cc` or `clang`, is installed and rerun `./install.sh --skip-packages` |
 

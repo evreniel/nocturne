@@ -123,6 +123,13 @@ pub fn current_uid() -> u32 {
     unsafe { getuid() }
 }
 
+pub fn current_gid() -> u32 {
+    unsafe extern "C" {
+        fn getgid() -> u32;
+    }
+    unsafe { getgid() }
+}
+
 pub fn current_username() -> Option<String> {
     capture_stdout("id", &["-un"]).map(|value| value.trim().to_string())
 }
