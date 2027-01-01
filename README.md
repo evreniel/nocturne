@@ -179,6 +179,23 @@ cd ~/nocturne
 See [Setup](docs/setup.md) for package lists, profiles, backups, restore, uninstall,
 and non-Arch notes.
 
+## Resource footprint
+
+Estimates for a fresh Nocturne install without user applications or optional
+data:
+
+| Resource | Estimate |
+| --- | --- |
+| Storage | ~25-26 GiB |
+| Free disk recommended | 30-40 GiB |
+| Idle RAM | ~1.2-1.8 GiB |
+| RAM recommended | 4 GiB minimum, 8 GiB comfortable |
+
+Storage includes packages, GPU and firmware packages, the repository with
+build cache, wallpapers, state, and backups; it excludes user application
+data. Idle RAM includes the base OS and desktop stack with no application
+windows open.
+
 ## Keybinds
 
 `Mod` is the Super key. The full reference is in [docs/keybinds.md](docs/keybinds.md).
