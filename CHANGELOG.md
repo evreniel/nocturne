@@ -8,6 +8,84 @@ Changelog and versions follow Semantic Versioning.
 > `v1.0.0-beta.2` to follow SemVer pre-release naming. Their original release
 > dates are preserved below.
 
+## 1.0.0 - 2027-01-02
+
+First stable release. Consolidates the 1.0.0 beta line and adds fresh Arch
+setup hardening, GPU and NetworkManager handling, Spicetify setup without a
+first launch, and resource footprint documentation.
+
+- Release notes: [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md)
+- Release: https://github.com/evreniel/nocturne/releases/tag/v1.0.0
+
+### Added
+
+- Setup multilib gate: on Arch, setup ensures `[multilib]` is enabled in
+  `/etc/pacman.conf` before packages or dotfiles, including with
+  `--skip-packages`. Commented blocks are enabled or a missing block is
+  appended, the previous file is backed up to
+  `~/.local/state/nocturne/system-backups/pacman.conf`, and the rewrite is
+  atomic, root-owned, and mode 644. Active multilib is skipped without
+  privilege calls, dry-run only prints, and failure stops setup before
+  dotfiles.
+- Automatic GPU and firmware detection: `src/hardware.rs` reads PCI display
+  devices and `data/nvidia-gpus.tsv` classifies Intel, AMD, modern NVIDIA with
+  kernel-specific module packages, and legacy NVIDIA AUR stacks (580xx, 470xx,
+  390xx, 340xx). Hybrid GPUs are deduplicated, existing modules are preserved,
+  and virtual or unknown devices produce warnings. Failed legacy AUR installs
+  warn and become pending instead of aborting setup.
+- NetworkManager in the fixed package set and safe enablement: setup enables
+  `NetworkManager.service` at the end without `--now` only when none of
+  `systemd-networkd`, `iwd`, `dhcpcd`, `wpa_supplicant`, or `connman` is
+  enabled. Otherwise it reports the conflict and manual switch commands.
+  `--skip-packages` enables it only when `networkmanager` is installed.
+- Spicetify setup without requiring a first Spotify launch: setup reads the
+  full Spotify version from `/opt/spotify/spotify --version` or the package
+  version, makes `/opt/spotify` writable with `chown -R <uid>:<gid>` only when
+  needed, seeds `~/.config/spotify/prefs` with `app.last-launched-version` mode
+  600 or updates only that key, compares `Backup.version` and `Backup.with`
+  with installed versions, restores stale applied backups before reapplying,
+  and always runs Spicetify with `-n`. Missing prefs or mixed Spotify Apps
+  report pending details in the summary and doctor.
+- Resource footprint documentation in README and setup docs: storage estimate
+  ~25-26 GiB, recommended free disk 30-40 GiB, idle RAM ~1.2-1.8 GiB, and
+  4 GiB minimum / 8 GiB comfortable RAM, with measurement basis and local
+  usage commands.
+- Hermetic environment overrides and expanded stubs for pacman config, PCI
+  sysfs, modules directory, kernel release, and Spotify directory, with focused
+  tests for bootstrap, multilib, GPU, legacy NVIDIA, NetworkManager, and
+  Spicetify.
+
+### Changed
+
+- Fixed package set is now 158 packages: 16 core, 129 official, and 13 AUR,
+  adding `networkmanager`; doctor reports satisfaction for 142 official and
+  AUR packages.
+- Bootstrap and installer hardening: `bootstrap.sh` installs missing `git`
+  with `pacman -Syu --needed --noconfirm`; `install.sh` checks `rustc`,
+  `cargo`, and a C linker (`cc`, `gcc`, `clang`), installs missing `rustup`
+  and `gcc` in one full-upgrade transaction on Arch, keeps non-Arch `rustup`
+  fallback with explicit prerequisite errors, and writes nothing in `--dry-run`
+  when Rust or a linker is missing.
+- README and setup docs now cover fresh minimal Arch prerequisites (`curl`
+  and `sudo`), the multilib gate, 129 official and 158 total packages, GPU and
+  legacy NVIDIA packages, NetworkManager, Spicetify without a first launch,
+  SDDM login guidance, resource footprint, and updated troubleshooting.
+
+### Fixed
+
+- Fresh minimal Arch installs now enable multilib, install a C linker, and
+  provision matching GPU and firmware packages before building and applying
+  Nocturne.
+- Spicetify themes and extensions can be configured without launching Spotify
+  once beforehand when the prefs file can be read or seeded, and stale backups
+  are restored before reapply instead of being skipped.
+
+### Security
+
+- Setup validates `/etc/pacman.conf` via the multilib gate, backs up the
+  original, and replaces it atomically as root-owned mode 644 with `sudo` or
+  `doas`, failing before dotfiles if the change cannot be completed.
+
 ## 1.0.0-beta.3 - 2027-01-01
 
 Third beta pre-release for the 1.0.0 target. Adds the Rust installer and
