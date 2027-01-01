@@ -461,6 +461,33 @@ is installed, `paru` is bootstrapped from
 `https://aur.archlinux.org/paru.git` automatically. On non-Arch systems, AUR
 packages are skipped with a warning.
 
+## Resource footprint
+
+Estimates for a fresh Arch install with Nocturne and no user applications:
+
+| Resource | Estimate |
+| --- | --- |
+| Storage | ~25-26 GiB |
+| Free disk recommended | 30-40 GiB |
+| Idle RAM | ~1.2-1.8 GiB |
+| RAM recommended | 4 GiB minimum, 8 GiB comfortable |
+
+Storage is based on installed package sizes plus the dependency closure,
+GPU and firmware packages, the repository and build cache, wallpapers,
+binaries, config, Spicetify state, and backups. It excludes user application
+data such as browser profiles, development SDKs, games, and session history.
+Idle RAM is an estimate from measured RSS of the base OS and desktop stack
+with no application windows; it is not a benchmark. The recommended 4 GiB
+minimum has not been tested directly.
+
+Check local usage with:
+
+```bash
+df -h /
+free -h
+du -sh ~/.local/state/nocturne ~/.local/state/spicetify ~/Pictures/Wallpapers 2>/dev/null
+```
+
 ## Harness
 
 The installer provisions the mandatory OpenCode harness from upstream latest
