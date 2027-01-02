@@ -459,7 +459,7 @@ under the MIT license.
 
 ## License
 
-[MIT](LICENSE), copyright Evren.
+[MIT](LICENSE), copyright 2027 Evren Delacroix.
 
 ## Contact
 
